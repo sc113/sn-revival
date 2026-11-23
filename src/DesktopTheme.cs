@@ -8,6 +8,56 @@ namespace sweepnet
 {
     internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size }
 
+    internal sealed class FeedOptionButton : CheckBox
+    {
+        private readonly FeedIcon icon;
+        private bool hovered;
+
+        internal FeedOptionButton(FeedIcon icon)
+        {
+            this.icon = icon;
+            if (!SystemInformation.HighContrast)
+            {
+                FlatStyle = FlatStyle.Flat;
+                UseVisualStyleBackColor = false;
+                BackColor = DesktopTheme.Surface;
+                FlatAppearance.BorderColor = DesktopTheme.Border;
+                FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
+                FlatAppearance.CheckedBackColor = DesktopTheme.Accent;
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            hovered = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            hovered = false;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            bool active = Enabled && Checked && !SystemInformation.HighContrast;
+            if (active)
+            {
+                Rectangle interior = Rectangle.Inflate(ClientRectangle, -1, -1);
+                using var background = new SolidBrush(hovered ? DesktopTheme.AccentHover : DesktopTheme.Accent);
+                e.Graphics.FillRectangle(background, interior);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(interior, -2, -2), Color.White, background.Color);
+            }
+            DesktopTheme.DrawFeedIcon(e.Graphics, ClientRectangle, icon, active ? Color.White
+                : !Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : DesktopTheme.Accent);
+        }
+    }
+
     internal static class DesktopTheme
     {
         public static readonly Color Background = Color.FromArgb(242, 246, 251);
@@ -15,9 +65,9 @@ namespace sweepnet
         public static readonly Color Text = Color.FromArgb(24, 35, 51);
         public static readonly Color Muted = Color.FromArgb(76, 92, 111);
         public static readonly Color Accent = Color.FromArgb(36, 91, 174);
+        internal static readonly Color AccentHover = Color.FromArgb(31, 78, 151);
         public static readonly Color Border = Color.FromArgb(207, 218, 232);
         public static readonly Color Hover = Color.FromArgb(224, 236, 255);
-        internal static readonly Color ReviewBackground = Color.FromArgb(232, 240, 252);
         public static readonly Color Error = Color.FromArgb(168, 36, 53);
 
         internal static (Color Text, Color Background) SizeColors(int delta) => delta switch
@@ -45,7 +95,7 @@ namespace sweepnet
             ["button_show_in_browser"] = "🌐",
             ["diff_button"] = "⇄",
             ["show_history_in_browser"] = "◷",
-            ["edit_inside_wikipedia"] = "✎",
+            ["edit_inside_wikipedia"] = "✍",
             ["p_back"] = "←",
             ["p_review"] = "✓",
             ["p_next"] = "→",
@@ -160,24 +210,6 @@ namespace sweepnet
                 TextFormatFlags.SingleLine;
             private readonly Dictionary<(string Symbol, int Dpi), Rectangle> glyphBounds = new();
 
-            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
-            {
-                base.OnRenderToolStripBackground(e);
-                if (!isReviewStrip)
-                    return;
-
-                Rectangle bounds = Rectangle.Inflate(e.ToolStrip.ClientRectangle, -1, -2);
-                if (bounds.Width <= 0 || bounds.Height <= 0)
-                    return;
-
-                int radius = Math.Min(e.ToolStrip.LogicalToDeviceUnits(7), Math.Min(bounds.Width, bounds.Height) / 2);
-                using var brush = new SolidBrush(ReviewBackground);
-                GraphicsState state = e.Graphics.Save();
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                e.Graphics.FillRoundedRectangle(brush, bounds, new Size(radius, radius));
-                e.Graphics.Restore(state);
-            }
-
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
                 if (!isReviewStrip)
@@ -189,7 +221,7 @@ namespace sweepnet
                 "review_button" or "p_review" => Color.FromArgb(20, 112, 71),
                 "reject_button" => Error,
                 "cancel_button" => Color.FromArgb(151, 80, 19),
-                "edit_page_button" or "edit_inside_wikipedia" => Color.FromArgb(106, 61, 156),
+                "edit_page_button" => Color.FromArgb(106, 61, 156),
                 "show_user_info_button" or "pro_mode" or "p_gmc" => Color.FromArgb(22, 111, 120),
                 _ => Accent
             };

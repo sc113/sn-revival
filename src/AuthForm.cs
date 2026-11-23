@@ -426,6 +426,17 @@ namespace sweepnet
             return dialog.ShowDialog(this) == DialogResult.OK ? code.Text : null;
         }
 
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            if (keyData == Keys.Escape && !busy)
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+                return true;
+            }
+            return base.ProcessDialogKey(keyData);
+        }
+
         internal static Form CreateCodeDialog(string question, out TextBox code)
         {
             var dialog = new Form
@@ -474,10 +485,23 @@ namespace sweepnet
                 Margin = Padding.Empty,
                 DialogResult = DialogResult.OK
             };
+            var cancel = new Button
+            {
+                Text = "Cancel".T(), AutoSize = true, MinimumSize = new Size(96, 36),
+                Padding = new Padding(12, 0, 12, 0), Margin = new Padding(0, 0, 8, 0),
+                DialogResult = DialogResult.Cancel
+            };
+            var buttons = new FlowLayoutPanel
+            {
+                Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                WrapContents = false, Margin = Padding.Empty
+            };
             DesktopTheme.StyleButton(confirm, primary: true);
+            DesktopTheme.StyleButton(cancel);
+            buttons.Controls.AddRange([cancel, confirm]);
             layout.Controls.Add(prompt, 0, 0);
             layout.Controls.Add(code, 0, 1);
-            layout.Controls.Add(confirm, 0, 2);
+            layout.Controls.Add(buttons, 0, 2);
             layout.SizeChanged += (_, _) =>
             {
                 if (layout.Height > 0 && dialog.ClientSize.Height != layout.Height)
@@ -485,6 +509,7 @@ namespace sweepnet
             };
             dialog.Controls.Add(layout);
             dialog.AcceptButton = confirm;
+            dialog.CancelButton = cancel;
             dialog.ActiveControl = code;
             return dialog;
         }

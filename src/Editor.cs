@@ -22,6 +22,7 @@ namespace sweepnet
             aw = q.aw;
             f = q;
             InitializeComponent();
+            CancelButton = closebutton;
             DesktopTheme.Apply(this);
             this.Text = "Editor".T();
             label1.Text = "Line".T();

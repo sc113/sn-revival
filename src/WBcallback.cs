@@ -15,7 +15,7 @@ namespace sweepnet
         static Regex _htmlRegex = new Regex("<.*?>", RegexOptions.Compiled);
         static Regex _linkRegex = new Regex(@"\[\[([^][<>|]+)(?=\||\]\])", RegexOptions.Compiled);
 
-        internal static string UserPage(string name) => Tools.IsValidIPAddress(name) || name.StartsWith("~", StringComparison.Ordinal)
+        internal static string UserPage(string name) => Tools.IsAnonymousEditor(name)
             ? "Special:Contributions/" + name
             : "User:" + name;
 

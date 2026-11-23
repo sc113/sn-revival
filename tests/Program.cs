@@ -222,6 +222,12 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 WBcallback.UserPage("~2026-1") == "Special:Contributions/~2026-1" &&
                 WBcallback.UserPage("192.0.2.1") == "Special:Contributions/192.0.2.1",
                 "link account names to the current wiki and IPs or temporary accounts to contributions");
+            string contributors = Tools.GetColoredListOfUsers(site,
+                new System.Collections.Hashtable { ["~2026-1"] = 1, ["192.0.2.1"] = 1, ["Example"] = 1 });
+            Check(contributors.Contains("<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, "~2026-1")) &&
+                contributors.Contains("<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, "192.0.2.1")) &&
+                contributors.Contains("<span style=\"background: #d8fff1\">" + WBcallback.UserLink(site, "Example")),
+                "Temporary accounts and IPs use the same summary highlight");
 
             page.stable = null;
             page.is_flagged = false;
@@ -443,6 +449,23 @@ internal static class Program
         Application.DoEvents();
     }
 
+    private static void RequireEscapeCloses(Form dialog, IWin32Window owner = null, Action beforeEscape = null)
+    {
+        dialog.Opacity = 0;
+        dialog.ShowInTaskbar = false;
+        bool handled = false;
+        dialog.Shown += (_, _) => dialog.BeginInvoke(() =>
+        {
+            beforeEscape?.Invoke();
+            Control focused = dialog.ActiveControl ?? dialog;
+            var message = Message.Create(focused.Handle, 0x0100, (nint)Keys.Escape, 0);
+            handled = focused.PreProcessMessage(ref message);
+            if (dialog.DialogResult == DialogResult.None)
+                dialog.Close();
+        });
+        Require(dialog.ShowDialog(owner) == DialogResult.Cancel && handled, $"{dialog.Text} closes with Escape");
+    }
+
     private static void TestDialogLayouts()
     {
         Type options = typeof(AuthForm).Assembly.GetType("sweepnet.Options");
@@ -508,8 +531,10 @@ internal static class Program
             var code = (TextBox)arguments[1];
             var prompt = (Label)code.Parent.Controls[0];
             var button = (Button)codeDialog.AcceptButton;
+            Point buttonEnd = codeDialog.PointToClient(button.PointToScreen(new Point(button.Width, button.Height)));
             Require(prompt.Height >= prompt.GetPreferredSize(new Size(prompt.Width, 0)).Height &&
-                prompt.Bottom < code.Top && code.Bottom < button.Top && button.Bottom < codeDialog.ClientSize.Height,
+                prompt.Bottom < code.Top && code.Bottom < buttonEnd.Y - button.Height &&
+                buttonEnd.X < codeDialog.ClientSize.Width && buttonEnd.Y < codeDialog.ClientSize.Height,
                 $"Verification dialog layout failed at {codeDialog.DeviceDpi} DPI in {language}");
             codeDialog.Close();
         }
@@ -543,6 +568,18 @@ internal static class Program
             Require(tabs.TabPages.Cast<TabPage>().Any(tab => tab.Text == "Горячие клавиши" &&
                 tab.Controls[0].Controls.Count == 12), "Keyboard shortcut table inside Settings");
         }
+        using (var lookup = TextInputForm.ForPageReview())
+            RequireEscapeCloses(lookup);
+        using (var about = new AboutForm())
+            RequireEscapeCloses(about);
+        using (var projects = new SiteManager())
+            RequireEscapeCloses(projects);
+        using (var stream = new StreamConf())
+            RequireEscapeCloses(stream);
+        using (var code = AuthForm.CreateCodeDialog("Enter a code", out _))
+            RequireEscapeCloses(code);
+        using (var auth = new AuthForm(restoreSignIn: false))
+            RequireEscapeCloses(auth);
         StreamConfig.SetOption("user_time", "23.11.2026 14:30:25");
         Require(StreamConfig.GetDateFromMode4() == new DateTime(2026, 11, 23, 14, 30, 25), "Contribution date");
         Console.WriteLine($"Dialog layouts passed at {dpi} DPI ({dpi / 96d:P0}).");
@@ -629,6 +666,10 @@ internal static class Program
                 await CheckMovedParagraphAsync(site, surface, viewer, evaluate);
                 await CheckPreviewImageAsync(site, surface, viewer, evaluate);
                 CheckCompactLayout(form, toolbar, sidebar);
+                string originalBuffer = Options.GetOption("buff1");
+                using (var settings = new SettingsForm { main_form = form })
+                    RequireEscapeCloses(settings, form, () => Field<TextBox>(settings, "buff1").Text = "9999");
+                Require(Options.GetOption("buff1") == originalBuffer, "Escape leaves unapplied settings unsaved");
                 Console.WriteLine($"UI passed at {form.DeviceDpi} DPI: {contentHeight} CSS-pixel viewport, {summaryGap}px summary gap, centered feed icons, metadata toggles, row hover and click stability, revision mode, thumbnails and diff markup.");
 
                 if (!Environment.GetCommandLineArgs().Contains("--keep-ui"))
@@ -650,6 +691,7 @@ internal static class Program
     {
         const string title = "Line edit fixture";
         string[] lines = Enumerable.Range(1, 84).Select(number => "Line " + number).ToArray();
+        lines[^1] += " https://example.invalid/" + string.Concat(Enumerable.Repeat("%D0%90", 90)) + "?x=1&y=2";
         string replacement = "Edited start\n" + string.Join("\n", lines.Skip(1).SkipLast(1)) + "\nDeep & improved";
         var fixture = new LineEditFixture(title, string.Join("\n", lines), replacement);
         using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
@@ -662,11 +704,15 @@ internal static class Program
         var surface = new DiffSurface { Dock = DockStyle.Fill };
         form.Controls.Add(surface);
         var diffEditor = new DiffEditor(core);
-        string html = "<tr><td class='diff-lineno'>Line 1:</td></tr>" + string.Concat(lines.Select((line, index) =>
-            $"<tr><td class='{(index == 0 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
-            $"<div>{line}</div></td></tr>"));
+        string html = "<tr><td class='diff-lineno' colspan='2'>Line 1:</td><td class='diff-lineno' colspan='2'>Line 1:</td></tr>" +
+            string.Concat(lines.Select((line, index) =>
+                "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>" +
+                $"<td class='{(index == 0 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
+                $"<div>{HttpUtility.HtmlEncode(line)}</div></td></tr>"));
         diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
-        surface.DocumentText = "<html><body><table class='sweep-diff'>" + html + "</table></body></html>";
+        surface.DocumentText = "<html><head><style>div{float:left;word-wrap:break-word}</style></head><body>" +
+            "<table class='sweep-diff'><colgroup><col class='sweep-marker'><col><col class='sweep-marker'><col></colgroup>" +
+            html + "</table></body></html>";
         surface.DocumentReady += (_, _) => diffEditor.OnDocumentReady();
         surface.EditRequested += diffEditor.Apply;
         var browser = surface.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
@@ -700,11 +746,26 @@ internal static class Program
                     };
                     window.save = () => document.querySelector('.sweep-line-actions button');
                     window.minor = () => document.querySelector('.sweep-line-actions input');
+                    """);
+                Require(await browser.ExecuteScriptAsync("""
+                    (() => {
+                        const right = pencil(2).closest('td');
+                        const left = right.parentElement.children[1];
+                        const range = document.createRange();
+                        range.selectNodeContents(right.querySelector('.sweep-line-source > div'));
+                        const fragments = [...range.getClientRects()];
+                        return Math.abs(left.clientWidth - right.clientWidth) <= 1 &&
+                            right.getBoundingClientRect().right <= innerWidth && fragments.length > 3 &&
+                            fragments.every(part => part.right <= right.getBoundingClientRect().right);
+                    })()
+                    """) == "true", "Long encoded URLs wrap inside their diff column");
+                await browser.ExecuteScriptAsync("""
                     pencil(2).scrollIntoView({block: 'end'});
                     pencil(2).click();
                     """);
-                await WaitFor("""
-                    pencil(2).title === 'Редактировать строку' && editor(2).value === 'Line 84' &&
+                string originalLine = System.Text.Json.JsonSerializer.Serialize(lines[^1]);
+                await WaitFor($$"""
+                    pencil(2).title === 'Редактировать строку' && editor(2).value === {{originalLine}} &&
                     save().disabled && save().closest('.sweep-line-editor') === editor(2).parentElement &&
                     save().getBoundingClientRect().bottom <= innerHeight + 1 && scrollY > innerHeight
                     """);
@@ -835,8 +896,9 @@ internal static class Program
             toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
             Require(Enumerable.Range(0, image.Width).All(x => image.GetPixel(x, image.Height - 1).ToArgb() !=
                 DesktopTheme.Border.ToArgb()), "The review toolbar has no bottom border");
-            Require(image.GetPixel(3, image.Height / 2).ToArgb() == DesktopTheme.ReviewBackground.ToArgb(),
-                "The review controls have their own background");
+            Require(image.GetPixel(0, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb() &&
+                image.GetPixel(image.Width - 1, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb(),
+                "The review controls have no shared background");
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");
@@ -972,10 +1034,37 @@ internal static class Program
             Require(Options.GetOptionInt(Options.ShowEditAges) == (ages ? 1 : 0) &&
                 Options.GetOptionInt(Options.ShowEditSizes) == (sizes ? 1 : 0), "The options toggle independently");
         }
+        if (!SystemInformation.HighContrast)
+        {
+            foreach (CheckBox toggle in new[] { ageVisibility, sizeVisibility })
+            {
+                toggle.Checked = false;
+                Require(toggle.FlatAppearance.MouseOverBackColor == DesktopTheme.Hover, "Unchecked metadata toggle uses the light hover");
+                toggle.Checked = true;
+                CheckToggleHover(toggle);
+            }
+            sizeVisibility.Checked = false;
+        }
         visibility.PerformClick();
         Require(!sidebar.Visible && !visibility.Checked, "The menu hides the page list");
         visibility.PerformClick();
         Require(sidebar.Visible && visibility.Checked, "The menu returns the list and feed controls");
+    }
+
+    private static void CheckToggleHover(CheckBox toggle)
+    {
+        void Send(string name) => typeof(Control).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(toggle, [EventArgs.Empty]);
+        using var image = new Bitmap(toggle.Width, toggle.Height);
+        Send("OnMouseLeave");
+        toggle.DrawToBitmap(image, toggle.ClientRectangle);
+        Require(image.GetPixel(4, toggle.Height / 2).ToArgb() == DesktopTheme.Accent.ToArgb(),
+            $"The enabled {toggle.AccessibleName} toggle has blue fill.");
+        Send("OnMouseEnter");
+        toggle.DrawToBitmap(image, toggle.ClientRectangle);
+        Send("OnMouseLeave");
+        Require(image.GetPixel(4, toggle.Height / 2).ToArgb() == DesktopTheme.AccentHover.ToArgb(),
+            $"The enabled {toggle.AccessibleName} toggle darkens on hover.");
     }
 
     private static void RequireSeparateActionRows(MainForm form, ToolStrip review)
@@ -1022,7 +1111,11 @@ internal static class Program
                 var roleFixture = new AuthorsRequestResult
                 {
                     page = form.current_revision.page,
-                    items = [new AuthorsRequestResultItem { user = "Example long user name", groups = ["user", "bot", "autoreview", "engineer"] }]
+                    items = [
+                        new AuthorsRequestResultItem { user = "Example bot", groups = ["user", "bot", "autoreview", "engineer",
+                            "suppressredirect", "filemover", "temporary-account-viewer", "closer", "suppress"] },
+                        new AuthorsRequestResultItem { user = "~2026-1", groups = ["temp"] }
+                    ]
                 };
                 string html = System.Text.Json.JsonSerializer.Serialize(AuthorsRequests.MakeUpTable(roleFixture));
                 await (Task<string>)evaluate.Invoke(viewer, new object[] { "sweepNetAuthors(" + html + ", false)" });
@@ -1034,6 +1127,15 @@ internal static class Program
                         const colors = new Set([...authors.querySelectorAll('.sweep-user-group')]
                             .map(badge => getComputedStyle(badge).backgroundColor));
                         const toggle = details => details.querySelector(':scope > summary').click();
+                        const otherGroups = authors.querySelector('.sweep-bot-groups');
+                        const bot = otherGroups.closest('td').querySelectorAll('.sweep-user-groups > .sweep-group-bot');
+                        if (otherGroups.open || bot.length !== 1 || otherGroups.querySelectorAll('.sweep-user-group').length !== 8 ||
+                            otherGroups.querySelectorAll('.sweep-group-review').length !== 3 ||
+                            otherGroups.querySelectorAll('.sweep-group-admin').length !== 4 ||
+                            authors.querySelector('.sweep-group-temp')?.textContent !== 'Временная учётная запись') return false;
+                        toggle(otherGroups);
+                        if (!otherGroups.open || !authors.open) return false;
+                        toggle(otherGroups);
                         if (comments) toggle(comments);
                         if (!authors.open || !root.open || comments?.open) return false;
                         toggle(authors);
@@ -1041,10 +1143,10 @@ internal static class Program
                         toggle(root);
                         if (root.open) return false;
                         toggle(root);
-                        return root.open && !authors.open && !comments?.open && colors.size === 4;
+                        return root.open && !authors.open && !comments?.open && colors.size === 5;
                     })()
                     """ });
-                Require(folded == "true", "Summary and subsections fold independently and all four role colors render");
+                Require(folded == "true", "Summary sections, bot groups and the five role colors work");
                 toggle.PerformClick();
                 return;
             }

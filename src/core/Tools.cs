@@ -26,6 +26,9 @@ namespace sweepnet
             return ipv6_reg.IsMatch(ipAddr);
         }
 
+        internal static bool IsAnonymousEditor(string name) =>
+            IsValidIPAddress(name) || name.StartsWith("~", StringComparison.Ordinal);
+
         public static string StripHtmlTags(string source)
         {
             return _htmlRegex.Replace(source, string.Empty);
@@ -45,7 +48,7 @@ namespace sweepnet
             foreach (String k in h.Keys)
             {
                 String v = h[k].ToString();
-                if (IsValidIPAddress(k))
+                if (IsAnonymousEditor(k))
                 {
                     v = "<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, k) + "</span> (" + v + ")";
                 }

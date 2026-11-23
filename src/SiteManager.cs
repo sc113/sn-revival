@@ -16,6 +16,7 @@ namespace sweepnet
         public SiteManager()
         {
             InitializeComponent();
+            CancelButton = cancelbutton;
             DesktopTheme.Apply(this);
 
             this.Text = T("List of projects");

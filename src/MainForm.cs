@@ -339,7 +339,6 @@ namespace sweepnet
             pages_tool_panel.Items.AddRange([back_article_button, review_button,
                 next_article_button, cancel_button, reject_button]);
             pages_tool_panel.CanOverflow = false;
-            pages_tool_panel.Padding = new Padding(5, 0, 5, 0);
 
             viewTools = new ToolStrip
             {
@@ -589,33 +588,24 @@ namespace sweepnet
 
         private CheckBox CreateFeedOption(FeedIcon icon, string option)
         {
-            var toggle = new CheckBox
+            var toggle = new FeedOptionButton(icon)
             {
                 Appearance = Appearance.Button, Size = new Size(32, 32),
                 Margin = new Padding(2, 0, 2, 0), Checked = Options.GetOptionInt(option) != 0
             };
-            if (!SystemInformation.HighContrast)
-            {
-                toggle.FlatStyle = FlatStyle.Flat;
-                toggle.FlatAppearance.BorderColor = DesktopTheme.Border;
-                toggle.FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
-                toggle.FlatAppearance.CheckedBackColor = DesktopTheme.Accent;
-            }
             toggle.CheckedChanged += (_, _) =>
             {
                 listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked);
                 Options.SetOption(option, toggle.Checked ? 1 : 0);
                 Options.SaveOptions();
             };
-            PaintFeedSymbol(toggle, icon);
             return toggle;
         }
 
-        private static void PaintFeedSymbol(ButtonBase button, FeedIcon icon)
+        private static void PaintFeedSymbol(Button button, FeedIcon icon)
         {
             button.Paint += (_, e) => DesktopTheme.DrawFeedIcon(e.Graphics, button.ClientRectangle, icon,
-                !button.Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText
-                : button is CheckBox { Checked: true } ? Color.White : DesktopTheme.Accent);
+                !button.Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : DesktopTheme.Accent);
         }
 
         private void AddSidebarHeading(Panel pane, string title, ContentAlignment alignment = ContentAlignment.MiddleLeft)

@@ -130,13 +130,9 @@ namespace sweepnet
                 table.Append("<tr><th scope=\"row\" class=\"sweep-author-name\">").Append(WBcallback.UserLink(result.page.Site, item.user))
                     .Append("</th><td class=\"sweep-author-count\">").Append(item.edits.ToString("N0", CultureInfo.CurrentCulture))
                     .Append("</td><td class=\"sweep-author-date\">").Append(date)
-                    .Append("</td><td><span class=\"sweep-user-groups\">");
-                if (item.groups.Count == 0)
-                    table.Append("<span class=\"sweep-author-empty\">—</span>");
-                foreach (string group in item.groups)
-                    table.Append("<span class=\"sweep-user-group").Append(GroupStyle(group)).Append("\">")
-                        .Append(SafeLabel(GroupLabel(group))).Append("</span>");
-                table.Append("</span></td><td class=\"sweep-author-block\"><span class=\"")
+                    .Append("</td><td>");
+                AppendGroups(table, item.groups);
+                table.Append("</td><td class=\"sweep-author-block\"><span class=\"")
                     .Append(item.banned ? "sweep-user-blocked" : "sweep-user-clear").Append("\">")
                     .Append(SafeLabel(item.banned ? "Blocked" : "Clear of blocks"))
                     .Append("</span></td></tr>");
@@ -146,11 +142,41 @@ namespace sweepnet
 
         private static string SafeLabel(string text) => Tools.HtmlEncode(text.T());
 
+        private static void AppendGroups(StringBuilder table, List<string> groups)
+        {
+            table.Append("<div class=\"sweep-user-groups\">");
+            if (groups.Count == 0)
+                table.Append("<span class=\"sweep-author-empty\">—</span>");
+            else if (groups.Contains("bot") && groups.Any(group => group != "bot"))
+            {
+                AppendGroup(table, "bot");
+                string label = System.Web.HttpUtility.HtmlAttributeEncode("Other groups".T());
+                table.Append("<details class=\"sweep-bot-groups\"><summary title=\"").Append(label)
+                    .Append("\" aria-label=\"").Append(label).Append("\"></summary><div class=\"sweep-user-groups\">");
+                foreach (string group in groups.Where(group => group != "bot"))
+                    AppendGroup(table, group);
+                table.Append("</div></details>");
+            }
+            else
+            {
+                foreach (string group in groups)
+                    AppendGroup(table, group);
+            }
+            table.Append("</div>");
+        }
+
+        private static void AppendGroup(StringBuilder table, string group) =>
+            table.Append("<span class=\"sweep-user-group").Append(GroupStyle(group)).Append("\">")
+                .Append(SafeLabel(GroupLabel(group))).Append("</span>");
+
         private static string GroupStyle(string group) => group switch
         {
             "bot" or "flood" => " sweep-group-bot",
-            "editor" or "patroller" or "autoreview" or "autopatrolled" or "reviewer" or "rollbacker" => " sweep-group-review",
-            "sysop" or "bureaucrat" or "engineer" or "interface-admin" or "checkuser" or "oversight" or "steward" =>
+            "temp" => " sweep-group-temp",
+            "editor" or "patroller" or "autoreview" or "autopatrolled" or "reviewer" or "rollbacker" or
+                "suppressredirect" or "filemover" => " sweep-group-review",
+            "sysop" or "bureaucrat" or "engineer" or "interface-admin" or "checkuser" or "oversight" or "steward" or
+                "temporary-account-viewer" or "closer" or "suppress" =>
                 " sweep-group-admin",
             _ => ""
         };

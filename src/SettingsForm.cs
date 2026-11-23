@@ -16,6 +16,7 @@ namespace sweepnet
         public SettingsForm()
         {
             InitializeComponent();
+            CancelButton = closebutton;
             DesktopTheme.Apply(this);
             UpdateLanguage();
             tabControl1.TabPages.Add(CreateShortcutsTab());

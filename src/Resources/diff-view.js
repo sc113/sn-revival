@@ -45,22 +45,34 @@
             width: 1%; white-space: nowrap; }
         .sweep-authors :is(.sweep-author-count, .sweep-author-date) { text-align: right; }
         .sweep-authors .sweep-author-block { text-align: center; }
-        .sweep-user-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+        .sweep-user-groups { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; }
         .sweep-user-group, .sweep-user-blocked, .sweep-user-clear { border-radius: 5px; padding: 2px 6px;
             font-weight: 600; white-space: nowrap; }
         .sweep-user-group { color: #234f8d; background: #e5effb; font-size: .9em; }
         .sweep-group-bot { color: #48576a; background: #edf0f4; }
+        .sweep-group-temp { color: #913d4a; background: #f9e9ec; }
         .sweep-group-review { color: #633b92; background: #efe6fa; }
         .sweep-group-admin { color: #734a13; background: #f9edd9; box-shadow: inset 0 0 0 1px #e8d6b4; }
+        .sweep-bot-groups { flex: 1 0 1.7em; min-width: 0; }
+        .sweep-bot-groups > summary { display: inline-grid; place-items: center; width: 1.6em; padding: 2px 0;
+            list-style: none; border-radius: 5px; cursor: pointer; color: #245185; background: #e5effb;
+            font-size: .9em; font-weight: 700; }
+        .sweep-bot-groups > summary::-webkit-details-marker { display: none; }
+        .sweep-bot-groups > summary::before { content: "+"; }
+        .sweep-bot-groups[open] > summary::before { content: "−"; }
+        .sweep-bot-groups > summary:hover { background: #cfdef1; }
+        .sweep-bot-groups > div { margin-top: 4px; }
         .sweep-user-blocked { color: #8a263a; background: #fcebed; }
         .sweep-user-clear { color: #1d6544; background: #e7f5ed; }
         .sweep-author-empty, .sweep-authors-note { color: #4c5c6f; }
-        .sweep-diff { width: 100%; border-collapse: separate; border-spacing: 0 2px; }
+        .sweep-diff { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 2px; }
         .sweep-marker { width: 2.05em; }
         .sweep-preview { display: block; overflow-wrap: anywhere; }
         .diff-lineno { color: #4c5c6f; font-weight: 600; background: #f2f6fb; padding: 8px 10px; }
         .diff-addedline, .diff-deletedline, .diff-context { padding: 5px 10px; overflow-wrap: anywhere; }
         td > div { float: none; }
+        .sweep-diff td div { float: none; max-width: 100%; }
+        .sweep-diff td :is(a, div, span.diffchange, ins, del) { overflow-wrap: anywhere; }
         .diff-marker::before { content: attr(data-marker); }
         .sweep-diff .diff-deletedline { background: #fcebed; }
         .sweep-diff .diff-addedline { background: #e7f5ed; }
@@ -264,7 +276,7 @@
     document.addEventListener('focusin', event => post({ type: 'focus', editing: editing(event.target) }));
     document.addEventListener('focusout', () => post({ type: 'focus', editing: false }));
     document.addEventListener('keydown', event => {
-        if (editing(event.target) || event.target.closest('button[data-sweep-edit], button[data-sweep-move]')) return;
+        if (editing(event.target) || event.target.closest('summary, button[data-sweep-edit], button[data-sweep-move]')) return;
         const key = event.keyCode | (event.shiftKey ? 0x10000 : 0) |
             (event.ctrlKey ? 0x20000 : 0) | (event.altKey ? 0x40000 : 0);
         if (event.code === 'Space') event.preventDefault();
