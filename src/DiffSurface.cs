@@ -156,10 +156,11 @@ namespace sweepnet
         public void SetAuthors(string html, bool scrollTop = false) =>
             Run("sweepNetAuthors(" + JsonSerializer.Serialize(html) + "," + (scrollTop ? "true" : "false") + ")");
 
-        public void EnableEditing(string apply, string minor) =>
-            Run("sweepNetEdit(" + JsonSerializer.Serialize(apply) + "," + JsonSerializer.Serialize(minor) + ")");
+        public void EnableEditing(string apply, string minor, string cancel) =>
+            Run("sweepNetEdit(" + JsonSerializer.Serialize(new { apply, minor, cancel }) + ")");
 
-        public void EditStatus(string message) => Run("sweepNetStatus(" + JsonSerializer.Serialize(message) + ")");
+        public void EditStatus(string message, bool busy = false, bool saved = false) =>
+            Run("sweepNetStatus(" + JsonSerializer.Serialize(new { message, busy, saved }) + ")");
 
         public void SetLinkStatus(string id, bool exists) =>
             Run("sweepNetLink(" + JsonSerializer.Serialize(id) + "," + (exists ? "true" : "false") + ")");

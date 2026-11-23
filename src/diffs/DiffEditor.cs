@@ -22,7 +22,7 @@ namespace sweepnet
         private DiffSurface view;
         private List<DiffPiece> pieces;
         private Element element;
-        private bool applying;
+        private List<DiffPiece> applyingPieces;
 
         public DiffEditor(CoreOperations core)
         {
@@ -39,7 +39,7 @@ namespace sweepnet
         internal void OnDocumentReady()
         {
             if (pieces?.Count > 0)
-                view.EnableEditing("Apply changes".T(), "Minor change?".T());
+                view.EnableEditing("Apply changes".T(), "Minor change?".T(), "Cancel editing this line".T());
         }
 
         public void Stop()
@@ -50,33 +50,51 @@ namespace sweepnet
 
         internal async void Apply(JsonElement request)
         {
-            if (applying || pieces == null || element == null)
+            if (pieces == null || element == null)
                 return;
+            if (applyingPieces != null)
+            {
+                if (applyingPieces != pieces)
+                    view.EditStatus("Wait.. applying changes..".T());
+                return;
+            }
             Element target = element;
+            List<DiffPiece> currentPieces = pieces;
+            long expected = target.curr_id;
             var pending = new Dictionary<int, string>();
             foreach (JsonElement change in request.GetProperty("pieces").EnumerateArray())
             {
                 int id = change.GetProperty("id").GetInt32() - 1;
-                if (id < 0 || id >= pieces.Count)
+                if (id < 0 || id >= currentPieces.Count)
+                {
+                    view.EditStatus("");
                     return;
-                pending[id] = change.GetProperty("text").GetString();
+                }
+                string text = change.GetProperty("text").GetString();
+                if (text != null && text != currentPieces[id].text)
+                    pending[id] = text;
             }
             if (pending.Count == 0)
+            {
+                view.EditStatus("");
                 return;
+            }
 
-            using var form = new TextInputForm("Enter a summary".T(), "([[Project:Sweep-Net|Sweep-Net]]): ");
-            form.ShowDialog(view.FindForm());
-            if (!form.successfully || target != element || pieces == null)
-                return;
-
-            List<DiffPiece> currentPieces = pieces;
-            long expected = target.curr_id;
             bool minor = request.GetProperty("minor").GetBoolean();
-            string summary = form.text;
-            applying = true;
-            view.EditStatus("Wait.. applying changes..".T());
+            applyingPieces = currentPieces;
+            string status = "";
+            bool saved = false;
             try
             {
+                await Task.Yield();
+                if (pieces != currentPieces || view.IsDisposed)
+                    return;
+                using var form = TextInputForm.ForEditSummary("([[Project:Sweep-Net|Sweep-Net]]): ");
+                form.ShowDialog(view.FindForm());
+                if (!form.successfully || pieces != currentPieces)
+                    return;
+                string summary = form.text;
+                view.EditStatus("Wait.. applying changes..".T(), busy: true);
                 long edited = await Task.Run(() =>
                 {
                     var edit = core.PageCreate(target.page.title);
@@ -100,17 +118,18 @@ namespace sweepnet
                     target.curr_id = edited;
                     core.UpdateDiff(target);
                 }
-                if (target == element)
-                    view.EditStatus("The changes have been successfully applied! You can now review the page.".T());
+                status = "The changes have been successfully applied! You can now review the page.".T();
+                saved = true;
             }
             catch (Exception error)
             {
-                if (!view.IsDisposed)
-                    view.EditStatus(error.Message);
+                status = error.Message;
             }
             finally
             {
-                applying = false;
+                applyingPieces = null;
+                if (pieces == currentPieces && !view.IsDisposed)
+                    view.EditStatus(status, saved: saved);
             }
         }
 
@@ -122,7 +141,7 @@ namespace sweepnet
         {
             var pieces = new List<DiffPiece>();
             int line = 0;
-            bool hasControls = false;
+            string editLabel = HttpUtility.HtmlAttributeEncode("Edit this line".T());
             data = DiffRows.Replace(data, row =>
             {
                 MatchCollection cells = DiffCells.Matches(row.Value);
@@ -136,11 +155,6 @@ namespace sweepnet
                 {
                     if (!int.TryParse(LineNumber.Match(body).Value, NumberStyles.None, CultureInfo.InvariantCulture, out line))
                         line = 0;
-                    if (!hasControls)
-                    {
-                        hasControls = true;
-                        return row.Value.Insert(cell.Index + cell.Length - 5, "<span id=\"for_buttons\"></span>");
-                    }
                 }
                 else if (line > 0 && (attributes.Contains("diff-addedline") ||
                     (attributes.Contains("diff-context") && !attributes.Contains("diff-side-deleted"))))
@@ -153,9 +167,9 @@ namespace sweepnet
                     pieces.Add(new DiffPiece { starting = currentLine, text = content });
                     int id = pieces.Count;
                     string button = "<button type=\"button\" class=\"sweep-edit\" data-sweep-edit=\"" + id +
-                        "\" title=\"" + HttpUtility.HtmlAttributeEncode("Edit".T()) + "\" aria-label=\"" +
-                        HttpUtility.HtmlAttributeEncode("Edit".T()) + "\">✎</button>";
-                    return row.Value.Insert(cell.Groups["body"].Index, button);
+                        "\" title=\"" + editLabel + "\" aria-label=\"" + editLabel + "\">✎</button>";
+                    return row.Value.Remove(cell.Groups["body"].Index, body.Length).Insert(
+                        cell.Groups["body"].Index, button + "<div class=\"sweep-line-source\">" + body + "</div>");
                 }
                 return row.Value;
             });

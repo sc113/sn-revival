@@ -237,7 +237,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 "<tr><td class='diff-addedline diff-side-added'><div> &amp; <ins>text</ins> </div></td></tr>";
             var pieces = DiffEditor.SplitIntoPieces(ref html);
             Check(pieces.Count == 1 && pieces[0].starting == 10 && pieces[0].text == " & text " &&
-                html.Contains("for_buttons") && html.Contains("data-sweep-edit=\"1\""), "professional diff editing");
+                html.Contains("sweep-line-source") && html.Contains("data-sweep-edit=\"1\"") &&
+                html.Contains("Edit this line"), "diff editing keeps the line and labels the pencil");
         }
     }
 }
@@ -267,6 +268,9 @@ internal static class Program
 
         if (args.Contains("--ui") || args.Contains("--layouts"))
             TestDialogLayouts();
+
+        if (args.Contains("--ui"))
+            TestDiffEditingUi();
 
         if (args.Contains("--live") || args.Contains("--ui"))
             TestLive(args.Contains("--ui"));
@@ -586,6 +590,161 @@ internal static class Program
             throw failure;
     }
 
+    private static void TestDiffEditingUi()
+    {
+        const string title = "Line edit fixture";
+        string[] lines = Enumerable.Range(1, 84).Select(number => "Line " + number).ToArray();
+        string replacement = "Edited start\n" + string.Join("\n", lines.Skip(1).SkipLast(1)) + "\nDeep & improved";
+        var fixture = new LineEditFixture(title, string.Join("\n", lines), replacement);
+        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
+        site.Discover();
+        var core = new CoreOperations { mysite = site };
+        var article = new Element { title = title };
+        article.FinishStart(site);
+        article.curr_id = 101;
+        using var form = new Form { ClientSize = new Size(620, 440), Opacity = 0, ShowInTaskbar = false };
+        var surface = new DiffSurface { Dock = DockStyle.Fill };
+        form.Controls.Add(surface);
+        var diffEditor = new DiffEditor(core);
+        string html = "<tr><td class='diff-lineno'>Line 1:</td></tr>" + string.Concat(lines.Select((line, index) =>
+            $"<tr><td class='{(index == 0 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
+            $"<div>{line}</div></td></tr>"));
+        diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
+        surface.DocumentText = "<html><body><table class='sweep-diff'>" + html + "</table></body></html>";
+        surface.DocumentReady += (_, _) => diffEditor.OnDocumentReady();
+        surface.EditRequested += diffEditor.Apply;
+        var browser = surface.Controls.OfType<Microsoft.Web.WebView2.WinForms.WebView2>().Single();
+        using var accept = new System.Windows.Forms.Timer { Interval = 40 };
+        DialogResult summaryOutcome = DialogResult.Cancel;
+        int summaries = 0;
+        bool localizedSummary = true;
+        accept.Tick += (_, _) =>
+        {
+            if (Application.OpenForms.OfType<TextInputForm>().FirstOrDefault() is not { } summary)
+                return;
+            summaries++;
+            localizedSummary &= summary.Text == "Введите описание правки" &&
+                ((Button)summary.AcceptButton).Text == "Сохранить страницу";
+            Field<TextBox>(summary, "textBox1").Text = "Test summary";
+            summary.DialogResult = summaryOutcome;
+        };
+        Exception failure = null;
+        form.Shown += async (_, _) =>
+        {
+            try
+            {
+                await surface.InitializeAsync();
+                await WaitFor("document.documentElement.classList.contains('sweep-editable')");
+                await browser.ExecuteScriptAsync("""
+                    window.pencil = id => document.querySelector('[data-sweep-edit="' + id + '"]');
+                    window.editor = id => document.querySelector('[data-sweep-piece="' + id + '"]');
+                    window.text = (id, value) => {
+                        editor(id).value = value;
+                        editor(id).dispatchEvent(new Event('input'));
+                    };
+                    window.save = () => document.querySelector('.sweep-line-actions button');
+                    window.minor = () => document.querySelector('.sweep-line-actions input');
+                    pencil(2).scrollIntoView({block: 'end'});
+                    pencil(2).click();
+                    """);
+                await WaitFor("""
+                    pencil(2).title === 'Редактировать строку' && editor(2).value === 'Line 84' &&
+                    save().disabled && save().closest('.sweep-line-editor') === editor(2).parentElement &&
+                    save().getBoundingClientRect().bottom <= innerHeight + 1 && scrollY > innerHeight
+                    """);
+                await browser.ExecuteScriptAsync("""
+                    text(2, 'discard this');
+                    document.querySelector('.sweep-line-cancel').click();
+                    """);
+                await WaitFor("!editor(2) && pencil(2).offsetWidth > 0");
+                accept.Start();
+                await browser.ExecuteScriptAsync("""
+                    pencil(1).click();
+                    text(1, 'Edited start');
+                    pencil(2).click();
+                    text(2, 'Deep & improved');
+                    minor().checked = true;
+                    save().click();
+                    """);
+                await WaitFor("!save().disabled && editor(2).value === 'Deep & improved'", () => summaries == 1);
+                Require(fixture.Submissions == 0, "Cancelling the summary keeps the draft and sends no edit");
+                summaryOutcome = DialogResult.OK;
+                await browser.ExecuteScriptAsync("save().click(); save().click();");
+                await WaitFor("!save().disabled && document.querySelector('.sweep-line-status').textContent.includes('Test conflict')");
+                Require(fixture.Submissions == 1 && summaries == 2, "A conflict leaves both changed lines ready to retry");
+                await browser.ExecuteScriptAsync("save().click()");
+                await WaitFor("save().disabled && document.querySelector('.sweep-line-status').textContent.includes('успешно')");
+                Require(fixture.Submissions == 2 && summaries == 3 && localizedSummary && article.curr_id == 102,
+                    "Saving applies both lines once with the summary and minor flag through the test API");
+                Console.WriteLine("Inline editing passed in WebView2: visible controls, Russian tooltip, cancel, conflict and retry through the test API.");
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+            finally
+            {
+                accept.Stop();
+                form.Close();
+            }
+        };
+        Application.Run(form);
+        core.dc.Stop();
+        if (failure != null)
+            throw failure;
+
+        async Task WaitFor(string condition, Func<bool> ready = null)
+        {
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                if ((ready == null || ready()) && await browser.ExecuteScriptAsync("Boolean(" + condition + ")") == "true")
+                    return;
+                await Task.Delay(50);
+            }
+            string state = await browser.ExecuteScriptAsync("""
+                ({ title: window.pencil?.(2)?.title, line: window.editor?.(2)?.value,
+                   save: window.save?.()?.disabled, bottom: window.save?.()?.getBoundingClientRect().bottom,
+                   scroll: scrollY, height: innerHeight, status: document.querySelector('.sweep-line-status')?.textContent })
+                """);
+            throw new Exception("Inline editor check failed: " + condition + "\n" + state);
+        }
+    }
+
+    private sealed class LineEditFixture(string title, string original, string replacement) : HttpMessageHandler
+    {
+        private int submissions;
+        public int Submissions => Volatile.Read(ref submissions);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            NameValueCollection data = HttpUtility.ParseQueryString(request.Method == HttpMethod.Post
+                ? await request.Content.ReadAsStringAsync(cancellation) : request.RequestUri.Query);
+            XElement response;
+            if (data["action"] == "edit")
+            {
+                Require(data["title"] == title && data["baserevid"] == "101" && data["text"] == replacement &&
+                    data["summary"] == "Test summary" && data["minor"] == "1",
+                    $"Inline edit request mismatch: title={data["title"]}, base={data["baserevid"]}, minor={data["minor"]}, " +
+                    $"summary={data["summary"]}, text matches={data["text"] == replacement}.");
+                response = Interlocked.Increment(ref submissions) == 1
+                    ? XElement.Parse("<error code='editconflict' info='Test conflict'/>")
+                    : XElement.Parse("<edit result='Success' newrevid='102'/>");
+            }
+            else if (data["meta"] == "tokens")
+                response = XElement.Parse("<query><tokens csrftoken='test'/></query>");
+            else if (data["meta"] == "siteinfo")
+                response = XElement.Parse("<query><general/></query>");
+            else
+            {
+                var revision = new XElement("rev", new XAttribute("revid", 101),
+                    new XElement("slots", new XElement("slot", new XAttribute("role", "main"), original)));
+                response = new XElement("query", new XElement("pages", new XElement("page", new XAttribute("title", title),
+                    new XElement("revisions", revision))));
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new XElement("api", response).ToString()) };
+        }
+    }
+
     private static void CheckCommandLayout(MainForm form, ToolStrip toolbar, Control sidebar)
     {
         var card = Field<TableLayoutPanel>(form, "feedCard");
@@ -616,8 +775,10 @@ internal static class Program
         {
             using var image = new Bitmap(toolbar.Width, toolbar.Height);
             toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
-            Require(Enumerable.Range(0, image.Width).All(x => image.GetPixel(x, image.Height - 1).ToArgb() ==
-                DesktopTheme.Surface.ToArgb()), "The review toolbar has no bottom border");
+            Require(Enumerable.Range(0, image.Width).All(x => image.GetPixel(x, image.Height - 1).ToArgb() !=
+                DesktopTheme.Border.ToArgb()), "The review toolbar has no bottom border");
+            Require(image.GetPixel(3, image.Height / 2).ToArgb() == DesktopTheme.ReviewBackground.ToArgb(),
+                "The review controls have their own background");
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");

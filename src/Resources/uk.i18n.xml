@@ -228,6 +228,8 @@
   <phrase><orig>Enter a summary</orig><new>Введіть опис правки</new></phrase>
   <phrase><orig>Minor change?</orig><new>Незначна зміна?</new></phrase>
   <phrase><orig>Apply changes</orig><new>Зберегти сторінку</new></phrase>
+  <phrase><orig>Edit this line</orig><new>Редагувати рядок</new></phrase>
+  <phrase><orig>Cancel editing this line</orig><new>Скасувати редагування рядка</new></phrase>
   <phrase><orig>Wait.. applying changes..</orig><new>Чекайте.. завантаження змін на сервер</new></phrase>
   <phrase><orig>The changes have been successfully applied! You can now review the page.</orig><new>Сторінку збережено успішно! Тепер можете її відпатрулювати.</new></phrase>
 

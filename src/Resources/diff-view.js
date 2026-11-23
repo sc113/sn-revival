@@ -70,12 +70,18 @@
             border-radius: 5px; padding: 2px 8px; color: #245bae; background: #fff;
             border: 1px solid #cfdae8; text-decoration: none; opacity: .45; }
         td:hover .sweep-edit, .sweep-edit:focus { opacity: 1; }
-        .sweep-line-editing > div { display: none; }
-        .sweep-line-editing textarea { width: 100%; box-sizing: border-box; min-height: 72px;
-            padding: 7px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px; }
-        #for_buttons > span { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
-        #for_buttons button { background: #245bae; color: #fff; border: 0; padding: 6px 12px;
+        .sweep-editable .sweep-line-editing > :is(.sweep-edit, .sweep-line-source) { display: none; }
+        .sweep-line-editor textarea { display: block; width: 100%; box-sizing: border-box; min-height: 72px;
+            padding: 7px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px;
+            font: inherit; resize: vertical; }
+        .sweep-line-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 6px;
+            font-size: .92em; }
+        .sweep-line-actions button { background: #245bae; color: #fff; border: 1px solid #245bae; padding: 4px 9px;
             border-radius: 5px; font: inherit; cursor: pointer; }
+        .sweep-line-actions .sweep-line-cancel { background: #fff; color: #245185; border-color: #cfdae8; }
+        .sweep-line-actions button:disabled { opacity: .5; cursor: default; }
+        .sweep-line-actions label { display: inline-flex; align-items: center; gap: 4px; }
+        .sweep-line-status:not(:empty) { flex: 1 1 100%; }
     `;
     document.head.append(theme);
     document.querySelectorAll('.sweep-diff .diffchange').forEach(change => {
@@ -94,8 +100,9 @@
     const post = message => window.chrome.webview.postMessage(message);
     const authors = () => document.getElementById('authors');
     let editOptions = null;
-    let controls = null;
-    let status = null;
+    let activeEditor = null;
+    let actions = null;
+    let saving = false;
 
     window.sweepNetScroll = keepAuthors => {
         if (keepAuthors && (authors()?.innerHTML || document.querySelector('.sweep-comments'))) return;
@@ -116,34 +123,93 @@
         if (link) link.style.color = exists ? '#167044' : '#a82435';
     };
 
-    window.sweepNetEdit = (applyText, minorText) => {
-        editOptions = { applyText, minorText };
+    window.sweepNetEdit = options => {
+        editOptions = options;
         document.documentElement.classList.add('sweep-editable');
     };
 
-    window.sweepNetStatus = message => { if (status) status.textContent = message; };
+    const openEditors = () => [...document.querySelectorAll('.sweep-line-editor textarea')];
+    const changedEditors = () => openEditors().filter(editor => editor.value !== editor.defaultValue);
+    const updateSaveButton = () => { actions.save.disabled = saving || changedEditors().length === 0; };
+    const activateEditor = editor => {
+        if (activeEditor !== editor) {
+            activeEditor = editor;
+            editor.parentElement.append(actions.panel);
+        }
+        updateSaveButton();
+    };
 
-    const showControls = () => {
-        if (controls) return;
-        const destination = document.getElementById('for_buttons');
-        if (!destination) return;
-        controls = document.createElement('span');
+    const setEditStatus = ({ message, busy, saved }) => {
+        if (!actions) return;
+        saving = busy;
+        for (const editor of openEditors()) {
+            editor.readOnly = busy;
+            if (saved) editor.defaultValue = editor.value;
+        }
+        actions.minor.disabled = actions.cancel.disabled = busy;
+        actions.status.textContent = message;
+        updateSaveButton();
+    };
+    window.sweepNetStatus = setEditStatus;
+
+    const createActions = () => {
+        const panel = document.createElement('div');
+        panel.className = 'sweep-line-actions';
         const minor = document.createElement('input');
         minor.type = 'checkbox';
         const note = document.createElement('label');
-        note.append(minor, editOptions.minorText);
+        note.append(minor, editOptions.minor);
         const save = document.createElement('button');
         save.type = 'button';
-        save.textContent = editOptions.applyText;
+        save.textContent = editOptions.apply;
         save.addEventListener('click', () => {
-            const pieces = [...document.querySelectorAll('textarea[data-sweep-piece]')]
+            const pieces = changedEditors()
                 .map(editor => ({ id: Number(editor.dataset.sweepPiece), text: editor.value }));
-            if (pieces.length) post({ type: 'apply', pieces, minor: minor.checked });
+            if (pieces.length && !saving) {
+                setEditStatus({ message: '', busy: true });
+                post({ type: 'apply', pieces, minor: minor.checked });
+            }
         });
-        status = document.createElement('span');
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'sweep-line-cancel';
+        cancel.textContent = editOptions.cancel;
+        cancel.addEventListener('click', () => {
+            const section = activeEditor.parentElement;
+            const cell = section.parentElement;
+            section.remove();
+            cell.classList.remove('sweep-line-editing');
+            actions.status.textContent = '';
+            activeEditor = null;
+            const remaining = openEditors().at(-1);
+            if (remaining) activateEditor(remaining);
+            cell.querySelector('[data-sweep-edit]').focus({ preventScroll: true });
+        });
+        const status = document.createElement('span');
+        status.className = 'sweep-line-status';
         status.setAttribute('role', 'status');
-        controls.append(note, save, status);
-        destination.append(controls);
+        panel.append(save, cancel, note, status);
+        return { panel, save, cancel, minor, status };
+    };
+
+    const openLineEditor = pencil => {
+        if (saving) return;
+        const cell = pencil.closest('td');
+        const section = document.createElement('section');
+        section.className = 'sweep-line-editor';
+        const editor = document.createElement('textarea');
+        editor.dataset.sweepPiece = pencil.dataset.sweepEdit;
+        editor.defaultValue = cell.querySelector('.sweep-line-source').textContent;
+        editor.setAttribute('aria-label', pencil.title);
+        actions ??= createActions();
+        editor.addEventListener('input', updateSaveButton);
+        editor.addEventListener('focus', () => activateEditor(editor));
+        cell.classList.add('sweep-line-editing');
+        section.append(editor);
+        cell.append(section);
+        activateEditor(editor);
+        editor.focus({ preventScroll: true });
+        section.scrollIntoView({ block: 'nearest' });
     };
 
     document.addEventListener('click', event => {
@@ -155,17 +221,7 @@
         } else if (link.dataset.sweepLink && link.id) {
             post({ type: 'link', id: link.id, title: link.textContent.trim(), open: event.ctrlKey || event.metaKey });
         } else if (link.dataset.sweepEdit && editOptions) {
-            const cell = link.closest('td');
-            if (cell.querySelector('textarea')) return;
-            const editor = document.createElement('textarea');
-            editor.dataset.sweepPiece = link.dataset.sweepEdit;
-            const original = cell.cloneNode(true);
-            original.querySelector('[data-sweep-edit]')?.remove();
-            editor.value = original.querySelector('div')?.textContent ?? original.textContent;
-            link.after(editor);
-            cell.classList.add('sweep-line-editing');
-            showControls();
-            editor.focus();
+            if (!link.closest('.sweep-line-editing')) openLineEditor(link);
         } else {
             const hash = link.dataset.sweepMove || link.getAttribute('href');
             if (hash?.startsWith('#') && hash.length > 1) {
@@ -184,11 +240,11 @@
         }
     });
 
-    const editing = target => Boolean(target.closest('textarea, input, [contenteditable]'));
+    const editing = target => Boolean(target.closest('textarea, input, [contenteditable], .sweep-line-actions'));
     document.addEventListener('focusin', event => post({ type: 'focus', editing: editing(event.target) }));
     document.addEventListener('focusout', () => post({ type: 'focus', editing: false }));
     document.addEventListener('keydown', event => {
-        if (editing(event.target)) return;
+        if (editing(event.target) || event.target.closest('button[data-sweep-edit], button[data-sweep-move]')) return;
         const key = event.keyCode | (event.shiftKey ? 0x10000 : 0) |
             (event.ctrlKey ? 0x20000 : 0) | (event.altKey ? 0x40000 : 0);
         if (event.code === 'Space') event.preventDefault();

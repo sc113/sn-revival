@@ -293,7 +293,7 @@ namespace sweepnet
             Icon = AppIdentity.Icon;
             ConfigureToolbar();
             ConfigureWorkspace();
-            DesktopTheme.Apply(this, borderlessStrip: pages_tool_panel);
+            DesktopTheme.Apply(this, reviewStrip: pages_tool_panel);
             foreach (var button in pages_tool_panel.Items.OfType<ToolStripButton>())
                 button.Margin = new Padding(1, 1, 1, 0);
             FitViewToolbar();
@@ -337,9 +337,11 @@ namespace sweepnet
         {
             pages_tool_panel.Items.Clear();
             reviewCaption = CreateGroupLabel("Review tools");
+            reviewCaption.ForeColor = Color.FromArgb(24, 59, 118);
             pages_tool_panel.Items.AddRange([reviewCaption, back_article_button, review_button,
                 next_article_button, cancel_button, reject_button]);
             pages_tool_panel.CanOverflow = false;
+            pages_tool_panel.Padding = new Padding(5, 0, 5, 0);
 
             viewTools = new ToolStrip
             {

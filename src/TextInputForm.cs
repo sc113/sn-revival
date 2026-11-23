@@ -90,5 +90,8 @@ namespace sweepnet
 
         internal static TextInputForm ForPageReview() => new("Open a page for review".T(), "",
             "Page title".T(), "Open page".T(), "Enter a title from the current wiki".T());
+
+        internal static TextInputForm ForEditSummary(string defaultText) =>
+            new("Enter a summary".T(), defaultText, null, "Apply changes".T(), "");
     }
 }

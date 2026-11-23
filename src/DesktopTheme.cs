@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
@@ -16,6 +17,7 @@ namespace sweepnet
         public static readonly Color Accent = Color.FromArgb(36, 91, 174);
         public static readonly Color Border = Color.FromArgb(207, 218, 232);
         public static readonly Color Hover = Color.FromArgb(224, 236, 255);
+        internal static readonly Color ReviewBackground = Color.FromArgb(232, 240, 252);
         public static readonly Color Error = Color.FromArgb(168, 36, 53);
 
         internal static (Color Text, Color Background) SizeColors(int delta) => delta switch
@@ -119,7 +121,7 @@ namespace sweepnet
             button.UseVisualStyleBackColor = false;
         }
 
-        public static void Apply(Control root, ToolStrip borderlessStrip = null)
+        public static void Apply(Control root, ToolStrip reviewStrip = null)
         {
             if (SystemInformation.HighContrast)
                 return;
@@ -130,7 +132,7 @@ namespace sweepnet
                 StyleButton(button);
             if (root is ToolStrip strip)
             {
-                strip.Renderer = new GlyphRenderer(strip != borderlessStrip) { RoundedEdges = false };
+                strip.Renderer = new GlyphRenderer(strip == reviewStrip) { RoundedEdges = false };
                 foreach (ToolStripItem item in strip.Items)
                 {
                     if (item is ToolStripButton && (Symbols.ContainsKey(item.Name) || item.Name == SidebarButton))
@@ -149,14 +151,32 @@ namespace sweepnet
             if (root is TextBoxBase or ListBox or ListView or TreeView)
                 root.BackColor = Surface;
             foreach (Control child in root.Controls)
-                Apply(child, borderlessStrip);
+                Apply(child, reviewStrip);
         }
 
-        private sealed class GlyphRenderer(bool drawBorder) : ToolStripProfessionalRenderer(new ToolColors())
+        private sealed class GlyphRenderer(bool isReviewStrip) : ToolStripProfessionalRenderer(new ToolColors())
         {
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+            {
+                base.OnRenderToolStripBackground(e);
+                if (!isReviewStrip)
+                    return;
+
+                Rectangle bounds = Rectangle.Inflate(e.ToolStrip.ClientRectangle, -1, -2);
+                if (bounds.Width <= 0 || bounds.Height <= 0)
+                    return;
+
+                int radius = Math.Min(e.ToolStrip.LogicalToDeviceUnits(7), Math.Min(bounds.Width, bounds.Height) / 2);
+                using var brush = new SolidBrush(ReviewBackground);
+                GraphicsState state = e.Graphics.Save();
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.FillRoundedRectangle(brush, bounds, new Size(radius, radius));
+                e.Graphics.Restore(state);
+            }
+
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
-                if (drawBorder)
+                if (!isReviewStrip)
                     base.OnRenderToolStripBorder(e);
             }
 
