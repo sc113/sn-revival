@@ -704,7 +704,7 @@ namespace sweepnet
         public void Revert_(long current, long stable, string summary)
         {
             WikiPageRevision currentRevision = mysite.ReadRevision("revids=" + MediaWikiSite.Number(current));
-            long newRevision = mysite.Edit(currentRevision.Title, current, summary, false,
+            long newRevision = mysite.Edit(currentRevision.Title, current, UndoSummary(summary), false,
                 "&undo=" + MediaWikiSite.Number(current) + "&undoafter=" + MediaWikiSite.Number(stable));
             Interlocked.Increment(ref rc);
             Review_(newRevision > 0 ? newRevision : current);
@@ -715,6 +715,16 @@ namespace sweepnet
                     entry.rejected = true;
             }
             NewEvent("reverted");
+        }
+
+        private static string UndoSummary(string summary)
+        {
+            if (summary.Contains("[[Project:Sweep-Net", StringComparison.OrdinalIgnoreCase) ||
+                summary.Contains("Википедия:Sweep-Net", StringComparison.OrdinalIgnoreCase))
+                return summary;
+
+            const string appLink = "[[Project:Sweep-Net|Sweep-Net]]";
+            return (summary + " " + string.Format("(via {0})".T(), appLink)).TrimStart();
         }
 
         public void Revert(long curr, long stab)

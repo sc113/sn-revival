@@ -283,7 +283,10 @@ internal static class Program
             TestDialogLayouts();
 
         if (args.Contains("--ui"))
+        {
+            TestUndoCommentUi();
             TestDiffEditingUi();
+        }
 
         if (args.Contains("--live") || args.Contains("--ui"))
             TestLive(args.Contains("--ui"));
@@ -331,6 +334,7 @@ internal static class Program
             site.Render(60744350).Length == 0)
             throw new Exception("Live diff or preview returned no data");
         CheckReportedEditComment(site);
+        CheckReportedUndoComment(site);
         CheckReportedUnreviewedPage(site);
         var articles = new[] { new Element { title = "C-Block" }, new Element { title = "Уго_24" } };
         var core = new CoreOperations { mysite = site };
@@ -410,6 +414,27 @@ internal static class Program
         Require(summary.Contains("data-comment-revision=\"156332453\"") && summary.Contains("Отменить правку") &&
             !summary.Contains("data-comment-revision=\"156331763\""),
             "the reported comment is visible and an empty section marker is omitted");
+    }
+
+    private static void CheckReportedUndoComment(MediaWikiSite site)
+    {
+        const long revision = 156335001;
+        var rows = site.Query("action=query&prop=revisions&revids=156309032|156335001&rvprop=ids|timestamp|user|comment")
+            .Descendants("rev").Select(row => new WikiRevision
+            {
+                revid = (long)row.Attribute("revid"),
+                user = (string)row.Attribute("user") ?? "",
+                comm = (string)row.Attribute("comment") ?? "",
+                timestamp = (string)row.Attribute("timestamp")
+            }).OrderBy(row => row.revid).ToList();
+        Require(rows.Count == 2 && rows[^1].revid == revision && rows[^1].comm == "Отменить правку",
+            "Read the exact undo summary saved on the reported public revision");
+        var page = new SweepNetPage(site, "Гордон, Энтони") { list = rows, curr = rows[^1] };
+        var core = new CoreOperations { mysite = site };
+        var article = new Element { page = page, curr_id = revision };
+        Require(DiffBase.__GetDiff(core, rows[0], rows[^1], article, pro_info: true)?.data
+            .Contains("data-comment-revision=\"156335001\">Отменить правку") == true,
+            "The undo summary from the reported revision is shown in the diff");
     }
 
     private static void CheckReportedUnreviewedPage(MediaWikiSite site)
@@ -691,6 +716,80 @@ internal static class Program
         Application.Run(form);
         if (failure != null)
             throw failure;
+    }
+
+    private static void TestUndoCommentUi()
+    {
+        var fixture = new UndoCommentFixture();
+        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
+        site.Discover();
+        var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
+        using var form = new MainForm(core);
+        typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, true);
+        StreamConfig.SetOption("mode", 3);
+        PrepareWindow(form);
+        form.current_revision = new Element { title = "Undo fixture", curr_id = 101, stable_id = 91 };
+        using var submit = new System.Windows.Forms.Timer { Interval = 40 };
+        bool multilineLayout = false;
+        string dimensions = "";
+        submit.Tick += (_, _) =>
+        {
+            if (Application.OpenForms.OfType<TextInputForm>().FirstOrDefault() is not { } dialog)
+                return;
+            submit.Stop();
+            TextBox field = Field<TextBox>(dialog, "textBox1");
+            multilineLayout = field.Multiline && field.WordWrap && field.Height >= dialog.LogicalToDeviceUnits(100) &&
+                field.Text.Contains("91") && dialog.ClientSize.Width >= dialog.LogicalToDeviceUnits(520);
+            dimensions = $"DPI {dialog.DeviceDpi}, client {dialog.ClientSize}, field {field.Size}, initial '{field.Text}'";
+            field.Text = "Проверка комментария\r\nи ссылки";
+            dialog.DialogResult = DialogResult.OK;
+        };
+        submit.Start();
+        form.DoCancelInArticle();
+        bool received = fixture.Summary.Task.Wait(TimeSpan.FromSeconds(5));
+        Require(received && multilineLayout &&
+            fixture.Summary.Task.Result == "Проверка комментария и ссылки (через [[Project:Sweep-Net|Sweep-Net]])",
+            $"The undo dialog sends the typed summary plus the linked attribution. Layout: {dimensions}. " +
+            $"Summary: {(received ? fixture.Summary.Task.Result : "(no request)")}");
+        Require(fixture.Reviewed.Task.Wait(TimeSpan.FromSeconds(5)) && fixture.Reviewed.Task.Result,
+            "The successful mock undo is reviewed");
+        form.Close();
+        Console.WriteLine("Undo comment passed in the workspace: multiline input, correct target, and linked attribution through the test API.");
+    }
+
+    private sealed class UndoCommentFixture : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource<string> Summary = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource<bool> Reviewed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var data = HttpUtility.ParseQueryString(request.Method == HttpMethod.Post
+                ? await request.Content.ReadAsStringAsync(cancellation) : request.RequestUri.Query);
+            string response = data["action"] switch
+            {
+                "edit" => SaveUndo(data),
+                "review" => ReviewUndo(data),
+                "query" when data["meta"] == "siteinfo" => "<query><general/></query>",
+                "query" when data["meta"] == "tokens" => "<query><tokens csrftoken='test'/></query>",
+                _ => "<query><pages><page title='Undo fixture'><revisions><rev revid='101'>" +
+                    "<slots><slot role='main'>Original</slot></slots></rev></revisions></page></pages></query>"
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
+        }
+
+        private string SaveUndo(NameValueCollection data)
+        {
+            Summary.SetResult(data["baserevid"] == "101" && data["undo"] == "101" && data["undoafter"] == "91"
+                ? data["summary"] : null);
+            return "<edit result='Success' newrevid='102'/>";
+        }
+
+        private string ReviewUndo(NameValueCollection data)
+        {
+            Reviewed.SetResult(data["revid"] == "102");
+            return "<review result='Success'/>";
+        }
     }
 
     private static void TestDiffEditingUi()

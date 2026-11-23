@@ -6,7 +6,7 @@
   <entry><name>LANGUAGE_2</name><value>Russian language</value></entry>
   <entry><name>LANGUAGE_3</name><value>Russian</value></entry>
   
-  <entry><name>ROLLBACK_SUMMARY</name><value>Отклонение правок и возврат к версии {0} ([[Project:Sweep-Net|Sweep-Net]])</value></entry>
+  <entry><name>ROLLBACK_SUMMARY</name><value>Отклонение правок и возврат к версии {0}</value></entry>
   <entry><name>REVIEW_SUMMARY</name><value>[[Project:{0}|{0}]] {1}</value></entry>
   
   <!-- COMMON PHRASES-->
@@ -83,6 +83,8 @@
   
   <!-- CANCEL FORM -->
   <phrase><orig>Undo the edit</orig><new>Отменить правку</new></phrase>
+  <phrase><orig>(via {0})</orig><new>(через {0})</new></phrase>
+  <phrase><orig>No earlier revision to restore.</orig><new>Нет более ранней версии, которую можно восстановить.</new></phrase>
   <phrase><orig>Undid revision {0} by {1}:</orig><new>Отмена правки {0} участника {1}:</new></phrase>
   <phrase><orig>Restoring revision {0}:</orig><new>Возвращение к версии {0}:</new></phrase>
   

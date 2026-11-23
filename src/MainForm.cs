@@ -1193,15 +1193,21 @@ namespace sweepnet
 
         public void DoCancelInArticle()
         {
-            if (current_revision == null || !de.CanLeave())
+            if (current_revision is not { } target || !de.CanLeave())
                 return;
-            TextInputForm cc = new TextInputForm("Undo the edit".T(), String.Format("Restoring revision {0}:".T(), current_revision.curr_id));
-            cc.ShowDialog(this);
-            if (cc.successfully)
+            long latest = target.curr_id;
+            long earlier = target.stable_id > 0 ? target.stable_id : target.page?.ComparisonBase?.revid ?? -1;
+            if (earlier <= 0 || earlier == latest)
             {
-                aw.Cancel(current_revision.curr_id, current_revision.stable_id, cc.Text);
-                NextArticle();
+                MessageBox.Show(this, T("No earlier revision to restore."), T("Undo the edit"));
+                return;
             }
+            using var dialog = TextInputForm.ForUndo(earlier);
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+                return;
+            aw.Cancel(latest, earlier, dialog.SummaryText);
+            if (current_revision == target)
+                NextArticle();
         }
 
         public void DoListTick()

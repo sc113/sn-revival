@@ -20,7 +20,7 @@
 
   <entry>
     <name>ROLLBACK_SUMMARY</name>
-    <value>Reverting edits and returning to {0} ([[Project:Sweep-Net|Sweep-Net]])</value>
+    <value>Reverting edits and returning to {0}</value>
   </entry>
   <entry>
     <name>REVIEW_SUMMARY</name>

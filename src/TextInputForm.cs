@@ -6,20 +6,21 @@ namespace sweepnet
     public partial class TextInputForm : Form
     {
         public string text => textBox1.Text;
+        internal string SummaryText => text.ReplaceLineEndings(" ").Trim();
         public bool successfully => DialogResult == DialogResult.OK;
 
         public TextInputForm(string title, string defaultText) : this(title, defaultText, null, "OK".T(), "")
         {
         }
 
-        private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder)
+        private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder, bool multiline = false)
         {
             InitializeComponent();
             Icon = AppIdentity.Icon;
             Text = title;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(440, 140);
+            ClientSize = multiline ? LogicalToDeviceUnits(new Size(540, 210)) : new Size(440, 140);
 
             var fields = new TableLayoutPanel
             {
@@ -46,6 +47,13 @@ namespace sweepnet
             textBox1.AccessibleName = prompt ?? title;
             textBox1.Dock = DockStyle.Top;
             textBox1.Margin = Padding.Empty;
+            if (multiline)
+            {
+                textBox1.Multiline = true;
+                textBox1.AcceptsReturn = true;
+                textBox1.ScrollBars = ScrollBars.Vertical;
+                textBox1.Height = LogicalToDeviceUnits(105);
+            }
             fields.Controls.Add(textBox1);
 
             button1.Text = action;
@@ -92,6 +100,9 @@ namespace sweepnet
             "Page title".T(), "Open page".T(), "Enter a title from the current wiki".T());
 
         internal static TextInputForm ForEditSummary(string defaultText) =>
-            new("Enter a summary".T(), defaultText, null, "Apply changes".T(), "");
+            new("Enter a summary".T(), defaultText, "Summary".T(), "Apply changes".T(), "", multiline: true);
+
+        internal static TextInputForm ForUndo(long baseRevision) => new("Undo the edit".T(),
+            string.Format("Restoring revision {0}:".T(), baseRevision) + " ", "Summary".T(), "Undo the edit".T(), "", multiline: true);
     }
 }

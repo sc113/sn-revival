@@ -117,7 +117,7 @@ namespace sweepnet
                 form.ShowDialog(view.FindForm());
                 if (!form.successfully || pieces != currentPieces)
                     return;
-                string summary = form.text;
+                string summary = form.SummaryText;
                 view.EditStatus("Wait.. applying changes..".T(), busy: true);
                 long edited = await Task.Run(() =>
                 {
