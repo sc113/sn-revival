@@ -219,19 +219,19 @@ namespace sweepnet
             FeedRow item = rows[e.Index];
             bool selected = e.Index == SelectedIndex;
             bool hovered = e.Index == hoveredIndex && item == hoveredRow;
-            Color background = selected ? DesktopTheme.Hover : hovered ? DesktopTheme.Background : DesktopTheme.Surface;
+            bool contrast = SystemInformation.HighContrast;
+            Color background = DesktopTheme.Surface;
             Color foreground = selected || item.State.Loaded ? DesktopTheme.Text : DesktopTheme.Muted;
-            if (SystemInformation.HighContrast)
+            if (contrast)
             {
                 background = selected || hovered ? SystemColors.Highlight : SystemColors.Window;
                 foreground = selected || hovered ? SystemColors.HighlightText : SystemColors.WindowText;
             }
 
-            bool dark = DesktopTheme.IsDark && !SystemInformation.HighContrast;
-            using var fill = new SolidBrush(dark ? DesktopTheme.Surface : background);
+            using var fill = new SolidBrush(background);
             e.Graphics.FillRectangle(fill, e.Bounds);
-            if (dark && (selected || hovered))
-                PaintDarkRow(e.Graphics, e.Bounds, selected);
+            if (!contrast && (selected || hovered))
+                PaintRowHighlight(e.Graphics, e.Bounds, selected, Focused && ShowFocusCues && (e.State & DrawItemState.Focus) != 0);
 
             int padding = LogicalToDeviceUnits(9);
             int badgeSize = LogicalToDeviceUnits(19);
@@ -239,17 +239,12 @@ namespace sweepnet
             var titleBounds = new Rectangle(icon.Right + padding, e.Bounds.Y,
                 Math.Max(0, e.Bounds.Right - icon.Right - padding * 2), e.Bounds.Height);
             var (glyph, _, color) = Status(item.State, selected);
-            if (SystemInformation.HighContrast)
+            if (contrast)
                 color = foreground;
             else
             {
-                using var tint = new SolidBrush(Color.FromArgb(26, color));
+                using var tint = new SolidBrush(Color.FromArgb(selected ? 40 : 26, color));
                 e.Graphics.FillEllipse(tint, icon);
-                if (selected && !dark)
-                {
-                    using var rail = new SolidBrush(DesktopTheme.Accent);
-                    e.Graphics.FillRectangle(rail, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
-                }
             }
             glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
             selectedFont ??= new Font(Font, FontStyle.Bold);
@@ -265,7 +260,7 @@ namespace sweepnet
                 dateFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .72f);
                 int gap = LogicalToDeviceUnits(3);
                 int ageWidth = age.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, age, dateFont).Width + gap;
-                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, size, dateFont).Width;
+                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, size, dateFont).Width + gap;
                 int titleWidth = titleBounds.Width - ageWidth - sizeWidth - gap;
                 if (titleWidth >= LogicalToDeviceUnits(24))
                 {
@@ -277,14 +272,15 @@ namespace sweepnet
                             SystemInformation.HighContrast ? foreground : DesktopTheme.Muted, textFlags);
                     if (sizeWidth > 0)
                         DrawSize(e.Graphics, item, new Rectangle(metadataX + ageWidth, e.Bounds.Y, sizeWidth, e.Bounds.Height),
-                            foreground, textFlags);
+                            foreground, textFlags | TextFormatFlags.HorizontalCenter);
                 }
             }
             TextRenderer.DrawText(e.Graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
-            e.DrawFocusRectangle();
+            if (contrast)
+                e.DrawFocusRectangle();
         }
 
-        private void PaintDarkRow(Graphics graphics, Rectangle row, bool selected)
+        private void PaintRowHighlight(Graphics graphics, Rectangle row, bool selected, bool keyboardFocus)
         {
             var bounds = Rectangle.Inflate(row, -LogicalToDeviceUnits(3), -1);
             if (bounds.Width < 8 || bounds.Height < 8)
@@ -292,8 +288,8 @@ namespace sweepnet
             Color accent = DesktopTheme.Accent;
             Color top = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .24f : .10f);
             Color bottom = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .15f : .06f);
-            Color border = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .39f : .15f);
-            var corner = new Size(5, 5);
+            Color border = DesktopTheme.Mix(DesktopTheme.Surface, accent, keyboardFocus ? .65f : selected ? .38f : .15f);
+            var corner = LogicalToDeviceUnits(new Size(10, 10));
             GraphicsState state = graphics.Save();
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
@@ -309,9 +305,14 @@ namespace sweepnet
             {
                 var (text, background) = DesktopTheme.SizeColors(item.State.SizeChange ?? 0);
                 int badgeHeight = Math.Min(bounds.Height, dateFont.Height + LogicalToDeviceUnits(2));
-                var badge = new Rectangle(bounds.X, bounds.Y + (bounds.Height - badgeHeight) / 2, bounds.Width, badgeHeight);
+                var badge = new Rectangle(bounds.X, bounds.Y + (bounds.Height - badgeHeight) / 2,
+                    bounds.Width, Math.Max(1, badgeHeight - 1));
+                GraphicsState state = graphics.Save();
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using var fill = new SolidBrush(background);
-                graphics.FillRectangle(fill, badge);
+                var corner = LogicalToDeviceUnits(new Size(8, 8));
+                graphics.FillRoundedRectangle(fill, badge, corner);
+                graphics.Restore(state);
                 foreground = text;
             }
             TextRenderer.DrawText(graphics, item.SizeLabel, dateFont, bounds, foreground, flags);

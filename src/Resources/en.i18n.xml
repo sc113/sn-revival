@@ -20,10 +20,6 @@
 
   <entry>
     <name>ROLLBACK_SUMMARY</name>
-    <value>Restoring revision {0} via {1}</value>
-  </entry>
-  <entry>
-    <name>REVIEW_SUMMARY</name>
-    <value>[[Project:{0}|{0}]] {1}</value>
+    <value>Restoring revision {0}</value>
   </entry>
 </dictionary>

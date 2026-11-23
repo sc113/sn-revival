@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -191,16 +192,23 @@ namespace sweepnet
             foreach (var (revision, comment) in comments)
             {
                 html.Append("<li class=\"sweep-comment\" data-comment-revision=\"").Append(revision.revid).Append("\">");
+                if (DateTimeOffset.TryParse(revision.timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var timestamp))
+                {
+                    html.Append("<time class=\"sweep-comment-time\" datetime=\"")
+                        .Append(timestamp.ToString("O", CultureInfo.InvariantCulture)).Append("\">")
+                        .Append(timestamp.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)).Append("</time>");
+                }
+                html.Append("<span>");
                 if (comments.Length > 1)
                     html.Append("<strong>").Append(WBcallback.UserLink(page.Site, revision.user)).Append("</strong> ");
-                html.Append(HttpUtility.HtmlEncode(comment)).Append("</li>");
+                html.Append(HttpUtility.HtmlEncode(comment)).Append("</span></li>");
             }
             html.Append("</ul></details>");
         }
 
         private static string EditComment(string comment)
         {
-            string value = comment.Trim();
+            string value = comment?.Trim() ?? "";
             Match match = SectionComment.Match(value);
             if (!match.Success)
                 return value;

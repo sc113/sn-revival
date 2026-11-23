@@ -12,8 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="app.config" />
-    <Compile Remove="BotScript.cs;DotNetWikiBot.cs;cancel*.cs;AuthForm.Designer.cs;StreamConf.Designer.cs;AboutForm.Designer.cs" />
-    <EmbeddedResource Remove="cancel.resx;AuthForm.resx;StreamConf.resx;AboutForm.resx" />
     <EmbeddedResource Include="Resources/SweepNet.ico" LogicalName="sweepnet.SweepNet.ico" />
     <EmbeddedResource Include="Resources/diff-view.js" LogicalName="sweepnet.diff-view.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />

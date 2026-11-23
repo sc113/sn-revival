@@ -35,6 +35,9 @@
         .sweep-comments { margin-top: 12px; padding-top: 5px; border-top: 1px solid #cfdef1; }
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
+        .sweep-comment:has(.sweep-comment-time) { display: grid;
+            grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .75em; }
+        .sweep-comment-time { color: #4c5c6f; font-size: .8em; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .sweep-comment + .sweep-comment { margin-top: 4px; }
         #authors:empty { display: none; }
         .sweep-authors { margin-top: 12px; }
@@ -60,14 +63,14 @@
         .sweep-group-review { color: #633b92; background: #efe6fa; }
         .sweep-group-admin { color: #734a13; background: #f9edd9; box-shadow: inset 0 0 0 1px #e8d6b4; }
         .sweep-bot-groups { flex: 1 0 1.7em; min-width: 0; }
-        .sweep-bot-groups > summary { display: inline-grid; place-items: center; width: 1.6em; padding: 2px 0;
+        .sweep-bot-groups > summary { display: grid; place-items: center; float: left; margin-right: 4px;
+            width: 1.6em; padding: 2px 0;
             list-style: none; border-radius: 5px; cursor: pointer; color: #245185; background: #e5effb;
             font-size: .9em; font-weight: 700; }
         .sweep-bot-groups > summary::-webkit-details-marker { display: none; }
         .sweep-bot-groups > summary::before { content: "+"; }
         .sweep-bot-groups[open] > summary::before { content: "−"; }
         .sweep-bot-groups > summary:hover { background: #cfdef1; }
-        .sweep-bot-groups > div { margin-top: 4px; }
         .sweep-user-blocked { color: #8a263a; background: #fcebed; }
         .sweep-user-clear { color: #1d6544; background: #e7f5ed; }
         .sweep-author-empty, .sweep-authors-note { color: #4c5c6f; }
@@ -136,6 +139,7 @@
         [data-sweep-theme="dark"] .sweep-fold::before { border-color: #a4c9ff; }
         [data-sweep-theme="dark"] :is(.sweep-summary-mode, .sweep-author-empty, .sweep-authors-note) { color: #b3c0d2; }
         [data-sweep-theme="dark"] .sweep-comments { border-top-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-comment-time { color: #b3c0d2; }
         [data-sweep-theme="dark"] .sweep-size { color: #bad5f8; background: #2b3d56; }
         [data-sweep-theme="dark"] :is(.sweep-size.added, .sweep-user-clear) { color: #9be3bd; background: #253e36; }
         [data-sweep-theme="dark"] :is(.sweep-size.removed, .sweep-user-blocked) { color: #ffb2c0; background: #462c3a; }

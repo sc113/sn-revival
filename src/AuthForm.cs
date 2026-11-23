@@ -241,7 +241,6 @@ namespace sweepnet
         {
             string selected = project.SelectedItem as string;
             using var window = new SiteManager();
-            DesktopTheme.Apply(window);
             window.ShowDialog(this);
             LoadProjects(selected);
         }

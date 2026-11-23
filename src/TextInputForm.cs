@@ -101,11 +101,11 @@ namespace sweepnet
         internal static TextInputForm ForPageReview() => new("Open a page for review".T(), "",
             "Page title".T(), "Open page".T(), "Enter a title from the current wiki".T());
 
-        internal static TextInputForm ForEditSummary(string defaultText) =>
-            new("Enter a summary".T(), defaultText, "Summary".T(), "Apply changes".T(), "", multiline: true);
+        internal static TextInputForm ForEditSummary() =>
+            new("Enter a summary".T(), "", "Summary".T(), "Apply changes".T(), "", multiline: true, allowEmpty: true);
 
         internal static TextInputForm ForUndo(long baseRevision) => new("Undo the edit".T(), "",
-            CoreOperations.FormatUndoSummary(baseRevision, link: false), "Undo the edit".T(),
+            CoreOperations.FormatUndoSummary(baseRevision), "Undo the edit".T(),
             "Optional reason".T(), multiline: true, allowEmpty: true);
     }
 }

@@ -6,8 +6,7 @@
   <entry><name>LANGUAGE_2</name><value>Ukrainian language</value></entry>
   <entry><name>LANGUAGE_3</name><value>Ukrainian</value></entry>
   
-  <entry><name>ROLLBACK_SUMMARY</name><value>Повернення через {1} до версії {0}</value></entry>
-  <entry><name>REVIEW_SUMMARY</name><value>[[Project:{0}|{0}]] {1}</value></entry>
+  <entry><name>ROLLBACK_SUMMARY</name><value>Повернення до версії {0}</value></entry>
   
   <!-- COMMON PHRASES-->
   <phrase><orig>Save</orig><new>Зберегти</new></phrase>
@@ -83,13 +82,14 @@
   
   <!-- CANCEL FORM -->
   <phrase><orig>Undo the edit</orig><new>Скасувати правку</new></phrase>
-  <phrase><orig>(via {0})</orig><new>(через {0})</new></phrase>
   <phrase><orig>No earlier revision to restore.</orig><new>Немає ранішої версії, яку можна відновити.</new></phrase>
   <phrase><orig>Undid revision {0} by {1}:</orig><new>Скасування правки {0} користувача {1}:</new></phrase>
   <phrase><orig>Optional reason</orig><new>Причина скасування (необов’язково)</new></phrase>
   
   <!-- EDITOR FORM-->
   <phrase><orig>Editor</orig><new>Редактор</new></phrase>
+  <phrase><orig>Wikitext</orig><new>Вікітекст статті</new></phrase>
+  <phrase><orig>Minor edit</orig><new>Незначне редагування</new></phrase>
   <phrase><orig>Line</orig><new>До рядка</new></phrase>
   <phrase><orig>Go</orig><new>Перейти</new></phrase>
   <phrase><orig>Minor?</orig><new>Незначна</new></phrase>
@@ -237,6 +237,14 @@
   <phrase><orig>Switch to dark theme</orig><new>Увімкнути темну тему</new></phrase>
   <phrase><orig>Switch to light theme</orig><new>Увімкнути світлу тему</new></phrase>
   <phrase><orig>Reviewed / viewed pages</orig><new>Перевірено / переглянуто сторінок</new></phrase>
+  <phrase><orig>Reviewed {0}</orig><new>Перевірено {0}</new></phrase>
+  <phrase><orig>Viewed {0}</orig><new>Переглянуто {0}</new></phrase>
+  <phrase><orig>Refreshing the feed…</orig><new>Оновлюємо потік…</new></phrase>
+  <phrase><orig>Feed refreshed</orig><new>Потік оновлено</new></phrase>
+  <phrase><orig>No pages in the feed</orig><new>У потоці немає сторінок</new></phrase>
+  <phrase><orig>Connecting to the feed…</orig><new>Підключаємося до потоку…</new></phrase>
+  <phrase><orig>Auto-refresh every {0} s</orig><new>Автооновлення кожні {0} с</new></phrase>
+  <phrase><orig>Automatic refresh paused</orig><new>Автооновлення призупинено</new></phrase>
   <phrase><orig>Traffic: sent {0}, received {1}</orig><new>Трафік: надіслано {0}, отримано {1}</new></phrase>
   <phrase><orig>Discard draft</orig><new>Скасувати чернетку</new></phrase>
   <phrase><orig>Keep this change in the draft</orig><new>Залишити зміну в чернетці</new></phrase>

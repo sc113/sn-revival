@@ -1,31 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Text;
 using System.Windows.Forms;
 using System.Collections;
 
 namespace sweepnet
 {
-    public partial class SiteManager : Form
+    public partial class SiteManager : ResizableWindow
     {
 
         public static string T(string s) { return s.T(); }
         public SiteManager()
         {
-            InitializeComponent();
-            CancelButton = cancelbutton;
-            DesktopTheme.Apply(this);
-
-            this.Text = T("List of projects");
-            savebutton.Text = T("Save");
-            cancelbutton.Text = T("Close");
-            this.удалитьВыделеннуюСтрокуToolStripMenuItem.Text = T("Remove the entry");
-            this.apiurl.HeaderText = T("URL for API requests (example)");
-            this.apiurl.ToolTipText = "https://ru.wikipedia.org/w/api.php";
-            this.sitename.HeaderText = T("Name (to be shown in the list)");
+            InitializeLayout();
         }
 
         private void SiteManager_Load(object sender, EventArgs e)
@@ -34,38 +20,19 @@ namespace sweepnet
             SiteManagerClass.LoadToGrid(dataGridView1);
         }
 
-        private void button2_Click(object sender, EventArgs e)
-        {
-            this.Close();
-        }
-
         private void button1_Click(object sender, EventArgs e)
         {
-            List<String> tmp = new List<String>();
-            for (int row = 0; row < dataGridView1.Rows.Count; row++)
+            if (!dataGridView1.EndEdit())
+                return;
+            var names = new HashSet<string>();
+            foreach (DataGridViewRow row in dataGridView1.Rows)
             {
-                try
+                if (row.Cells[1].Value is string name && !names.Add(name))
                 {
-                    tmp.Add(dataGridView1.Rows[row].Cells[1].Value.ToString());
+                    MessageBox.Show(this, T("There must be no duplicated names!"), Text);
+                    return;
                 }
-                catch { }
             }
-
-                 List<string> vals = new List<string>();
-
-                 foreach (string s in tmp)
-                 {
-                     if (vals.Contains(s))
-                     {
-                         MessageBox.Show(T("There must be no duplicated names!"));//Названия не должны повторяться!
-                         return;
-                     }
-                     vals.Add(s);
-                 }
-
-
-
-
             SiteManagerClass.LoadFromGrid(dataGridView1);
             SiteManagerClass.SaveToSettings();
             this.Close();
@@ -73,26 +40,22 @@ namespace sweepnet
 
         private void dataGridView1_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Right)
+            if (e.Button == MouseButtons.Right && e.ColumnIndex >= 0 && e.RowIndex >= 0)
             {
-                foreach (DataGridViewRow row in dataGridView1.Rows)
-                {
-                    row.Selected = false;
-                }
+                dataGridView1.ClearSelection();
                 dataGridView1.CurrentCell = dataGridView1[e.ColumnIndex, e.RowIndex];
             }
             
         }
 
-        private void удалитьВыделеннуюСтрокуToolStripMenuItem_Click(object sender, EventArgs e)
+        private void RemoveProject(object sender, EventArgs e)
         {
-            var result = MessageBox.Show(T("Do you really want to remove this entry?"), T("Warning"), //Вы действительно хотите удалить эту запись?
-                                            MessageBoxButtons.YesNo,
-                                            MessageBoxIcon.Question);
-             if (result == DialogResult.Yes)
-             {
-                 dataGridView1.Rows.RemoveAt(dataGridView1.CurrentRow.Index);
-             }
+            if (dataGridView1.CurrentRow is not { IsNewRow: false } row)
+                return;
+            var result = MessageBox.Show(this, T("Do you really want to remove this entry?"), T("Warning"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (result == DialogResult.Yes)
+                dataGridView1.Rows.Remove(row);
         }
     }
 
@@ -137,11 +100,8 @@ namespace sweepnet
             table.Clear();
             foreach (DataGridViewRow dd in d.Rows)
             {
-                try
-                {
-                    table[dd.Cells[1].Value.ToString()] = dd.Cells[0].Value.ToString();
-                }
-                catch { }
+                if (dd.Cells[1].Value is string name && dd.Cells[0].Value is string url)
+                    table[name] = url;
             }
         }
     }

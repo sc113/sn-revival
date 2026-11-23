@@ -674,10 +674,8 @@ namespace sweepnet
             try
             {
                 string summary = SiteManagerClass.review_summaries[SiteManagerClass.current] as string;
-                if (string.IsNullOrEmpty(summary))
+                if (string.IsNullOrWhiteSpace(summary))
                     summary = Options.GetOption("rw_comm");
-                if (string.IsNullOrEmpty(summary))
-                    summary = string.Format(i18n.GetXmlEntry("REVIEW_SUMMARY"), Version.GetName(), Version.GetVersion());
 
                 mysite.Review(revision, cancel != 0, summary);
                 if (element != null)
@@ -704,7 +702,7 @@ namespace sweepnet
         public void Revert_(long current, long stable, string summary)
         {
             WikiPageRevision currentRevision = mysite.ReadRevision("revids=" + MediaWikiSite.Number(current));
-            long newRevision = mysite.Edit(currentRevision.Title, current, UndoSummary(summary), false,
+            long newRevision = mysite.Edit(currentRevision.Title, current, summary, false,
                 "&undo=" + MediaWikiSite.Number(current) + "&undoafter=" + MediaWikiSite.Number(stable));
             Interlocked.Increment(ref rc);
             Review_(newRevision > 0 ? newRevision : current);
@@ -717,23 +715,11 @@ namespace sweepnet
             NewEvent("reverted");
         }
 
-        private const string SweepNetLink = "[[Project:Sweep-Net|Sweep-Net]]";
-
-        internal static string FormatUndoSummary(long revision, string reason = "", bool link = true)
+        internal static string FormatUndoSummary(long revision, string reason = "")
         {
             string format = i18n.GetXmlEntry("ROLLBACK_SUMMARY");
-            string title = string.Format(format.Length > 0 ? format : "Restoring revision {0} via {1}", MediaWikiSite.Number(revision),
-                link ? SweepNetLink : "Sweep-Net");
+            string title = string.Format(format.Length > 0 ? format : "Restoring revision {0}", MediaWikiSite.Number(revision));
             return string.IsNullOrWhiteSpace(reason) ? title : title + ": " + reason;
-        }
-
-        private static string UndoSummary(string summary)
-        {
-            if (summary.Contains("[[Project:Sweep-Net", StringComparison.OrdinalIgnoreCase) ||
-                summary.Contains("Википедия:Sweep-Net", StringComparison.OrdinalIgnoreCase))
-                return summary;
-
-            return (summary + " " + string.Format("(via {0})".T(), SweepNetLink)).TrimStart();
         }
 
         public void Revert(long curr, long stab)

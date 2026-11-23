@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Diagnostics;
-using System.Reflection;
 
 namespace sweepnet
 {
@@ -17,14 +16,6 @@ namespace sweepnet
         public static String GetVersion()
         {
             return major + "." + minor;
-        }
-
-        internal static string GetDisplayVersion()
-        {
-            var fileVersion = typeof(Version).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>();
-            return System.Version.TryParse(fileVersion?.Version, out var version) && version.Revision > 0
-                ? $"{GetVersion()} rev {version.Revision}"
-                : GetVersion();
         }
 
         public static bool IsSingleInstance()

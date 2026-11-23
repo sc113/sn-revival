@@ -81,6 +81,11 @@ namespace sweepnet
         {
             this.control = control;
             tooltip = new ToolTip(components);
+            tooltip.Popup += (_, e) =>
+            {
+                e.Cancel = hoveredIndex == ListBox.NoMatches || !control.Visible ||
+                    RowIndexAt(control.PointToClient(Control.MousePosition)) != hoveredIndex;
+            };
             control.MouseUp += (_, e) =>
             {
                 int index = control.IndexFromPoint(e.Location);
@@ -107,28 +112,41 @@ namespace sweepnet
             };
             control.MouseMove += (_, e) =>
             {
-                int index = control.IndexFromPoint(e.Location);
+                int index = RowIndexAt(e.Location);
                 if (index == hoveredIndex)
                     return;
-                hoveredIndex = index;
+                ClearHover();
                 if (index == ListBox.NoMatches)
-                {
-                    tooltip.SetToolTip(control, "");
                     return;
-                }
+                hoveredIndex = index;
                 var row = (RevisionRow)control.Items[index];
                 var revision = row.Last.revision;
                 string status = (revision.flagged ? "Reviewed" : "Not reviewed").T();
                 tooltip.SetToolTip(control, row + "\n" + row.Date + " · " + status +
                     (string.IsNullOrWhiteSpace(revision.comm) ? "" : "\n" + revision.comm));
             };
-            control.MouseLeave += (_, _) => hoveredIndex = -1;
+            control.MouseLeave += (_, _) => ClearHover();
+        }
+
+        private int RowIndexAt(Point point)
+        {
+            int index = control.IndexFromPoint(point);
+            return index != ListBox.NoMatches && control.GetItemRectangle(index).Contains(point)
+                ? index : ListBox.NoMatches;
+        }
+
+        private void ClearHover()
+        {
+            if (hoveredIndex == ListBox.NoMatches)
+                return;
+            hoveredIndex = ListBox.NoMatches;
+            tooltip.Hide(control);
+            tooltip.SetToolTip(control, null);
         }
 
         internal void ShowHistory(TRevisionSet history, bool groupAuthors, RevisionNode earlier, RevisionNode later)
         {
-            hoveredIndex = -1;
-            tooltip.SetToolTip(control, "");
+            ClearHover();
             control.BeginUpdate();
             try
             {
@@ -167,7 +185,11 @@ namespace sweepnet
             }
         }
 
-        internal void Clear() => control.Items.Clear();
+        internal void Clear()
+        {
+            ClearHover();
+            control.Items.Clear();
+        }
 
         internal RevisionRow Adjacent(RevisionNode focus, bool newer)
         {

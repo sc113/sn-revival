@@ -29,7 +29,7 @@ namespace sweepnet
                 SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 0, 0, 5) });
             content.Controls.Add(new Label
             {
-                Text = $"{Version.GetName()} {Version.GetDisplayVersion()}",
+                Text = $"{Version.GetName()} {Version.GetVersion()}",
                 Font = new Font("Segoe UI", 18, FontStyle.Bold),
                 AutoSize = true, Margin = new Padding(0, 0, 0, 8)
             });

@@ -1,155 +1,135 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Threading;
-using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace sweepnet
 {
-    public partial class Editor : Form
+    public partial class Editor : ResizableWindow
     {
-        WikiPageEditor pg;
-        CoreOperations aw;
-        MainForm f;
-        public Element curr;
+        private readonly WikiPageEditor page;
+        private readonly CoreOperations connection;
+        private readonly Element article;
+        private bool saving;
+        internal bool Reviewed { get; private set; }
 
-        public Editor(WikiPageEditor p, MainForm q)
+        public Editor(WikiPageEditor page, CoreOperations connection, Element article)
         {
-            pg = p;
-            aw = q.aw;
-            f = q;
-            InitializeComponent();
-            CancelButton = closebutton;
-            DesktopTheme.Apply(this);
-            this.Text = "Editor".T();
-            label1.Text = "Line".T();
-            go_button.Text = "Go".T();
-            minor.Text = "Minor?".T();
-            review.Text = "Review it".T();
-            savebutton.Text = "Save".T();
-            closebutton.Text = "Close".T();
+            this.page = page;
+            this.connection = connection;
+            this.article = article;
+            InitializeLayout();
         }
 
-        public int GetPosOfLine(int line, String text)
+        private void GoToLine(object sender, EventArgs e)
         {
-            int prev = 0;
-            int curr = 0;
-            while (1 == 1)
+            if (!int.TryParse(textBox1.Text, out int line))
             {
-                prev = text.IndexOf('\n', prev);
-                //if ( >= 0)
-                if (prev >= 0)
-                {
-                    curr++;
-                    prev++;
-                }
-                else { break; }
-                if (curr == line) { return prev; }
+                MessageBox.Show(this, "It must be a number!".T(), Text);
+                return;
             }
-            return -1;
-        }
-
-        private void button1_Click(object sender, EventArgs e)
-        {
-            if (!Tools.IsNumeric(textBox1.Text))
+            int position = lineNumbers.StartOfLine(line);
+            if (position < 0)
             {
-                MessageBox.Show("It must be a number!".T()); return;
+                MessageBox.Show(this, "Out of limits!".T(), Text);
+                return;
             }
-            int v = Convert.ToInt32(textBox1.Text);
-            if (v < 1 || v > 1000000)
-            {
-                MessageBox.Show("Out of limits!".T()); return;
-            }
-            v--;
-            int pos = 0;
-            if (v != 0)
-            {
-                pos = GetPosOfLine(v, text.Text);
-            }
-            if (pos == -1)
-            {
-                MessageBox.Show("Out of limits!".T()); return;
-            }
-            //MessageBox.Show(pos + "");
             text.Focus();
-            text.Select();
-            text.SelectionStart = pos;
+            text.Select(position, 0);
             text.ScrollToCaret();
+            lineNumbers.Invalidate();
         }
 
-        private void Editor_Load(object sender, EventArgs e)
+        private async void Editor_Shown(object sender, EventArgs e)
         {
-            this.Top = this.f.Top + this.f.Height / 2 - this.Height / 2;
-            this.Left = this.f.Left + this.f.Width / 2 - this.Width / 2;
             try
             {
-                pg.Load();
-                text.Text = pg.Revision.Text;
+                await Task.Run(page.Load);
+                if (IsDisposed || Disposing)
+                    return;
+                Text = $"{"Editor".T()} — {page.Revision.Title}";
+                text.Text = page.Revision.Text;
+                text.ReadOnly = false;
+                DesktopTheme.StyleInput(text);
+                text.BorderStyle = BorderStyle.None;
+                text.Parent.BackColor = text.BackColor;
+                savebutton.Enabled = true;
+                text.Focus();
             }
-            catch { MessageBox.Show("Error while loading!".T()); this.Close(); }
+            catch (Exception error)
+            {
+                if (IsDisposed || Disposing)
+                    return;
+                MessageBox.Show(this, "Error while loading!".T() + Environment.NewLine + error.Message, "Editor".T());
+                Close();
+            }
         }
 
-        public bool reviewed = false;
-        public bool saved = false;
-
-        private async void button2_Click(object sender, EventArgs e)
+        private async void SaveArticle(object sender, EventArgs e)
         {
-            if (comm.TextLength > 100) { MessageBox.Show("Summary is longer than it should be!".T()); return; }
-            if (text.Text.Length == 0) { MessageBox.Show("You are not supposed to clear the text!".T()); return; }
+            if (comm.TextLength > 100)
+            {
+                MessageBox.Show(this, "Summary is longer than it should be!".T(), Text);
+                return;
+            }
+            if (text.TextLength == 0)
+            {
+                MessageBox.Show(this, "You are not supposed to clear the text!".T(), Text);
+                return;
+            }
 
             string summary = comm.Text;
             string content = text.Text;
             bool isMinor = minor.Checked;
             bool shouldReview = review.Checked;
-            savebutton.Enabled = false;
-            closebutton.Enabled = false;
-            ControlBox = false;
+            SetSaving(true);
             try
             {
-                long revision = await System.Threading.Tasks.Task.Run(() => pg.Save(content, summary, isMinor));
-                saved = true;
+                long revision = await Task.Run(() => page.Save(content, summary, isMinor));
                 if (revision > 0)
                 {
-                    curr.curr_id = revision;
-                    aw.UpdateDiff(curr);
+                    if (article != null)
+                    {
+                        article.curr_id = revision;
+                        connection.UpdateDiff(article);
+                    }
                     if (shouldReview)
                     {
-                        aw.Review(revision);
-                        reviewed = true;
+                        connection.Review(revision);
+                        Reviewed = true;
                     }
                 }
-                Close();
             }
             catch (Exception error)
             {
-                MessageBox.Show("Error occured while applying the changes: ".T() + error.Message);
-                savebutton.Enabled = true;
-                closebutton.Enabled = true;
-                ControlBox = true;
+                MessageBox.Show(this, "Error occured while applying the changes: ".T() + error.Message, Text);
+                return;
             }
+            finally { SetSaving(false); }
+            Close();
         }
 
-        private void button3_Click(object sender, EventArgs e)
+        private void SetSaving(bool value)
         {
-            this.Close();
+            saving = value;
+            UseWaitCursor = value;
+            text.ReadOnly = comm.ReadOnly = value;
+            savebutton.Enabled = closebutton.Enabled = minor.Enabled = review.Enabled = !value;
         }
 
-        private void textBox1_KeyDown(object sender, KeyEventArgs e)
+        protected override void OnFormClosing(FormClosingEventArgs e)
         {
-
-        }
-
-        private void textBox1_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            if (e.KeyChar == 13) { button1_Click(sender, e); }
+            base.OnFormClosing(e);
+            if (saving && e.CloseReason == CloseReason.UserClosing)
+                e.Cancel = true;
         }
 
         private void text_KeyDown(object sender, KeyEventArgs e)
         {
-            
+            if (e.Control && !e.Alt && e.KeyCode == Keys.V && !text.ReadOnly)
+            {
+                text.Paste(DataFormats.GetFormat(DataFormats.UnicodeText));
+                e.SuppressKeyPress = true;
+            }
         }
 
         private void text_LinkClicked(object sender, LinkClickedEventArgs e)
@@ -157,14 +137,5 @@ namespace sweepnet
             MainForm.OpenUrl(e.LinkText);
         }
 
-        private void text_PreviewKeyDown(object sender, PreviewKeyDownEventArgs e)
-        {
-            if (e.Control == true && e.KeyCode == Keys.V)
-            {
-                // Strip any formatting from the clipboard
-                string str = Clipboard.GetText();
-                Clipboard.SetText(str);
-            }
-        }
     }
 }

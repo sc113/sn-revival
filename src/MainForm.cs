@@ -17,7 +17,7 @@ using sweepnet.core;
 
 namespace sweepnet
 {
-    public partial class MainForm : Form
+    public partial class MainForm : ResizableWindow
     {
         public Element current_revision = null;
         public RevisionNode curr2a, curr2b;
@@ -51,14 +51,18 @@ namespace sweepnet
         private readonly GlobalMouseHandler mouseHandler = new();
         private ToolStrip viewTools;
         private ToolStripButton themeToggle;
-        private ToolStripLabel feedProgress;
-        private ToolStripLabel feedStatus;
+        private ProgressBadge reviewedCount;
+        private ProgressBadge viewedCount;
+        private ToolStripLabel actionStatus;
+        private Label feedStatus;
         private ToolStripLabel articleCaption;
         private ToolStripLabel infoCaption;
         private ToolStripLabel browserCaption;
         private Button feedSettings;
         private Button feedRestart;
         private bool liveFeed;
+        private bool feedLoaded;
+        private bool feedEmpty;
         private bool revisionsRequested;
         private bool? revisionPreviewOverride;
         private bool openingPage;
@@ -209,10 +213,11 @@ namespace sweepnet
 
                 running = true;
                 current_revision = null;
-                aw.Update();
-                SetStatus(null, T("Updating.."));
-
+                feedLoaded = false;
+                feedEmpty = false;
                 SwitchNewMode(StreamConfig.GetMode() == 0);
+                aw.Update();
+                UpdateStatistics();
                 SwitchView(0);
 
                 SwitchRevbox(false);
@@ -237,7 +242,9 @@ namespace sweepnet
                 SwitchNewMode(false);
                 reload.Enabled = feedRestart.Enabled = false;
                 ClearBrowsers("");
-                SetStatus("", "");
+                SetStatus("");
+                reviewedCount.Available = viewedCount.Available = false;
+                FitViewToolbar();
                 current_revision = null;
 
                 SwitchListbox(false);
@@ -346,6 +353,8 @@ namespace sweepnet
             if (!SystemInformation.HighContrast)
             {
                 panel6.BackColor = DesktopTheme.Surface;
+                feedStatus.BackColor = DesktopTheme.Background;
+                feedStatus.ForeColor = DesktopTheme.Muted;
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
                 panel5.BackColor = DesktopTheme.Surface;
@@ -401,9 +410,10 @@ namespace sweepnet
             };
             var account = new ToolStripMenuItem(T("Change account")) { Alignment = ToolStripItemAlignment.Right };
             account.Click += (_, _) => ChangeAccount();
-            feedProgress = new ToolStripLabel("0 / 0") { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 8, 1) };
-            feedStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            main_menu.Items.AddRange([account, feedProgress, feedStatus]);
+            reviewedCount = CreateProgressBadge(reviewed: true);
+            viewedCount = CreateProgressBadge(reviewed: false);
+            actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
+            main_menu.Items.AddRange([account, actionStatus]);
             feedVisibility = new ToolStripButton(T("Page list"))
             {
                 Name = DesktopTheme.SidebarButton,
@@ -413,8 +423,15 @@ namespace sweepnet
                 Checked = true
             };
             feedVisibility.Click += (_, _) => SwitchListbox(!list_visible);
-            viewTools.Items.AddRange([feedVisibility, themeToggle]);
+            viewTools.Items.AddRange([feedVisibility, themeToggle, viewedCount, reviewedCount]);
+            UpdateStatistics();
         }
+
+        private static ProgressBadge CreateProgressBadge(bool reviewed) => new(reviewed)
+        {
+            Alignment = ToolStripItemAlignment.Right, Overflow = ToolStripItemOverflow.Never,
+            Padding = new Padding(9, 1, 9, 1), Margin = new Padding(3, 1, reviewed ? 2 : 8, 1)
+        };
 
         private ToolStripLabel CreateGroupLabel(string title) => new(T(title))
         {
@@ -434,7 +451,8 @@ namespace sweepnet
             var buttons = viewTools.Items.OfType<ToolStripButton>().ToArray();
             int normalWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
-                viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth);
+                viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth) +
+                viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth);
             int available = viewTools.ClientSize.Width - overhead;
             bool showCaptions = available >= buttons.Length * normalWidth +
                 CommandWidth(articleCaption) + CommandWidth(infoCaption) + CommandWidth(browserCaption);
@@ -535,10 +553,7 @@ namespace sweepnet
             SuspendLayout();
             main_panel.Dock = DockStyle.Fill;
             main_panel.BringToFront();
-            main_panel.Padding = new Padding(12, 0, 12, 0);
-            FormBorderStyle = FormBorderStyle.Sizable;
-            SizeGripStyle = SizeGripStyle.Show;
-            Resize += (_, _) => UpdateResizeGrip();
+            main_panel.Padding = new Padding(6, 0, 6, 0);
             splitContainer1.BringToFront();
             splitContainer1.FixedPanel = FixedPanel.Panel1;
             splitContainer1.Panel1Collapsed = true;
@@ -555,6 +570,14 @@ namespace sweepnet
             revbox.ItemHeight = 23;
             ConfigureFeedControls();
             AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter);
+            feedStatus = new Label
+            {
+                Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(26), AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Margin = Padding.Empty
+            };
+            panel6.Controls.Add(feedStatus);
+            feedStatus.SendToBack();
             revisionHelp = new Label
             {
                 Text = T("Click to see an edit. Ctrl+click to compare two revisions."),
@@ -569,21 +592,9 @@ namespace sweepnet
             AddSidebarHeading(panel3, "Revisions");
             revbox.AccessibleName = T("Revisions");
             revbox.AccessibleDescription = revisionHelp.Text;
-            DpiChanged += (_, _) =>
-            {
-                UpdateResizeGrip();
-                UpdateListRowHeights();
-            };
+            DpiChanged += (_, _) => UpdateListRowHeights();
             Shown += (_, _) => UpdateListRowHeights();
-            UpdateResizeGrip();
             ResumeLayout(performLayout: true);
-        }
-
-        private void UpdateResizeGrip()
-        {
-            var padding = WindowState == FormWindowState.Normal ? new Padding(0, 0, 0, LogicalToDeviceUnits(16)) : Padding.Empty;
-            if (Padding != padding)
-                Padding = padding;
         }
 
         private void ConfigureFeedControls()
@@ -727,6 +738,7 @@ namespace sweepnet
         {
             UpdateFeedMinimumWidth();
             listbox.UpdateRowHeight();
+            feedStatus.Height = LogicalToDeviceUnits(26);
             revbox.ItemHeight = Math.Max(revbox.Font.Height * 2 + 4, revbox.LogicalToDeviceUnits(43));
             revisionHelp.Height = revisionHelp.Font.Height * 3 + revisionHelp.Padding.Bottom;
         }
@@ -752,7 +764,7 @@ namespace sweepnet
         {
             if (statusExpires > 0 && Environment.TickCount64 >= statusExpires)
             {
-                feedStatus.Text = "";
+                actionStatus.Text = "";
                 statusExpires = 0;
             }
             DoUpdateTraffic();
@@ -762,9 +774,10 @@ namespace sweepnet
             switch (ev)
             {
                 case "endupdating":
-                    SetStatus(null, T("Updated"));//Обновление завершено
-                    if (aw.GetCountOfAlailableData() == 0) { SetStatus(null, T("No data")); }//Нет подходящих данных
-                    else
+                    feedLoaded = true;
+                    feedEmpty = aw.GetCountOfAlailableData() == 0;
+                    UpdateFeedStatus();
+                    if (!feedEmpty)
                     {
                         if (!activated)
                         {
@@ -781,7 +794,8 @@ namespace sweepnet
                     MessageBox.Show(T("An error occured whlie updating the list! Restart it."));//Ошибка обновления списка! Перезапустите
                     break;
                 case "updstarted":
-                    SetStatus(null, T("Updating.."));//Начало обновления
+                    if (!liveFeed)
+                        feedStatus.Text = T("Refreshing the feed…");
                     break;
                 case "reviewed":
                     UpdateStatistics();
@@ -793,13 +807,17 @@ namespace sweepnet
                 case "nodata_fin":
                 case "nodata":
                     if (current_revision == null)
-                        SetStatus(null, T("No data"));
+                    {
+                        feedLoaded = true;
+                        feedEmpty = true;
+                        UpdateFeedStatus();
+                    }
                     break;
                 case "zero_and_started":
                     MessageBox.Show(T("The list is not yet completely fetched! Wait"));//Списки еще не успели загрузиться! Подождите
                     break;
                 case "reverted":
-                    SetStatus(null, T("The changes have been reverted."));//Правки отклонены
+                    SetStatus(T("The changes have been reverted."));
                     break;
 
                 default:
@@ -849,7 +867,7 @@ namespace sweepnet
                         else if (ev.Equals("unreviewed" + current_revision.curr_id))
                         {
                             review_button.Checked = false; UpdateStatistics();
-                            SetStatus(null, T("Unreviewed")); //Отметка снята.
+                            SetStatus(T("Unreviewed"));
                             review_button.Text = T("Review") + " (" + AllHotKeys.list["review"].name + ")";
                         }
                         else if (ev.Equals("reviewed" + current_revision.curr_id))
@@ -996,15 +1014,24 @@ namespace sweepnet
             SetEnable(true);
         }
 
-        public void SetStatus(String s1, String s2)
+        private void SetStatus(string message)
         {
-            if (s1 != null)
-                feedProgress.Text = s1;
-            if (s2 != null)
-            {
-                feedStatus.Text = s2;
-                statusExpires = Environment.TickCount64 + 8000;
-            }
+            actionStatus.Text = message;
+            statusExpires = message.Length == 0 ? 0 : Environment.TickCount64 + 8000;
+        }
+
+        private void UpdateFeedStatus()
+        {
+            if (!running)
+                feedStatus.Text = "";
+            else if (!liveFeed)
+                feedStatus.Text = T(!feedLoaded ? "Refreshing the feed…" : feedEmpty ? "No pages in the feed" : "Feed refreshed");
+            else if (!timer2.Enabled)
+                feedStatus.Text = T("Automatic refresh paused");
+            else if (feedLoaded)
+                feedStatus.Text = string.Format(T("Auto-refresh every {0} s"), TimeSpan.FromMilliseconds(timer2.Interval).TotalSeconds);
+            else
+                feedStatus.Text = T("Connecting to the feed…");
         }
 
         public void ClearBrowsers(String text)
@@ -1014,7 +1041,17 @@ namespace sweepnet
 
         public void UpdateStatistics()
         {
-            feedProgress.Text = aw.pc + " / " + aw.wc;
+            string reviewed = string.Format(T("Reviewed {0}"), aw.pc);
+            string viewed = string.Format(T("Viewed {0}"), aw.wc);
+            if (reviewedCount.Available && reviewedCount.Text == reviewed && viewedCount.Text == viewed)
+                return;
+
+            viewTools.SuspendLayout();
+            reviewedCount.Text = reviewed;
+            viewedCount.Text = viewed;
+            reviewedCount.Available = viewedCount.Available = true;
+            FitViewToolbar();
+            viewTools.ResumeLayout(performLayout: true);
         }
 
         public void ProcessNextPage()
@@ -1075,6 +1112,7 @@ namespace sweepnet
             reload.Visible = liveFeed;
             start.Visible = liveFeed && !timer2.Enabled;
             pause.Visible = liveFeed && timer2.Enabled;
+            UpdateFeedStatus();
         }
 
         private bool HasRevisionHistory => current_revision?.revisions?.root.children.Count > 0;
@@ -1316,7 +1354,7 @@ namespace sweepnet
             if (target == null)
             {
                 wl.UpdateItems(aw, current_revision);
-                SetStatus(null, T("This page is no longer in the feed."));
+                SetStatus(T("This page is no longer in the feed."));
                 return;
             }
 
@@ -1360,10 +1398,9 @@ namespace sweepnet
         public void DoEditArticle()
         {
             if (current_revision == null || !de.CanLeave()) { return; }
-            Editor ed = new Editor(aw.PageCreate(current_revision.title), this);
-            ed.curr = current_revision;
-            ed.ShowDialog();
-            if (ed.reviewed)
+            using var ed = new Editor(aw.PageCreate(current_revision.title), aw, current_revision);
+            ed.ShowDialog(this);
+            if (ed.Reviewed)
             {
                 NextArticle();
             }
@@ -1524,8 +1561,9 @@ namespace sweepnet
             if (aw == null || aw.mysite == null) { return; }
             string traffic = string.Format(T("Traffic: sent {0}, received {1}"),
                 Tools.BytesCountToString(aw.mysite.BytesSent), Tools.BytesCountToString(aw.mysite.BytesReceived));
-            feedProgress.ToolTipText = T("Reviewed / viewed pages") + Environment.NewLine + traffic;
-            feedStatus.ToolTipText = traffic;
+            reviewedCount.ToolTipText = T("Reviewed / viewed pages") + Environment.NewLine + traffic;
+            viewedCount.ToolTipText = reviewedCount.ToolTipText;
+            actionStatus.ToolTipText = traffic;
         }
 
         // События
@@ -1789,7 +1827,7 @@ namespace sweepnet
 
             openingPage = true;
             open_page_button.Enabled = false;
-            SetStatus(null, T("Loading revision…"));
+            SetStatus(T("Loading revision…"));
             try
             {
                 var page = new SweepNetPage(aw.mysite, title);
@@ -1805,7 +1843,7 @@ namespace sweepnet
                 if (!de.CanLeave())
                     return;
                 ShowRevision(aw.OpenPageForReview(page), 0);
-                SetStatus(null, page.curr == page.stable ? T("This page has no pending edits.") : "");
+                SetStatus(page.curr == page.stable ? T("This page has no pending edits.") : "");
             }
             catch (Exception error)
             {

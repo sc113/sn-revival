@@ -16,6 +16,7 @@ namespace sweepnet
     public sealed class MediaWikiSite : IDisposable
     {
         public static readonly string UserAgent = $"{Version.GetName()}/{Version.GetVersion()} (https://github.com/sweep-net-wiki/sweep-net)";
+        private const string EditTag = "sweep-net";
         private readonly HttpClient client;
         private readonly CookieContainer cookies;
         private readonly Uri configuredUrl;
@@ -255,7 +256,7 @@ namespace sweepnet
 
         public void Review(long revision, bool unapprove, string summary)
         {
-            XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(summary) +
+            XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(summary?.Trim()) +
                 (unapprove ? "&unapprove=1" : "")).Element("review");
             if ((string)result?.Attribute("result") != "Success")
                 throw new InvalidOperationException("MediaWiki did not confirm the review.");
@@ -263,10 +264,23 @@ namespace sweepnet
 
         public long Edit(string title, long baseRevision, string summary, bool minor, string changes)
         {
-            XElement edit = Write("action=edit&title=" + Encode(title) + "&baserevid=" + Number(baseRevision) +
-                "&nocreate=1&watchlist=nochange&summary=" + Encode(summary) +
-                (minor ? "&minor=1" : "&notminor=1") + changes).Element("edit");
+            string parameters = "action=edit&title=" + Encode(title) + "&baserevid=" + Number(baseRevision) +
+                "&nocreate=1&watchlist=nochange&summary=" + Encode(summary?.Trim()) +
+                (minor ? "&minor=1" : "&notminor=1") + changes;
+            bool withTag = apiUrl.IdnHost == "ru.wikipedia.org";
+            XElement result;
+            try
+            {
+                result = Write(withTag ? parameters + "&tags=" + EditTag : parameters);
+            }
+            catch (MediaWikiException error) when (withTag && error.Code is
+                ("badtags" or "taggingnotallowed" or "tags-apply-not-allowed-one" or "tags-apply-no-permission"))
+            {
+                // The API rejects the tag before saving the edit.
+                result = Write(parameters);
+            }
 
+            XElement edit = result.Element("edit");
             if ((string)edit?.Attribute("result") != "Success")
                 throw new InvalidOperationException("MediaWiki did not confirm the edit.");
             if (edit.Attribute("nochange") != null)

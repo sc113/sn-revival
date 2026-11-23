@@ -95,6 +95,42 @@ namespace sweepnet
         }
     }
 
+    internal sealed class ProgressBadge(bool reviewed) : ToolStripLabel
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                base.OnPaint(e);
+                return;
+            }
+
+            Rectangle bounds = Rectangle.Inflate(new Rectangle(Point.Empty, Size), -1, -1);
+            int height = Math.Min(bounds.Height, Font.Height + (Owner?.LogicalToDeviceUnits(4) ?? 4));
+            bounds.Y += (bounds.Height - height) / 2;
+            bounds.Height = height;
+            if (bounds.Width < 2 || bounds.Height < 2)
+                return;
+
+            Color accent = reviewed ? DesktopTheme.Success : DesktopTheme.Accent;
+            bool dark = DesktopTheme.IsDark;
+            Color surface = reviewed && dark ? Color.FromArgb(23, 44, 41) : DesktopTheme.Surface;
+            using var fill = new LinearGradientBrush(bounds,
+                DesktopTheme.Mix(surface, accent, dark ? .24f : .08f),
+                DesktopTheme.Mix(surface, accent, dark ? .13f : .15f), LinearGradientMode.Vertical);
+            using var border = new Pen(DesktopTheme.Mix(surface, accent, .38f));
+            var corners = new Size(bounds.Height, bounds.Height);
+            GraphicsState state = e.Graphics.Save();
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.FillRoundedRectangle(fill, bounds, corners);
+            e.Graphics.DrawRoundedRectangle(border, bounds, corners);
+            e.Graphics.Restore(state);
+            TextRenderer.DrawText(e.Graphics, Text, Font, bounds, accent,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+    }
+
     internal static class DesktopTheme
     {
         internal static readonly Size ToolbarButtonSize = new(41, 36);

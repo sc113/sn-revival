@@ -113,7 +113,7 @@ namespace sweepnet
                 await Task.Yield();
                 if (pieces != currentPieces || view.IsDisposed)
                     return;
-                using var form = TextInputForm.ForEditSummary("([[Project:Sweep-Net|Sweep-Net]]): ");
+                using var form = TextInputForm.ForEditSummary();
                 form.ShowDialog(view.FindForm());
                 if (!form.successfully || pieces != currentPieces)
                     return;

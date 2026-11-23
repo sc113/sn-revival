@@ -185,5 +185,13 @@ namespace sweepnet
             DesktopTheme.StyleButton(button, primary);
             return button;
         }
+
+        internal static FlowLayoutPanel ActionRow(AnchorStyles anchor, params Control[] controls)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Anchor = anchor, WrapContents = false, Margin = Padding.Empty };
+            row.Controls.AddRange(controls);
+            return row;
+        }
     }
 }

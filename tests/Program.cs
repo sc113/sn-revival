@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Drawing;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using System;
@@ -68,7 +69,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             case "review":
                 reviewRequests++;
                 Check(data["assert"] == "user" && data["revid"] == "4294967298" &&
-                    data["comment"] == "A & B", "review request");
+                    data["comment"] == (reviewRequests == 3 ? "" : "A & B") && data["tags"] == null,
+                    "review and unreview summaries, including bad-token retry");
                 Check(data["token"] == "CSRF" + csrfRequests + "+\\", "review token");
                 Check((reviewRequests == 3) == (data["unapprove"] == "1"), "unreview request");
                 response = reviewRequests == 1 ? "<error code='badtoken' info='Expired'/>" : "<review result='Success'/>";
@@ -76,17 +78,19 @@ public sealed class SweepNetFixture : HttpMessageHandler
             case "edit":
                 editRequests++;
                 Check(data["assert"] == "user" && data["maxlag"] == "5" && data["nocreate"] == "1" &&
-                    data["baserevid"] == "4294967298" && data["title"] == "Test & article",
+                    data["baserevid"] == "4294967298" && data["title"] == "Test & article" && data["tags"] == null,
                     "edit conflict protection and title");
                 if (editRequests <= 2)
                 {
                     Check(data["text"] == "New text & symbols", "edit text");
+                    Check(data["summary"] == "Summary", "edit summary on another wiki");
                     response = editRequests == 1 ? "<edit result='Success' newrevid='4294967299'/>"
                         : "<error code='editconflict' info='The base revision changed'/>";
                 }
                 else
                 {
-                    Check(data["undo"] == "4294967298" && data["undoafter"] == "4294967296", "revert range");
+                    Check(data["undo"] == "4294967298" && data["undoafter"] == "4294967296" &&
+                        data["summary"] == "Undo", "revert range and summary");
                     response = "<edit result='Success' newrevid='4294967300'/>";
                 }
                 break;
@@ -178,7 +182,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(link.Contains("https://test.invalid/wiki/w/index.php?title=Example_%26_article") &&
                 !link.Contains("sweepnet.invalid"), "wiki tooltip href");
             site.Review(4294967298, false, "A & B");
-            site.Review(4294967298, true, "A & B");
+            site.Review(4294967298, true, "");
             Check(fixture.reviewRequests == 3, "retry only the bad token");
 
             var edit = new WikiPageEditor(site, "Test & article");
@@ -203,7 +207,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(site.Compare(4294967296, 4294967298) == "<tr>Diff</tr>", "comparison");
             Check(site.Render(4294967298) == "<p>Preview</p>", "preview");
 
-            page.list.Insert(1, new WikiRevision { revid = 4294967297, user = "Other", comm = "/* Lead */ Underlying change" });
+            const string middleTimestamp = "2025-12-17T12:36:42Z";
+            page.list.Insert(1, new WikiRevision { revid = 4294967297, user = "Other", timestamp = middleTimestamp,
+                comm = "/* Lead */ Underlying change" });
             page.curr.comm = "Latest < &";
             page.unflagged_count = 2;
             var core = new CoreOperations { mysite = site };
@@ -213,6 +219,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 !summary.Contains("data-comment-revision=\"4294967296\"") &&
                 summary.IndexOf("Latest &lt;", StringComparison.Ordinal) < summary.IndexOf("Underlying change", StringComparison.Ordinal),
                 "show each comment in the diff range, newest first and escaped");
+            var middleTime = DateTimeOffset.Parse(middleTimestamp);
+            Check(summary.Contains($"<time class=\"sweep-comment-time\" datetime=\"{middleTime:O}\">{middleTime.ToLocalTime():dd.MM.yyyy HH:mm}</time>"),
+                "edit comments include a machine-readable timestamp and a compact local date and time");
             Check(summary.Contains("<span id=\"sweep-title\">Test &amp; article</span>") &&
                 summary.Contains("<details class=\"sweep-summary\" open>") &&
                 summary.Contains("<details class=\"sweep-comments\" open>") &&
@@ -252,6 +261,41 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 html.Contains("sweep-line-source") && html.Contains("data-sweep-edit=\"1\"") &&
                 html.Contains("Edit this line"), "diff editing keeps the line and labels the pencil");
         }
+
+        foreach (string rejection in new[] { "badtags", "taggingnotallowed", "tags-apply-not-allowed-one", "tags-apply-no-permission" })
+        {
+            var tagFixture = new EditTagFixture(rejection);
+            using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", tagFixture);
+            site.Discover();
+            Check(site.Edit("Example", 91, "My summary", false, "&text=Example") == 92 && tagFixture.Attempts == 2,
+                "retry the same edit without the tag after " + rejection);
+        }
+    }
+
+    private sealed class EditTagFixture(string rejection) : HttpMessageHandler
+    {
+        public int Attempts { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            string response;
+            if (request.Method == HttpMethod.Post)
+            {
+                var data = HttpUtility.ParseQueryString(await request.Content.ReadAsStringAsync(cancellation));
+                Check(data["action"] == "edit" && data["assert"] == "user" && data["baserevid"] == "91" &&
+                    data["summary"] == "My summary" && data["text"] == "Example", "unchanged edit on tag retry");
+                Check(data["tags"] == (Attempts == 0 ? "sweep-net" : null), "tag goes on the first attempt only");
+                response = ++Attempts == 1 ? $"<error code='{rejection}' info='Tag rejected'/>" :
+                    "<edit result='Success' newrevid='92'/>";
+            }
+            else
+            {
+                var data = HttpUtility.ParseQueryString(request.RequestUri.Query);
+                response = data["meta"] == "siteinfo" ? "<query><general/></query>" :
+                    "<query><tokens csrftoken='test'/></query>";
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
+        }
     }
 }
 
@@ -277,12 +321,14 @@ internal static class Program
         i18n.LoadLanguage("en");
         SweepNetFixture.Run();
         TestUnreviewedFeed();
-        Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, revision history, comparison, preview and diff editing.");
+        Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
 
         if (args.Contains("--ui") || args.Contains("--layouts"))
         {
             TestDialogLayouts();
             TestDarkDialogs();
+            TestAllTabs();
+            TestEditorDialog();
         }
 
         if (args.Contains("--ui"))
@@ -435,8 +481,9 @@ internal static class Program
         var page = new SweepNetPage(site, "Гордон, Энтони") { list = rows, curr = rows[^1] };
         var core = new CoreOperations { mysite = site };
         var article = new Element { page = page, curr_id = revision };
-        Require(DiffBase.__GetDiff(core, rows[0], rows[^1], article, pro_info: true)?.data
-            .Contains("data-comment-revision=\"156335001\">Отменить правку") == true,
+        string diff = DiffBase.__GetDiff(core, rows[0], rows[^1], article, pro_info: true)?.data;
+        Require(diff?.Contains("data-comment-revision=\"156335001\"><time class=\"sweep-comment-time\"") == true &&
+            diff.Contains("</time><span>Отменить правку</span>"),
             "The undo summary from the reported revision is shown in the diff");
     }
 
@@ -526,8 +573,8 @@ internal static class Program
         {
             PrepareWindow(about);
             var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
-            Require(labels.Any(label => label.Text.StartsWith("Sweep-Net 3.1 rev ")),
-                "The About dialog displays the build revision");
+            Require(labels.Any(label => label.Text == "Sweep-Net 3.1"),
+                "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
                 credits.Contains("Переработка — Solidest"), "About dialog credits");
@@ -701,6 +748,143 @@ internal static class Program
         }
     }
 
+    private static void TestAllTabs()
+    {
+        try
+        {
+            foreach (bool dark in new[] { false, true })
+            {
+                DesktopTheme.SetDarkMode(dark);
+                foreach (string language in new[] { "ru", "uk", "en" })
+                {
+                    i18n.LoadLanguage(language);
+                    using var settings = new SettingsForm();
+                    PrepareWindow(settings);
+                    CheckTabsAtBothSizes(settings, Field<TabControl>(settings, "tabControl1"), 4);
+                    using var stream = new StreamConf();
+                    PrepareWindow(stream);
+                    CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
+                }
+            }
+        }
+        finally
+        {
+            DesktopTheme.SetDarkMode(false);
+            i18n.LoadLanguage("ru");
+        }
+        Console.WriteLine("All program and feed tabs passed at default and minimum sizes in both themes and all three languages.");
+
+        static void CheckTabsAtBothSizes(Form form, TabControl tabs, int count)
+        {
+            Require(tabs.TabCount == count, $"{form.Text} has all {count} tabs.");
+            foreach (Size size in new[] { form.Size, form.MinimumSize })
+            {
+                form.Size = size;
+                for (int index = 0; index < count; index++)
+                {
+                    tabs.SelectedIndex = index;
+                    form.PerformLayout();
+                    TabPage tab = tabs.SelectedTab;
+                    Rectangle header = tabs.GetTabRect(index);
+                    Require(tab.Visible && tab.Width > 0 && tab.Height > 0 &&
+                        header.Left >= 0 && header.Right <= tabs.ClientSize.Width &&
+                        header.Height >= tabs.Font.Height &&
+                        TextRenderer.MeasureText(tab.Text, tabs.Font).Width <= header.Width,
+                        $"The {tab.Text} tab and its contents fit in {form.Text} at {form.Size}.");
+                    int tabRight = tab.PointToScreen(new Point(tab.ClientSize.Width, 0)).X;
+                    CheckRightEdge(tab, tabRight);
+                }
+            }
+        }
+
+        static void CheckRightEdge(Control parent, int tabRight)
+        {
+            foreach (Control child in parent.Controls)
+            {
+                if (!child.Visible)
+                    continue;
+                Require(child.PointToScreen(new Point(child.Width, 0)).X <= tabRight + 1,
+                    $"The {child.GetType().Name} '{child.Text}' extends beyond the tab {parent.Text}.");
+                CheckRightEdge(child, tabRight);
+            }
+        }
+    }
+
+    private static void TestEditorDialog()
+    {
+        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", new UndoCommentFixture());
+        site.Discover();
+        var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
+        using var editor = new Editor(new WikiPageEditor(site, "Undo fixture"), core, null);
+        PrepareWindow(editor);
+        var source = Field<RichTextBox>(editor, "text");
+        var lineNumbers = Field<EditorLineNumbers>(editor, "lineNumbers");
+        var summary = Field<TextBox>(editor, "comm");
+        var minor = Field<CheckBox>(editor, "minor");
+        var review = Field<CheckBox>(editor, "review");
+        var save = Field<Button>(editor, "savebutton");
+        var close = Field<Button>(editor, "closebutton");
+        for (int retry = 0; retry < 50 && !save.Enabled; retry++)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
+        Require(save.Enabled && !source.ReadOnly && source.Text == "Original" && editor.Text.Contains("Undo fixture"),
+            "The editor displays the opened page and enables editing after the API request.");
+        source.Text = "First\nSecond";
+        Field<TextBox>(editor, "textBox1").Text = "2";
+        typeof(Editor).GetMethod("GoToLine", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(editor, [editor, EventArgs.Empty]);
+        Require(source.SelectionStart == "First\n".Length, "The editor jumps to a logical source line.");
+        source.Text = new string('x', 300) + "\nSecond\n";
+        var wrapped = lineNumbers.VisibleLines().ToArray();
+        Require(wrapped.Select(line => line.Number).SequenceEqual([1, 2, 3]) &&
+            wrapped[1].Y - wrapped[0].Y >= 2 * source.Font.Height,
+            "Line numbers include trailing blank lines and skip wrapped continuations.");
+        source.Text = string.Join('\n', Enumerable.Range(1, 150).Select(number => $"Line {number}"));
+        Field<TextBox>(editor, "textBox1").Text = "140";
+        typeof(Editor).GetMethod("GoToLine", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(editor, [editor, EventArgs.Empty]);
+        var scrolled = lineNumbers.VisibleLines().ToArray();
+        Require(scrolled.Length > 1 && scrolled[0].Number > 1 && scrolled.Any(line => line.Number == 140) &&
+            source.SelectionStart == lineNumbers.StartOfLine(140),
+            "Scrolling and jumping use the same logical line numbers.");
+        foreach (Size size in new[] { editor.Size, editor.MinimumSize })
+        {
+            editor.Size = size;
+            editor.PerformLayout();
+            CheckResizeBorders(editor);
+            Rectangle minorBounds = minor.RectangleToScreen(minor.ClientRectangle);
+            Rectangle reviewBounds = review.RectangleToScreen(review.ClientRectangle);
+            Rectangle saveBounds = save.RectangleToScreen(save.ClientRectangle);
+            Rectangle closeBounds = close.RectangleToScreen(close.ClientRectangle);
+            Require(minorBounds.Top == reviewBounds.Top && minorBounds.Height == reviewBounds.Height &&
+                minorBounds.Right < reviewBounds.Left && reviewBounds.Right < saveBounds.Left &&
+                Math.Abs((minorBounds.Top + minorBounds.Bottom) - (saveBounds.Top + saveBounds.Bottom)) <= 2 &&
+                saveBounds.Top == closeBounds.Top && saveBounds.Right < closeBounds.Left,
+                $"The editor actions share an aligned row at {editor.Size}: {minorBounds}, {reviewBounds}, {saveBounds}, {closeBounds}.");
+            Rectangle sourceBounds = source.RectangleToScreen(source.ClientRectangle);
+            Rectangle summaryBounds = summary.RectangleToScreen(summary.ClientRectangle);
+            Require(lineNumbers.Right == source.Left && lineNumbers.Height == source.Height &&
+                sourceBounds.Top < sourceBounds.Bottom && sourceBounds.Bottom < summaryBounds.Top &&
+                summaryBounds.Bottom <= minorBounds.Top && summaryBounds.Width >= sourceBounds.Width,
+                "The editing area, summary and actions stay separate at both sizes.");
+        }
+
+        using var projects = new SiteManager();
+        PrepareWindow(projects);
+        var grid = Field<DataGridView>(projects, "dataGridView1");
+        var closeProjects = Field<Button>(projects, "cancelbutton");
+        foreach (Size size in new[] { projects.Size, projects.MinimumSize })
+        {
+            projects.Size = size;
+            projects.PerformLayout();
+            CheckResizeBorders(projects);
+            Require(grid.Columns.Count == 2 && grid.Dock == DockStyle.Fill &&
+                grid.PointToScreen(new Point(0, grid.Height)).Y < closeProjects.PointToScreen(Point.Empty).Y,
+                "The project table fills the dialog above the action row.");
+        }
+        Console.WriteLine($"Editor and project manager layout passed at {editor.DeviceDpi} DPI, with native resizing on all sides.");
+    }
+
     private static void TestUi(MediaWikiSite site)
     {
         var flags = BindingFlags.Static | BindingFlags.Public;
@@ -710,8 +894,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 4",
-            "The main window displays the release version and About shows the current revision");
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1", "The main window displays the release version");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -745,8 +928,9 @@ internal static class Program
                 Control sidebar = Field<Control>(form, "listbox");
                 var review = Field<ToolStripButton>(form, "review_button");
                 var toolbar = Field<ToolStrip>(form, "pages_tool_panel");
+                var feedStatus = Field<Label>(form, "feedStatus");
                 Require(surface.Height >= workspace.Height * 0.72 && surface.Bottom == surface.Parent.ClientSize.Height &&
-                    sidebar.Bottom == sidebar.Parent.ClientSize.Height &&
+                    sidebar.Bottom == feedStatus.Top && feedStatus.Bottom == sidebar.Parent.ClientSize.Height &&
                     toolbar.Parent.Parent == surface.Parent && toolbar.Parent.Bottom == surface.Top &&
                     review.Width >= 37 && review.Height >= 34 &&
                     toolbar.Items.OfType<ToolStripLabel>().Count() == 0 &&
@@ -810,7 +994,7 @@ internal static class Program
     private static void TestUndoCommentUi()
     {
         var fixture = new UndoCommentFixture();
-        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", fixture);
         site.Discover();
         var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
         using var form = new MainForm(core);
@@ -828,23 +1012,23 @@ internal static class Program
             submit.Stop();
             TextBox field = Field<TextBox>(dialog, "textBox1");
             multilineLayout = field.Multiline && field.WordWrap && field.Height >= dialog.LogicalToDeviceUnits(100) &&
-                field.Text.Length == 0 && field.AccessibleName == "Возвращение через Sweep-Net к версии 91" &&
+                field.Text.Length == 0 && field.AccessibleName == "Возвращение к версии 91" &&
                 ((Button)dialog.AcceptButton).Enabled && dialog.ClientSize.Width >= dialog.LogicalToDeviceUnits(520);
             dimensions = $"DPI {dialog.DeviceDpi}, client {dialog.ClientSize}, field {field.Size}, initial '{field.Text}'";
-            field.Text = "Проверка комментария\r\nи ссылки";
+            field.Text = "Проверка\r\nкомментария";
             dialog.DialogResult = DialogResult.OK;
         };
         submit.Start();
         form.DoCancelInArticle();
         bool received = fixture.Summary.Task.Wait(TimeSpan.FromSeconds(5));
         Require(received && multilineLayout &&
-            fixture.Summary.Task.Result == "Возвращение через [[Project:Sweep-Net|Sweep-Net]] к версии 91: Проверка комментария и ссылки",
-            $"The undo dialog sends the typed summary plus the linked attribution. Layout: {dimensions}. " +
+            fixture.Summary.Task.Result == "Возвращение к версии 91: Проверка комментария",
+            $"The undo dialog sends the typed summary with a separate change tag. Layout: {dimensions}. " +
             $"Summary: {(received ? fixture.Summary.Task.Result : "(no request)")}");
         Require(fixture.Reviewed.Task.Wait(TimeSpan.FromSeconds(5)) && fixture.Reviewed.Task.Result,
             "The successful mock undo is reviewed");
         form.Close();
-        Console.WriteLine("Undo comment passed in the workspace: multiline input, correct target, and linked attribution through the test API.");
+        Console.WriteLine("Undo comment passed in the workspace: multiline input, correct target, and the separate change tag through the test API.");
     }
 
     private sealed class UndoCommentFixture : HttpMessageHandler
@@ -870,7 +1054,8 @@ internal static class Program
 
         private string SaveUndo(NameValueCollection data)
         {
-            Summary.SetResult(data["baserevid"] == "101" && data["undo"] == "101" && data["undoafter"] == "91"
+            Summary.SetResult(data["baserevid"] == "101" && data["undo"] == "101" && data["undoafter"] == "91" &&
+                data["tags"] == "sweep-net"
                 ? data["summary"] : null);
             return "<edit result='Success' newrevid='102'/>";
         }
@@ -894,7 +1079,7 @@ internal static class Program
         groupedSave[^1] = "Deep & improved";
         var fixture = new LineEditFixture(title, string.Join("\n", lines),
             string.Join("\n", firstSave), string.Join("\n", groupedSave));
-        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", fixture);
         site.Discover();
         var core = new CoreOperations { mysite = site };
         var article = new Element { title = title };
@@ -928,9 +1113,11 @@ internal static class Program
             if (Application.OpenForms.OfType<TextInputForm>().FirstOrDefault() is not { } summary)
                 return;
             summaries++;
+            var field = Field<TextBox>(summary, "textBox1");
             localizedSummary &= summary.Text == "Введите описание правки" &&
-                ((Button)summary.AcceptButton).Text == "Сохранить страницу";
-            Field<TextBox>(summary, "textBox1").Text = "Test summary";
+                ((Button)summary.AcceptButton).Text == "Сохранить страницу" &&
+                ((Button)summary.AcceptButton).Enabled && field.Text.Length == 0;
+            field.Text = "Test summary";
             summary.DialogResult = summaryOutcome;
         };
         Exception failure = null;
@@ -1097,7 +1284,8 @@ internal static class Program
             {
                 bool firstEdit = submissions == 0;
                 Require(data["title"] == title && data["baserevid"] == (firstEdit ? "101" : "102") &&
-                    data["text"] == (firstEdit ? single : grouped) && data["summary"] == "Test summary" &&
+                    data["text"] == (firstEdit ? single : grouped) &&
+                    data["summary"] == "Test summary" && data["tags"] == "sweep-net" &&
                     (data["minor"] == "1") != firstEdit,
                     $"Inline edit request mismatch: title={data["title"]}, base={data["baserevid"]}, minor={data["minor"]}, " +
                     $"summary={data["summary"]}, text matches={data["text"] == (firstEdit ? single : grouped)}.");
@@ -1126,12 +1314,15 @@ internal static class Program
     private static async Task CheckThemeAsync(MainForm form, Control sidebar, object viewer, MethodInfo evaluate)
     {
         var toggle = Field<ToolStripButton>(form, "themeToggle");
-        var progress = Field<ToolStripLabel>(form, "feedProgress");
-        var status = Field<ToolStripLabel>(form, "feedStatus");
+        var reviewed = Field<ProgressBadge>(form, "reviewedCount");
+        var viewed = Field<ProgressBadge>(form, "viewedCount");
+        var status = Field<Label>(form, "feedStatus");
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
-        Require(progress.Owner is MenuStrip && progress.Owner == status.Owner &&
+        Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
+            status.Parent == sidebar.Parent && status.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
             !form.Controls.OfType<StatusStrip>().Any() &&
-            progress.ToolTipText.Contains("Трафик"), "Status and progress moved to the upper menu, with traffic in the tooltip");
+            reviewed.ToolTipText.Contains("Трафик"), "The counters have traffic hints and refresh status is under the page list.");
+        CheckProgressBadges(form);
         Require(toggle.Owner == sidebarButton.Owner && toggle.Visible && sidebarButton.Visible &&
             sidebarButton.Bounds.Left - toggle.Bounds.Right is >= 0 and <= 5,
             $"The theme toggle is immediately to the left of the page list icon: {toggle.Bounds}, {sidebarButton.Bounds}.");
@@ -1158,6 +1349,7 @@ internal static class Program
         try
         {
             await WaitForColor("dark", "rgb(27, 36, 50)");
+            CheckProgressBadges(form);
             Require(sidebar.BackColor == DesktopTheme.Surface &&
                 Field<TableLayoutPanel>(form, "feedCard").BackColor == DesktopTheme.FeedControls &&
                 toggle.AccessibleName == "Включить светлую тему" &&
@@ -1257,7 +1449,7 @@ internal static class Program
         var pause = Field<Button>(form, "pause");
         var age = Field<CheckBox>(form, "feedAgeVisibility");
         var size = Field<CheckBox>(form, "feedSizeVisibility");
-        var heading = sidebar.Parent.Controls.OfType<Label>().Single();
+        var heading = sidebar.Parent.Controls.OfType<Label>().Single(label => label.Dock == DockStyle.Top);
         var lookup = Field<ToolStripButton>(form, "open_page_button");
         var comparison = Field<ToolStripButton>(form, "d_diff");
         var versions = Field<ToolStripButton>(form, "pro_mode");
@@ -1292,10 +1484,17 @@ internal static class Program
         {
             split.SplitterDistance = split.Width - split.SplitterWidth - split.Panel2MinSize;
             Require(!start.Visible, "A live feed starts with pause visible");
+            var status = Field<Label>(form, "feedStatus");
+            var timer = Field<System.Windows.Forms.Timer>(form, "timer2");
+            string refresh = $"Автообновление каждые {TimeSpan.FromMilliseconds(timer.Interval).TotalSeconds} с";
+            Require(status.Text == refresh && status.TextAlign == ContentAlignment.MiddleCenter &&
+                TextRenderer.MeasureText(status.Text, status.Font).Width <= status.ClientSize.Width,
+                $"The live feed centers its refresh interval at the minimum sidebar width, got '{status.Text}'.");
             RequireFeedRow(settings, restart, reload, pause, age, size);
             Point[] pausePixels = CheckCenteredFeedIcon(pause);
             form.DoNewPause();
             Require(!pause.Visible, "Pause and resume occupy the same control slot");
+            Require(status.Text == "Автообновление на паузе", "Pausing the live feed updates its status.");
             RequireFeedRow(settings, restart, reload, start, age, size);
             Point[] refreshPixels = CheckCenteredFeedIcon(reload);
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
@@ -1304,6 +1503,8 @@ internal static class Program
                 !CheckCenteredFeedIcon(settings).SequenceEqual(refreshPixels) &&
                 new[] { settings, restart, reload, start }.Select(button => button.Size).Distinct().Count() == 1,
                 "Settings and playback symbols are distinct, and the buttons have equal sizes.");
+            form.DoNewStart();
+            Require(status.Text == refresh, "Resuming the live feed restores its refresh interval.");
         }
         finally
         {
@@ -1469,7 +1670,8 @@ internal static class Program
 
         form.Size = form.MinimumSize;
         form.PerformLayout();
-        CheckResizeGrip(form);
+        CheckResizeBorders(form);
+        CheckProgressBadges(form);
         RequireCenteredReview(toolbar);
         RequireSeparateActionRows(form, toolbar);
         CheckToolStripIcons(toolbar);
@@ -1514,6 +1716,30 @@ internal static class Program
         Require(sidebar.Visible && visibility.Checked, "The menu returns the list and feed controls");
     }
 
+    private static void CheckProgressBadges(MainForm form)
+    {
+        var toolbar = Field<ToolStrip>(form, "viewTools");
+        var reviewed = Field<ProgressBadge>(form, "reviewedCount");
+        var viewed = Field<ProgressBadge>(form, "viewedCount");
+        var theme = Field<ToolStripButton>(form, "themeToggle");
+        var sidebar = Field<ToolStripButton>(form, "feedVisibility");
+        Require(reviewed.Owner == toolbar && viewed.Owner == toolbar && reviewed.Visible && viewed.Visible &&
+            !reviewed.IsOnOverflow && !viewed.IsOnOverflow && reviewed.Bounds.Right <= viewed.Bounds.Left &&
+            theme.Bounds.Left - viewed.Bounds.Right is >= 8 and <= 14 && sidebar.Bounds.Left >= theme.Bounds.Right &&
+            toolbar.ClientSize.Width - sidebar.Bounds.Right <= 8 &&
+            Math.Abs((reviewed.Bounds.Top + reviewed.Height / 2) - (theme.Bounds.Top + theme.Height / 2)) <= 2,
+            $"Both badges fit to the left of the theme toggle with a small gap at {form.Width}px: {reviewed.Bounds}, {viewed.Bounds}, {theme.Bounds}.");
+        if (SystemInformation.HighContrast)
+            return;
+        using var image = new Bitmap(toolbar.Width, toolbar.Height);
+        toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
+        int y = reviewed.Bounds.Top + reviewed.Height / 2;
+        Color checkColor = image.GetPixel(reviewed.Bounds.Left + 7, y);
+        Color viewColor = image.GetPixel(viewed.Bounds.Left + 7, y);
+        Require(checkColor.G > checkColor.B && viewColor.B > viewColor.G,
+            $"The review and view badges have green and blue fills, got {checkColor} and {viewColor}.");
+    }
+
     private static void CheckToggleHover(CheckBox toggle)
     {
         void Send(string name) => typeof(Control).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)
@@ -1547,17 +1773,42 @@ internal static class Program
                 $"{item.Name}/{item.Width}/{item.Available}/{item.Visible}/{item.IsOnOverflow}"))}");
     }
 
-    private static void CheckResizeGrip(MainForm form)
+    private static void CheckResizeBorders(ResizableWindow form)
     {
-        int bottom = Field<Control>(form, "main_panel").Bottom;
-        Require(form.Padding.Bottom >= form.LogicalToDeviceUnits(16) && bottom < form.ClientSize.Height,
-            "The workspace leaves the lower resize corner accessible");
-        Point corner = form.PointToScreen(new Point(form.ClientSize.Width - 4, form.ClientSize.Height - 4));
-        var hitTest = Message.Create(form.Handle, 0x84, IntPtr.Zero, new IntPtr((corner.X & 0xffff) | (corner.Y << 16)));
-        object[] args = [hitTest];
-        typeof(Form).GetMethod("WndProc", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(form, args);
-        Require(((Message)args[0]).Result.ToInt32() == 17, "Windows recognizes the lower-right resize grip");
+        int width = form.ClientSize.Width, height = form.ClientSize.Height;
+        CheckAt(new Point(2, height / 2), 10);
+        CheckAt(new Point(width - 3, height / 2), 11);
+        CheckAt(new Point(width / 2, height - 3), 15);
+        CheckAt(new Point(2, height - 3), 16);
+        CheckAt(new Point(width - 3, height - 3), 17);
+        CheckAt(new Point(width / 2, height / 2), 1, exposed: false);
+        Require(DwmGetWindowAttribute(form.Handle, 9, out FrameRect frame, Marshal.SizeOf<FrameRect>()) == 0,
+            "Windows provides the visible frame bounds.");
+        Hit(new Point((frame.Left + frame.Right) / 2, frame.Top + 2), 12);
+
+        void CheckAt(Point client, int expected, bool exposed = true)
+        {
+            if (exposed)
+                Require(form.GetChildAtPoint(client) == null, $"The {form.Text} resize edge is exposed at {client}.");
+            Hit(form.PointToScreen(client), expected);
+        }
+
+        void Hit(Point screen, int expected)
+        {
+            nint coordinates = (screen.X & 0xffff) | (screen.Y << 16);
+            int actual = (int)SendMessage(form.Handle, 0x84, 0, coordinates);
+            Require(actual == expected, $"Windows hit test for {form.Text} at {screen}: expected {expected}, got {actual}.");
+        }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FrameRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out FrameRect value, int size);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessage(nint window, uint message, nint wParam, nint lParam);
 
     private static async Task CheckEditorTableAsync(MainForm form, DiffSurface surface, object viewer, MethodInfo evaluate)
     {
@@ -1628,12 +1879,19 @@ internal static class Program
                         const toggle = details => details.querySelector(':scope > summary').click();
                         const otherGroups = authors.querySelector('.sweep-bot-groups');
                         const bot = otherGroups.closest('td').querySelectorAll('.sweep-user-groups > .sweep-group-bot');
-                        if (otherGroups.open || bot.length !== 1 || otherGroups.querySelectorAll('.sweep-user-group').length !== 8 ||
+                        const badges = [...otherGroups.querySelectorAll('.sweep-user-group')];
+                        if (otherGroups.open || bot.length !== 1 || badges.length !== 8 ||
                             otherGroups.querySelectorAll('.sweep-group-review').length !== 3 ||
                             otherGroups.querySelectorAll('.sweep-group-admin').length !== 4 ||
                             authors.querySelector('.sweep-group-temp')?.textContent !== 'Временная учётная запись') return false;
+                        const table = authors.querySelector('table');
+                        table.style.minWidth = '1500px';
                         toggle(otherGroups);
-                        if (!otherGroups.open || !authors.open) return false;
+                        const badgeTop = bot[0].getBoundingClientRect().top;
+                        const singleRow = [otherGroups.querySelector('summary'), ...badges].every(
+                            badge => Math.abs(badge.getBoundingClientRect().top - badgeTop) < 1);
+                        table.style.removeProperty('min-width');
+                        if (!otherGroups.open || !authors.open || !singleRow) return false;
                         toggle(otherGroups);
                         if (comments) toggle(comments);
                         if (!authors.open || !root.open || comments?.open) return false;
@@ -1645,7 +1903,7 @@ internal static class Program
                         return root.open && !authors.open && !comments?.open && colors.size === 5;
                     })()
                     """ });
-                Require(folded == "true", "Summary sections, bot groups and the five role colors work");
+                Require(folded == "true", "Summary sections, inline bot groups and the five role colors work");
                 toggle.PerformClick();
                 return;
             }
@@ -1697,6 +1955,7 @@ internal static class Program
         Require(toolbarButton.Checked && !leftPanel.Panel1Collapsed && list.Items.Count == 3 &&
             form.curr2a.revision == earlier && form.curr2b.revision == latest &&
             !Field<ToolStripButton>(form, "p_next").Enabled, "Show all unreviewed changes on opening history");
+        CheckRevisionHint(list, Field<ToolTip>(Field<RevList>(form, "rl"), "tooltip"));
         CheckToolStripIcons(group.Owner);
         if (!SystemInformation.HighContrast)
         {
@@ -1763,6 +2022,25 @@ internal static class Program
 
         (page.list, page.stable, page.curr) = original;
         element.MakeRevisions();
+    }
+
+    private static void CheckRevisionHint(MyRevBox list, ToolTip tooltip)
+    {
+        const int mouseMove = 0x0200;
+        const int mouseLeave = 0x02a3;
+        Rectangle row = list.GetItemRectangle(0);
+        nint inRow = (row.Right - 8) | ((row.Top + row.Height / 2) << 16);
+
+        SendMessage(list.Handle, mouseMove, 0, inRow);
+        Require(tooltip.GetToolTip(list).Contains("Same author"), "The revision row registers its hover hint.");
+
+        // The pointer jumps directly into the diff, so there is no final move within the list.
+        SendMessage(list.Handle, mouseLeave, 0, 0);
+        Require(string.IsNullOrEmpty(tooltip.GetToolTip(list)), "Leaving the revision list clears its hover hint.");
+
+        SendMessage(list.Handle, mouseMove, 0, inRow);
+        Require(tooltip.GetToolTip(list).Contains("Same author"), "The same row offers its hover hint on re-entry.");
+        SendMessage(list.Handle, mouseLeave, 0, 0);
     }
 
     private static async Task WaitForRevisionDocument(object viewer, MethodInfo evaluate, long earlier, long? later = null,
@@ -1877,8 +2155,12 @@ internal static class Program
         using (var image = new Bitmap(sidebar.Width, sidebar.Height))
         {
             sidebar.DrawToBitmap(image, new Rectangle(Point.Empty, sidebar.Size));
-            Require(image.GetPixel(1, rowY + sidebar.ItemHeight / 2).ToArgb() == DesktopTheme.Background.ToArgb(),
-                "Hovering highlights an unselected row without selecting it");
+            int sampleX = sidebar.ClientSize.Width - sidebar.LogicalToDeviceUnits(7);
+            int middle = rowY + sidebar.ItemHeight / 2;
+            Require(image.GetPixel(1, middle).ToArgb() == DesktopTheme.Surface.ToArgb() &&
+                image.GetPixel(sampleX, middle).ToArgb() != DesktopTheme.Surface.ToArgb() &&
+                image.GetPixel(sampleX, middle).ToArgb() != DesktopTheme.Hover.ToArgb(),
+                "Hovering gives an unselected row a subtle inset highlight.");
         }
         var press = new Point(30, rowY + sidebar.ItemHeight / 2);
         typeof(FeedListBox).GetMethod("BeginRowPress", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sidebar, [press]);
@@ -1899,8 +2181,12 @@ internal static class Program
         using (var image = new Bitmap(sidebar.Width, sidebar.Height))
         {
             sidebar.DrawToBitmap(image, new Rectangle(Point.Empty, sidebar.Size));
-            Require(image.GetPixel(1, rowY + sidebar.ItemHeight / 2).ToArgb() == DesktopTheme.Accent.ToArgb(),
-                "The list draws the selected row's accent stripe");
+            int middle = rowY + sidebar.ItemHeight / 2;
+            int edge = sidebar.LogicalToDeviceUnits(3);
+            Require(image.GetPixel(1, middle).ToArgb() == DesktopTheme.Surface.ToArgb() &&
+                image.GetPixel(edge, middle).ToArgb() != image.GetPixel(edge + 4, middle).ToArgb() &&
+                image.GetPixel(edge, rowY).ToArgb() == DesktopTheme.Surface.ToArgb(),
+                "Selection uses a rounded inset row without an edge-to-edge focus stripe.");
         }
         for (int i = 0; i < 60 && form.current_diff?.element != available; i++)
             await Task.Delay(150);
