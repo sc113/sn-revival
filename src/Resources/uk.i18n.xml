@@ -208,7 +208,12 @@
   <!-- OTHER STUFF-->
   <phrase><orig>Check the existence</orig><new>Перевірити на існування</new></phrase>
   <phrase><orig>file "{0}" exists</orig><new>файл "{0}" існує</new></phrase>
-  <phrase><orig>file "{0}" does not exist</orig>файл "{0}" не існує<new></new></phrase>
+  <phrase><orig>file "{0}" does not exist</orig><new>Файл «{0}» не існує.</new></phrase>
+  <phrase><orig>Check a page or file</orig><new>Перевірити сторінку або файл</new></phrase>
+  <phrase><orig>Page or file name</orig><new>Назва сторінки або файлу</new></phrase>
+  <phrase><orig>Check</orig><new>Перевірити</new></phrase>
+  <phrase><orig>Example: File:Example.jpg</orig><new>Наприклад, Файл:Example.jpg</new></phrase>
+  <phrase><orig>Cancel</orig><new>Скасувати</new></phrase>
   <phrase><orig>page "{0}" exists</orig><new>сторінка "{0}" існує</new></phrase>
   <phrase><orig>page "{0}" does not exist</orig><new>сторінка "{0}" не існує</new></phrase>
   
@@ -308,7 +313,12 @@
   <phrase><orig>Desktop tool for reviewing edits in MediaWiki (FlaggedRevs).</orig><new>Програма для патрулювання редагувань MediaWiki з розширенням FlaggedRevs.</new></phrase>
   <phrase><orig>Source code on GitHub</orig><new>Початковий код на GitHub</new></phrase>
   <phrase><orig>GPL-3.0 or later</orig><new>Ліцензія GPL-3.0 або новіша</new></phrase>
-  <phrase><orig>Original author: Haffman. Ukrainian translation: Base.</orig><new>Автор Sweep-Net — Haffman. Український переклад — Base.</new></phrase>
+  <phrase><orig>Original author — Haffman</orig><new>Автор оригіналу — Haffman</new></phrase>
+  <phrase><orig>Redesign — Solidest</orig><new>Переробка — Solidest</new></phrase>
+  <phrase><orig>Ukrainian translation — Base</orig><new>Український переклад — Base</new></phrase>
+  <phrase><orig>Wikitext of the first revision</orig><new>Вікітекст першої версії</new></phrase>
+  <phrase><orig>Temporary account</orig><new>Тимчасовий обліковий запис</new></phrase>
+  <phrase><orig>File uploader</orig><new>Завантажувач файлів</new></phrase>
   <phrase><orig>Fresh</orig><new>Свіжі</new></phrase>
   <phrase><orig>Re-review</orig><new>Перевірити знову</new></phrase>
   <phrase><orig>Never reviewed</orig><new>Без позначки</new></phrase>
@@ -319,7 +329,24 @@
   <phrase><orig>Your session has expired. Sign in again.</orig><new>Термін дії сеансу минув. Увійдіть знову.</new></phrase>
   <phrase><orig>Change account</orig><new>Змінити обліковий запис</new></phrase>
   <phrase><orig>Review tools</orig><new>Перевірка</new></phrase>
-  <phrase><orig>Diff tools</orig><new>Діф</new></phrase>
+  <phrase><orig>Overview</orig><new>Огляд</new></phrase>
+  <phrase><orig>Info</orig><new>Інфо</new></phrase>
+  <phrase><orig>Open a page for review</orig><new>Відкрити сторінку для патрулювання</new></phrase>
+  <phrase><orig>Open page</orig><new>Відкрити</new></phrase>
+  <phrase><orig>Enter a title from the current wiki</orig><new>Назва у вибраній вікі</new></phrase>
+  <phrase><orig>This page has no pending edits.</orig><new>На цій сторінці немає неперевірених редагувань.</new></phrase>
+  <phrase><orig>Last edit: {0}</orig><new>Останнє редагування: {0}</new></phrase>
+  <phrase><orig>Edit ages</orig><new>Давність редагувань</new></phrase>
+  <phrase><orig>Age</orig><new>Давність</new></phrase>
+  <phrase><orig>Size</orig><new>Розмір</new></phrase>
+  <phrase><orig>Latest edit size change</orig><new>Зміна розміру в останньому редагуванні</new></phrase>
+  <phrase><orig>{0} B</orig><new>{0} Б</new></phrase>
+  <phrase><orig>&lt;1 min</orig><new>&lt;1 хв</new></phrase>
+  <phrase><orig>{0} min</orig><new>{0} хв</new></phrase>
+  <phrase><orig>{0} h</orig><new>{0} год</new></phrase>
+  <phrase><orig>{0} d</orig><new>{0} д.</new></phrase>
+  <phrase><orig>Show diffs</orig><new>Показати діфи</new></phrase>
+  <phrase><orig>Preview page</orig><new>Попередній перегляд сторінки</new></phrase>
   <phrase><orig>In browser</orig><new>У браузері</new></phrase>
   <phrase><orig>Feed tools</orig><new>Потік</new></phrase>
   <phrase><orig>Pages in the feed</orig><new>Сторінки в потоці</new></phrase>
@@ -336,13 +363,16 @@
   <phrase><orig>Next page</orig><new>Наступна сторінка</new></phrase>
   <phrase><orig>Scroll the diff</orig><new>Прокрутити діф</new></phrase>
   <phrase><orig>Spacebar</orig><new>Пробіл</new></phrase>
-  <phrase><orig>Change summary</orig><new>Про правки</new></phrase>
+  <phrase><orig>{0} bytes</orig><new>{0} байт</new></phrase>
+  <phrase><orig>Size change</orig><new>Зміна розміру</new></phrase>
+  <phrase><orig>Revision size</orig><new>Розмір версії</new></phrase>
   <phrase><orig>Current revision</orig><new>Поточна версія</new></phrase>
   <phrase><orig>Revision</orig><new>Версія</new></phrase>
   <phrase><orig>Earlier revision</orig><new>Попередня версія</new></phrase>
   <phrase><orig>Later revision</orig><new>Наступна версія</new></phrase>
   <phrase><orig>Check the page. Ctrl+click to open it in your browser.</orig><new>Перевірити існування сторінки. Ctrl+клацання — відкрити в браузері.</new></phrase>
   <phrase><orig>Show page revisions</orig><new>Показати версії сторінки</new></phrase>
+  <phrase><orig>Edit summaries</orig><new>Коментарі до редагувань</new></phrase>
   <phrase><orig>Click to see an edit. Ctrl+click to compare two revisions.</orig><new>Клацання — показати редагування.\nCtrl + клацання — порівняти дві версії.</new></phrase>
   <phrase><orig>Older revision</orig><new>Раніша версія</new></phrase>
   <phrase><orig>Newer revision</orig><new>Пізніша версія</new></phrase>
@@ -359,7 +389,6 @@
   <phrase><orig>Selected revision</orig><new>Вибрана</new></phrase>
   <phrase><orig>Before</orig><new>До</new></phrase>
   <phrase><orig>After</orig><new>Після</new></phrase>
-  <phrase><orig>Page: {0};      Selected changes: {1} bytes</orig><new>Сторінка: {0};       У порівнянні: {1} байт</new></phrase>
   <phrase><orig>Hide page revisions</orig><new>Сховати версії сторінки</new></phrase>
   <phrase><orig>Choose a page from the list or wait for the feed.</orig><new>Виберіть сторінку зі списку або зачекайте на оновлення потоку.</new></phrase>
   <phrase><orig>This page is no longer in the feed.</orig><new>Цієї сторінки вже немає в потоці.</new></phrase>

@@ -39,7 +39,7 @@ namespace sweepnet
             return (int)(t / 1024 / 1024 / 1024) + " GB";
         }
 
-        public static String GetColoredListOfUsers(Hashtable h)
+        public static String GetColoredListOfUsers(MediaWikiSite site, Hashtable h)
         {
             List<String> list = new List<string>();
             foreach (String k in h.Keys)
@@ -47,11 +47,11 @@ namespace sweepnet
                 String v = h[k].ToString();
                 if (IsValidIPAddress(k))
                 {
-                    v = "<span style=\"background: #d8f5ff\">" + HtmlEncode(k) + "</span> (" + v + ")";
+                    v = "<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, k) + "</span> (" + v + ")";
                 }
                 else
                 {
-                    v = "<span style=\"background: #d8fff1\">" + HtmlEncode(k) + "</span> (" + v + ")";
+                    v = "<span style=\"background: #d8fff1\">" + WBcallback.UserLink(site, k) + "</span> (" + v + ")";
                 }
                 list.Add(v);
             }

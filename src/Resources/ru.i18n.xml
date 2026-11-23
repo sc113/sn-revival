@@ -208,7 +208,12 @@
   <!-- OTHER STUFF-->
   <phrase><orig>Check the existence</orig><new>Проверить на существование</new></phrase>
   <phrase><orig>file "{0}" exists</orig><new>файл "{0}" существует</new></phrase>
-  <phrase><orig>file "{0}" does not exist</orig>файл "{0}" не существует<new></new></phrase>
+  <phrase><orig>file "{0}" does not exist</orig><new>Файл «{0}» не существует.</new></phrase>
+  <phrase><orig>Check a page or file</orig><new>Проверить страницу или файл</new></phrase>
+  <phrase><orig>Page or file name</orig><new>Название страницы или файла</new></phrase>
+  <phrase><orig>Check</orig><new>Проверить</new></phrase>
+  <phrase><orig>Example: File:Example.jpg</orig><new>Например, Файл:Example.jpg</new></phrase>
+  <phrase><orig>Cancel</orig><new>Отмена</new></phrase>
   <phrase><orig>page "{0}" exists</orig><new>страница "{0}" существует</new></phrase>
   <phrase><orig>page "{0}" does not exist</orig><new>страница "{0}" не существует</new></phrase>
 
@@ -308,7 +313,12 @@
   <phrase><orig>Desktop tool for reviewing edits in MediaWiki (FlaggedRevs).</orig><new>Программа для патрулирования правок MediaWiki с расширением FlaggedRevs.</new></phrase>
   <phrase><orig>Source code on GitHub</orig><new>Исходный код на GitHub</new></phrase>
   <phrase><orig>GPL-3.0 or later</orig><new>Лицензия GPL-3.0 или новее</new></phrase>
-  <phrase><orig>Original author: Haffman. Ukrainian translation: Base.</orig><new>Автор Sweep-Net — Haffman. Украинский перевод — Base.</new></phrase>
+  <phrase><orig>Original author — Haffman</orig><new>Автор оригинала — Haffman</new></phrase>
+  <phrase><orig>Redesign — Solidest</orig><new>Переработка — Solidest</new></phrase>
+  <phrase><orig>Ukrainian translation — Base</orig><new>Украинский перевод — Base</new></phrase>
+  <phrase><orig>Wikitext of the first revision</orig><new>Исходный текст первой версии</new></phrase>
+  <phrase><orig>Temporary account</orig><new>Временная учётная запись</new></phrase>
+  <phrase><orig>File uploader</orig><new>Загружающий файлы</new></phrase>
   <phrase><orig>Fresh</orig><new>Свежие</new></phrase>
   <phrase><orig>Re-review</orig><new>Перепроверка</new></phrase>
   <phrase><orig>Never reviewed</orig><new>Без отметки</new></phrase>
@@ -319,7 +329,24 @@
   <phrase><orig>Your session has expired. Sign in again.</orig><new>Сеанс истёк. Войдите снова.</new></phrase>
   <phrase><orig>Change account</orig><new>Сменить учётную запись</new></phrase>
   <phrase><orig>Review tools</orig><new>Проверка</new></phrase>
-  <phrase><orig>Diff tools</orig><new>Дифф</new></phrase>
+  <phrase><orig>Overview</orig><new>Обзор</new></phrase>
+  <phrase><orig>Info</orig><new>Инфо</new></phrase>
+  <phrase><orig>Open a page for review</orig><new>Открыть страницу для патрулирования</new></phrase>
+  <phrase><orig>Open page</orig><new>Открыть</new></phrase>
+  <phrase><orig>Enter a title from the current wiki</orig><new>Название в выбранной вики</new></phrase>
+  <phrase><orig>This page has no pending edits.</orig><new>У этой страницы нет непроверенных правок.</new></phrase>
+  <phrase><orig>Last edit: {0}</orig><new>Последняя правка: {0}</new></phrase>
+  <phrase><orig>Edit ages</orig><new>Возраст правок</new></phrase>
+  <phrase><orig>Age</orig><new>Возраст</new></phrase>
+  <phrase><orig>Size</orig><new>Размер</new></phrase>
+  <phrase><orig>Latest edit size change</orig><new>Изменение размера в последней правке</new></phrase>
+  <phrase><orig>{0} B</orig><new>{0} Б</new></phrase>
+  <phrase><orig>&lt;1 min</orig><new>&lt;1 мин</new></phrase>
+  <phrase><orig>{0} min</orig><new>{0} мин</new></phrase>
+  <phrase><orig>{0} h</orig><new>{0} ч</new></phrase>
+  <phrase><orig>{0} d</orig><new>{0} д.</new></phrase>
+  <phrase><orig>Show diffs</orig><new>Показать диффы</new></phrase>
+  <phrase><orig>Preview page</orig><new>Предпросмотр страницы</new></phrase>
   <phrase><orig>In browser</orig><new>В браузере</new></phrase>
   <phrase><orig>Feed tools</orig><new>Поток</new></phrase>
   <phrase><orig>Pages in the feed</orig><new>Страницы в потоке</new></phrase>
@@ -336,13 +363,16 @@
   <phrase><orig>Next page</orig><new>Следующая страница</new></phrase>
   <phrase><orig>Scroll the diff</orig><new>Прокрутить дифф</new></phrase>
   <phrase><orig>Spacebar</orig><new>Пробел</new></phrase>
-  <phrase><orig>Change summary</orig><new>О правках</new></phrase>
+  <phrase><orig>{0} bytes</orig><new>{0} байт</new></phrase>
+  <phrase><orig>Size change</orig><new>Изменение размера</new></phrase>
+  <phrase><orig>Revision size</orig><new>Размер версии</new></phrase>
   <phrase><orig>Current revision</orig><new>Текущая версия</new></phrase>
   <phrase><orig>Revision</orig><new>Версия</new></phrase>
   <phrase><orig>Earlier revision</orig><new>Предыдущая версия</new></phrase>
   <phrase><orig>Later revision</orig><new>Следующая версия</new></phrase>
   <phrase><orig>Check the page. Ctrl+click to open it in your browser.</orig><new>Проверить существование страницы. Ctrl+щелчок — открыть в браузере.</new></phrase>
   <phrase><orig>Show page revisions</orig><new>Показать версии страницы</new></phrase>
+  <phrase><orig>Edit summaries</orig><new>Комментарии к правкам</new></phrase>
   <phrase><orig>Click to see an edit. Ctrl+click to compare two revisions.</orig><new>Щелчок — показать правку.\nCtrl + щелчок — сравнить две версии.</new></phrase>
   <phrase><orig>Older revision</orig><new>Более ранняя версия</new></phrase>
   <phrase><orig>Newer revision</orig><new>Более поздняя версия</new></phrase>
@@ -359,7 +389,6 @@
   <phrase><orig>Selected revision</orig><new>Выбрана</new></phrase>
   <phrase><orig>Before</orig><new>До</new></phrase>
   <phrase><orig>After</orig><new>После</new></phrase>
-  <phrase><orig>Page: {0};      Selected changes: {1} bytes</orig><new>Страница: {0};       В сравнении: {1} байт</new></phrase>
   <phrase><orig>Hide page revisions</orig><new>Скрыть версии страницы</new></phrase>
   <phrase><orig>Choose a page from the list or wait for the feed.</orig><new>Выберите страницу из списка или дождитесь обновления потока.</new></phrase>
   <phrase><orig>This page is no longer in the feed.</orig><new>Этой страницы уже нет в потоке.</new></phrase>

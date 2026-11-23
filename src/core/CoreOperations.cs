@@ -140,15 +140,16 @@ namespace sweepnet
             return null;
         }
 
-        public Element OpenRevision(double id)
+        public Element OpenRevision(Element selected)
         {
             lock (list.list)
             {
                 lock (skipped)
                 {
-                    Element revision = list.list.Find(item => item.rand == id) ??
-                        skipped.items.Find(item => item.rand == id);
-                    if (revision == null || revision.delete_me || revision.skip_me)
+                    Element revision = list.list.Find(item => item == selected && !item.delete_me && !item.skip_me) ??
+                        skipped.items.Find(item => item == selected && !item.delete_me && !item.skip_me) ??
+                        list.list.Find(item => item.title == selected.title && !item.delete_me && !item.skip_me);
+                    if (revision == null)
                         return null;
 
                     list.list.Remove(revision);
@@ -162,6 +163,28 @@ namespace sweepnet
         {
             if (skipped.Count < 2) { return false; }
             else { return true; }
+        }
+
+        internal Element OpenPageForReview(SweepNetPage page)
+        {
+            var article = new Element { title = page.title.Replace('_', ' '), OpenedManually = true };
+            article.FinishStart(mysite);
+            article.page = page;
+            article.Check();
+            article.MakeRevisions();
+            _ = System.Threading.Tasks.Task.Run(() => LoadFeedEditDetails([article], CancellationToken.None));
+
+            lock (list.list)
+            lock (skipped)
+            {
+                foreach (var duplicate in list.list.Where(item => item.title == article.title).ToArray())
+                {
+                    list.list.Remove(duplicate);
+                    dc.Skip(duplicate);
+                }
+                RememberRevision(article);
+            }
+            return article;
         }
 
         public void Connect(string address, string user, string password, Func<string, string> askForCode = null, bool remember = false)
@@ -341,8 +364,8 @@ namespace sweepnet
                 {
                     string baseQuery = feedQuery ?? query(cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
-                    int added = 0;
-                    while (!feedFinished && added == 0)
+                    var added = new List<Element>();
+                    while (!feedFinished && added.Count == 0)
                     {
                         string parameters = baseQuery;
                         if (continuation != null)
@@ -393,16 +416,17 @@ namespace sweepnet
                                 element.FinishStart(mysite);
                                 list.Add(element);
                                 dc.AddRev_last(element, false);
-                                added++;
+                                added.Add(element);
                             }
                         }
                     }
 
                     cancellation.Token.ThrowIfCancellationRequested();
-                    if (added > 0)
+                    if (added.Count > 0)
                     {
                         dc.RunThread();
                         NewEvent("endupdating");
+                        LoadFeedEditDetails(added, cancellation.Token);
                     }
                     else if (!background || finish)
                     {
@@ -428,6 +452,7 @@ namespace sweepnet
 
         public void AddFromList(List<String> pages)
         {
+            var added = new List<Element>();
             foreach (String s in pages)
             {
                 String j = s.Trim();
@@ -437,10 +462,65 @@ namespace sweepnet
                 tr.check = true;
                 tr.FinishStart(mysite);
                 list.Add(tr);
+                added.Add(tr);
                 dc.AddRev_last(tr, false);
             }
             dc.RunThread();
             events.Push("endupdating");
+            _ = System.Threading.Tasks.Task.Run(() => LoadFeedEditDetails(added, CancellationToken.None));
+        }
+
+        internal void LoadFeedEditDetails(IEnumerable<Element> articles, CancellationToken cancellation)
+        {
+            try
+            {
+                foreach (var batch in articles.Where(article => article.LatestEditTimestamp == null || article.LatestEditSizeChange == null)
+                    .GroupBy(article => article.title.Replace('_', ' '), StringComparer.Ordinal).Chunk(50))
+                {
+                    string titles = string.Join("|", batch.Select(group => MediaWikiSite.Encode(group.Key)));
+                    XElement query = mysite.Query("action=query&prop=revisions&rvprop=ids|timestamp|size&titles=" + titles, cancellation)
+                        .Element("query");
+                    if (query == null)
+                        continue;
+
+                    var normalized = query.Element("normalized")?.Elements("n").ToDictionary(
+                        node => (string)node.Attribute("from"), node => (string)node.Attribute("to"));
+                    var latest = query.Element("pages")?.Elements("page").Where(node => node.Attribute("title") != null)
+                        .ToDictionary(node => (string)node.Attribute("title"),
+                            node => node.Element("revisions")?.Element("rev"));
+                    if (latest == null)
+                        continue;
+
+                    var pendingSizes = new List<(Element Article, FeedEditDetails Edit, long ParentId, int Size)>();
+                    foreach (var group in batch)
+                    {
+                        string title = normalized != null && normalized.TryGetValue(group.Key, out string actual) ? actual : group.Key;
+                        if (!latest.TryGetValue(title, out XElement revision) || (long?)revision?.Attribute("revid") is not long id)
+                            continue;
+                        long? parentId = (long?)revision.Attribute("parentid");
+                        int? size = (int?)revision.Attribute("size");
+                        var edit = new FeedEditDetails(id, (string)revision.Attribute("timestamp"), parentId == 0 ? size : null);
+                        foreach (var article in group)
+                        {
+                            article.FeedEdit = edit;
+                            if (parentId is > 0 && size.HasValue)
+                                pendingSizes.Add((article, edit, parentId.Value, size.Value));
+                        }
+                    }
+
+                    if (pendingSizes.Count == 0)
+                        continue;
+                    string parents = string.Join("|", pendingSizes.Select(item => item.ParentId).Distinct());
+                    var sizes = mysite.Query("action=query&prop=revisions&rvprop=ids|size&revids=" + parents, cancellation)
+                        .Descendants("rev").Where(revision => revision.Attribute("size") != null)
+                        .ToDictionary(revision => (long)revision.Attribute("revid"), revision => (int)revision.Attribute("size"));
+                    foreach (var (article, edit, parentId, size) in pendingSizes)
+                        if (sizes.TryGetValue(parentId, out int earlierSize))
+                            article.FeedEdit = edit with { SizeChange = size - earlierSize };
+                }
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception error) { Logging.AddLog(error.Message); }
         }
 
         private void UpdateFromRecentChanges(string ns)
@@ -453,7 +533,7 @@ namespace sweepnet
                 try
                 {
                     XElement items = mysite.Query("action=query&list=recentchanges&rctype=edit|new&rcnamespace=" + ns +
-                        "&rcprop=title|ids&rclimit=" + Options.GetOption("recent_count"), cancellation.Token)
+                        "&rcprop=title|ids|timestamp|sizes&rclimit=" + Options.GetOption("recent_count"), cancellation.Token)
                         .Element("query")?.Element("recentchanges");
                     if (items == null)
                         throw new InvalidOperationException("MediaWiki did not return the requested list.");
@@ -483,7 +563,9 @@ namespace sweepnet
                                 dc.Skip(existing);
                                 list.list.Remove(existing);
                             }
-                            var element = new Element { title = title, curr_id = id, ns = (int)revision.Attribute("ns"), check = true };
+                            var element = new Element { title = title, curr_id = id, ns = (int)revision.Attribute("ns"),
+                                FeedEdit = new FeedEditDetails(id, (string)revision.Attribute("timestamp"),
+                                    (int?)revision.Attribute("newlen") - (int?)revision.Attribute("oldlen")), check = true };
                             element.FinishStart(mysite);
                             list.Insert(0, element);
                             dc.AddRev_first(element, false);

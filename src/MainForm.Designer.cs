@@ -42,14 +42,10 @@
             this.toolStripStatusLabel4 = new System.Windows.Forms.ToolStripStatusLabel();
             this.traffic_label = new System.Windows.Forms.ToolStripStatusLabel();
             this.main_panel = new System.Windows.Forms.Panel();
-            this.panel2 = new System.Windows.Forms.Panel();
-            this.control_box = new System.Windows.Forms.Panel();
+            this.control_box = new System.Windows.Forms.FlowLayoutPanel();
             this.reload = new System.Windows.Forms.Button();
-            this.time_label = new System.Windows.Forms.Label();
             this.pause = new System.Windows.Forms.Button();
             this.start = new System.Windows.Forms.Button();
-            this.label1 = new System.Windows.Forms.Label();
-            this.label2 = new System.Windows.Forms.Label();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
             this.panel3 = new System.Windows.Forms.Panel();
             this.revbox = new sweepnet.MyRevBox();
@@ -57,7 +53,7 @@
             this.panel5 = new System.Windows.Forms.Panel();
             this.diff_browser = new DiffSurface();
             this.panel6 = new System.Windows.Forms.Panel();
-            this.listbox = new sweepnet.MyListBox();
+            this.listbox = new sweepnet.FeedListBox();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.timer2 = new System.Windows.Forms.Timer(this.components);
             this.main_menu = new System.Windows.Forms.MenuStrip();
@@ -74,7 +70,7 @@
             this.cancel_button = new System.Windows.Forms.ToolStripButton();
             this.reject_button = new System.Windows.Forms.ToolStripButton();
             this.toolStripSeparator4 = new System.Windows.Forms.ToolStripSeparator();
-            this.existence_button = new System.Windows.Forms.ToolStripButton();
+            this.open_page_button = new System.Windows.Forms.ToolStripButton();
             this.show_user_info_button = new System.Windows.Forms.ToolStripButton();
             this.d_diff = new System.Windows.Forms.ToolStripButton();
             this.d_view = new System.Windows.Forms.ToolStripButton();
@@ -89,9 +85,6 @@
             this.show_history_in_browser = new System.Windows.Forms.ToolStripButton();
             this.edit_inside_wikipedia = new System.Windows.Forms.ToolStripButton();
             this.toolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
-            this.stream_config_button = new System.Windows.Forms.ToolStripButton();
-            this.restart_stream_button = new System.Windows.Forms.ToolStripButton();
-            this.cb_l = new System.Windows.Forms.CheckBox();
             this.revs_tool_panel = new System.Windows.Forms.ToolStrip();
             this.toolStripLabel2 = new System.Windows.Forms.ToolStripLabel();
             this.p_back = new System.Windows.Forms.ToolStripButton();
@@ -99,7 +92,6 @@
             this.p_next = new System.Windows.Forms.ToolStripButton();
             this.toolStripSeparator6 = new System.Windows.Forms.ToolStripSeparator();
             this.p_gmc = new System.Windows.Forms.ToolStripButton();
-            this.panel1 = new System.Windows.Forms.Panel();
             this.rev_context = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.sourceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.ViewToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -108,7 +100,6 @@
             this.backToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.statusStrip1.SuspendLayout();
             this.main_panel.SuspendLayout();
-            this.panel2.SuspendLayout();
             this.control_box.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
             this.splitContainer1.Panel1.SuspendLayout();
@@ -124,7 +115,6 @@
             this.main_menu.SuspendLayout();
             this.pages_tool_panel.SuspendLayout();
             this.revs_tool_panel.SuspendLayout();
-            this.panel1.SuspendLayout();
             this.rev_context.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -184,7 +174,6 @@
             | System.Windows.Forms.AnchorStyles.Right)));
             this.main_panel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.main_panel.BackColor = System.Drawing.SystemColors.ButtonHighlight;
-            this.main_panel.Controls.Add(this.panel2);
             this.main_panel.Controls.Add(this.splitContainer1);
             this.main_panel.Location = new System.Drawing.Point(0, 95);
             this.main_panel.Margin = new System.Windows.Forms.Padding(4);
@@ -192,27 +181,14 @@
             this.main_panel.Size = new System.Drawing.Size(1276, 649);
             this.main_panel.TabIndex = 10;
             // 
-            // panel2
-            // 
-            this.panel2.Controls.Add(this.control_box);
-            this.panel2.Controls.Add(this.label1);
-            this.panel2.Controls.Add(this.label2);
-            this.panel2.Dock = System.Windows.Forms.DockStyle.Top;
-            this.panel2.Location = new System.Drawing.Point(0, 0);
-            this.panel2.Margin = new System.Windows.Forms.Padding(4);
-            this.panel2.Name = "panel2";
-            this.panel2.Size = new System.Drawing.Size(1276, 32);
-            this.panel2.TabIndex = 25;
-            // 
             // control_box
             // 
             this.control_box.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
             this.control_box.BackColor = System.Drawing.Color.LightGray;
-            this.control_box.Controls.Add(this.reload);
-            this.control_box.Controls.Add(this.time_label);
-            this.control_box.Controls.Add(this.pause);
             this.control_box.Controls.Add(this.start);
+            this.control_box.Controls.Add(this.reload);
+            this.control_box.Controls.Add(this.pause);
             this.control_box.Location = new System.Drawing.Point(1008, 2);
             this.control_box.Margin = new System.Windows.Forms.Padding(4);
             this.control_box.Name = "control_box";
@@ -225,23 +201,12 @@
             this.reload.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.reload.Location = new System.Drawing.Point(33, 2);
             this.reload.Margin = new System.Windows.Forms.Padding(0);
-            this.reload.Text = "↻";
             this.reload.Font = new System.Drawing.Font("Segoe UI Symbol", 10f);
             this.reload.Name = "reload";
             this.reload.Size = new System.Drawing.Size(33, 25);
             this.reload.TabIndex = 3;
             this.reload.UseVisualStyleBackColor = true;
             this.reload.Click += new System.EventHandler(this.reload_Click);
-            // 
-            // time_label
-            // 
-            this.time_label.AutoSize = true;
-            this.time_label.Location = new System.Drawing.Point(116, 6);
-            this.time_label.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.time_label.Name = "time_label";
-            this.time_label.Size = new System.Drawing.Size(44, 17);
-            this.time_label.TabIndex = 2;
-            this.time_label.Text = "00:00";
             // 
             // pause
             // 
@@ -268,26 +233,6 @@
             this.start.TabIndex = 0;
             this.start.UseVisualStyleBackColor = true;
             this.start.Click += new System.EventHandler(this.start_Click);
-            // 
-            // label1
-            // 
-            this.label1.AutoSize = true;
-            this.label1.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.label1.Location = new System.Drawing.Point(56, 6);
-            this.label1.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label1.Name = "label1";
-            this.label1.Size = new System.Drawing.Size(0, 20);
-            this.label1.TabIndex = 18;
-            // 
-            // label2
-            // 
-            this.label2.AutoSize = true;
-            this.label2.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
-            this.label2.Location = new System.Drawing.Point(409, 2);
-            this.label2.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label2.Name = "label2";
-            this.label2.Size = new System.Drawing.Size(0, 20);
-            this.label2.TabIndex = 4;
             // 
             // splitContainer1
             // 
@@ -388,9 +333,6 @@
             // listbox
             // 
             this.listbox.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.listbox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-            this.listbox.FormattingEnabled = true;
-            this.listbox.ItemHeight = 18;
             this.listbox.Location = new System.Drawing.Point(0, 0);
             this.listbox.Margin = new System.Windows.Forms.Padding(4);
             this.listbox.Name = "listbox";
@@ -427,10 +369,6 @@
             this.настройкиToolStripMenuItem.Size = new System.Drawing.Size(75, 24);
             this.настройкиToolStripMenuItem.Text = "Options";
             this.настройкиToolStripMenuItem.Click += new System.EventHandler(this.SettingsToolStripMenuItem_Click);
-            // 
-            // 
-            // 
-            // 
             // 
             // оПрограммеToolStripMenuItem
             // 
@@ -477,7 +415,7 @@
             this.cancel_button,
             this.reject_button,
             this.toolStripSeparator4,
-            this.existence_button,
+            this.open_page_button,
             this.show_user_info_button,
             this.d_diff,
             this.d_view,
@@ -490,10 +428,7 @@
             this.button_show_in_browser,
             this.diff_button,
             this.show_history_in_browser,
-            this.edit_inside_wikipedia,
-            this.toolStripSeparator2,
-            this.stream_config_button,
-            this.restart_stream_button});
+            this.edit_inside_wikipedia});
             this.pages_tool_panel.Location = new System.Drawing.Point(0, 28);
             this.pages_tool_panel.Name = "pages_tool_panel";
             this.pages_tool_panel.Size = new System.Drawing.Size(1276, 27);
@@ -556,14 +491,14 @@
             this.toolStripSeparator4.Name = "toolStripSeparator4";
             this.toolStripSeparator4.Size = new System.Drawing.Size(6, 27);
             // 
-            // existence_button
+            // open_page_button
             // 
-            this.existence_button.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            this.existence_button.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.existence_button.Name = "existence_button";
-            this.existence_button.Size = new System.Drawing.Size(29, 24);
-            this.existence_button.Text = "Check the existence of a file/page (or select and press s)";
-            this.existence_button.Click += new System.EventHandler(this.existence_button_Click);
+            this.open_page_button.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+            this.open_page_button.ImageTransparentColor = System.Drawing.Color.Magenta;
+            this.open_page_button.Name = "open_page_button";
+            this.open_page_button.Size = new System.Drawing.Size(29, 24);
+            this.open_page_button.Text = "Open a page for review";
+            this.open_page_button.Click += new System.EventHandler(this.open_page_button_Click);
             // 
             // show_user_info_button
             // 
@@ -677,42 +612,7 @@
             // 
             this.toolStripSeparator2.Name = "toolStripSeparator2";
             this.toolStripSeparator2.Size = new System.Drawing.Size(6, 27);
-            // 
-            // stream_config_button
-            // 
-            this.stream_config_button.AutoToolTip = false;
-            this.stream_config_button.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            this.stream_config_button.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.stream_config_button.Name = "stream_config_button";
-            this.stream_config_button.Size = new System.Drawing.Size(153, 24);
-            this.stream_config_button.Text = "Stream configuration";
-            this.stream_config_button.Click += new System.EventHandler(this.toolStripButton7_Click);
-            // 
-            // restart_stream_button
-            // 
-            this.restart_stream_button.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-            this.restart_stream_button.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.restart_stream_button.Name = "restart_stream_button";
-            this.restart_stream_button.Size = new System.Drawing.Size(29, 24);
-            this.restart_stream_button.Text = "Restart the stream";
-            this.restart_stream_button.Click += new System.EventHandler(this.toolStripButton8_Click);
-            // 
-            // cb_l
-            // 
-            this.cb_l.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.cb_l.Appearance = System.Windows.Forms.Appearance.Button;
-            this.cb_l.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.cb_l.ImageAlign = System.Drawing.ContentAlignment.BottomCenter;
-            this.cb_l.Location = new System.Drawing.Point(3, 4);
-            this.cb_l.Margin = new System.Windows.Forms.Padding(0);
-            this.cb_l.Text = "☰";
-            this.cb_l.Font = new System.Drawing.Font("Segoe UI Symbol", 10f);
-            this.cb_l.Name = "cb_l";
-            this.cb_l.Size = new System.Drawing.Size(39, 30);
-            this.cb_l.TabIndex = 25;
-            this.cb_l.UseVisualStyleBackColor = true;
-            this.cb_l.CheckedChanged += new System.EventHandler(this.cb_l_CheckedChanged);
-            // 
+            //
             // revs_tool_panel
             // 
             this.revs_tool_panel.ImageScalingSize = new System.Drawing.Size(20, 20);
@@ -779,17 +679,6 @@
             this.p_gmc.Text = "Take grouping into account";
             this.p_gmc.Click += new System.EventHandler(this.p_gmc_Click);
             // 
-            // panel1
-            // 
-            this.panel1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.panel1.Controls.Add(this.cb_l);
-            this.panel1.Location = new System.Drawing.Point(1231, 92);
-            this.panel1.Margin = new System.Windows.Forms.Padding(4);
-            this.panel1.Name = "panel1";
-            this.panel1.Size = new System.Drawing.Size(41, 34);
-            this.panel1.TabIndex = 4;
-            // 
-            // 
             // rev_context
             // 
             this.rev_context.ImageScalingSize = new System.Drawing.Size(20, 20);
@@ -841,7 +730,6 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.ClientSize = new System.Drawing.Size(1276, 743);
-            this.Controls.Add(this.panel1);
             this.Controls.Add(this.revs_tool_panel);
             this.Controls.Add(this.pages_tool_panel);
             this.Controls.Add(this.main_menu);
@@ -859,8 +747,6 @@
             this.statusStrip1.ResumeLayout(false);
             this.statusStrip1.PerformLayout();
             this.main_panel.ResumeLayout(false);
-            this.panel2.ResumeLayout(false);
-            this.panel2.PerformLayout();
             this.control_box.ResumeLayout(false);
             this.control_box.PerformLayout();
             this.splitContainer1.Panel1.ResumeLayout(false);
@@ -880,7 +766,6 @@
             this.pages_tool_panel.PerformLayout();
             this.revs_tool_panel.ResumeLayout(false);
             this.revs_tool_panel.PerformLayout();
-            this.panel1.ResumeLayout(false);
             this.rev_context.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -896,14 +781,10 @@
         private System.Windows.Forms.Panel main_panel;
         private System.Windows.Forms.Timer timer1;
         private System.Windows.Forms.Timer timer2;
-        private System.Windows.Forms.Panel panel2;
-        private System.Windows.Forms.Panel control_box;
+        private System.Windows.Forms.FlowLayoutPanel control_box;
         private System.Windows.Forms.Button reload;
-        private System.Windows.Forms.Label time_label;
         private System.Windows.Forms.Button pause;
         private System.Windows.Forms.Button start;
-        private System.Windows.Forms.Label label1;
-        private System.Windows.Forms.Label label2;
         private System.Windows.Forms.MenuStrip main_menu;
         private System.Windows.Forms.ToolStripMenuItem настройкиToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem оПрограммеToolStripMenuItem;
@@ -928,24 +809,19 @@
         private System.Windows.Forms.ToolStripButton show_history_in_browser;
         private System.Windows.Forms.ToolStripButton edit_inside_wikipedia;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator2;
-        private System.Windows.Forms.ToolStripButton stream_config_button;
-        private System.Windows.Forms.ToolStripButton restart_stream_button;
-        private System.Windows.Forms.CheckBox cb_l;
         private System.Windows.Forms.ToolStripLabel toolStripLabel1;
         private System.Windows.Forms.ToolStrip revs_tool_panel;
         private System.Windows.Forms.ToolStripLabel toolStripLabel2;
         private System.Windows.Forms.ToolStripButton p_back;
         private System.Windows.Forms.ToolStripButton p_review;
         private System.Windows.Forms.ToolStripButton p_next;
-        private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.SplitContainer splitContainer1;
       //  private MyRevBox revbox;
         private System.Windows.Forms.SplitContainer splitContainer2;
-      //  private MyListBox listbox;
         private System.Windows.Forms.Panel panel5;
         private DiffSurface diff_browser;
         private System.Windows.Forms.Panel panel6;
-        private MyListBox listbox;
+        private FeedListBox listbox;
         private System.Windows.Forms.ToolStripButton pro_mode;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator5;
         private System.Windows.Forms.ContextMenuStrip rev_context;
@@ -961,7 +837,7 @@
         private System.Windows.Forms.Panel panel3;
         private System.Windows.Forms.ToolStripMenuItem restore_old_v_and_review;
         private System.Windows.Forms.ToolStripButton show_user_info_button;
-        private System.Windows.Forms.ToolStripButton existence_button;
+        private System.Windows.Forms.ToolStripButton open_page_button;
        // private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
     }
 }

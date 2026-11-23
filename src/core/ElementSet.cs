@@ -59,6 +59,8 @@ namespace sweepnet
         }
     }
 
+    internal sealed record FeedEditDetails(long RevisionId, string Timestamp, int? SizeChange);
+
     public class Element
     {
         public String title;
@@ -75,6 +77,29 @@ namespace sweepnet
 
         public bool reviewed = false, rejected = false, showed = false, loaded = false;
         public bool skipped = false, error = false;
+        internal bool OpenedManually;
+        internal FeedEditDetails FeedEdit;
+        internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
+
+        internal int? LatestEditSizeChange
+        {
+            get
+            {
+                var latest = page?.curr;
+                var details = FeedEdit;
+                if (latest == null)
+                    return details?.SizeChange;
+                if (latest.revid == details?.RevisionId && details.SizeChange is { } sizeChange)
+                    return sizeChange;
+                if (latest.ParentId == 0)
+                    return latest.size;
+
+                var history = page.list;
+                if (history.Count > 1 && history[^2].revid == latest.ParentId)
+                    return latest.size - history[^2].size;
+                return null;
+            }
+        }
 
         public double rand = -1;
 
@@ -90,18 +115,22 @@ namespace sweepnet
 
         public void Check() // Вызывается при необходимости после загрузки ревизий
         {
-            try
+            if (!int.TryParse(page.ns, out ns))
             {
-                ns = Convert.ToInt32(page.ns);
+                error = true;
+                return;
             }
-            catch (Exception) { error = true; return; }
-            String allowed_ns = StreamConfig.GetNamespaces();
-            if (!allowed_ns.Contains("|" + ns + "|") && !allowed_ns.StartsWith(ns + "|") && !allowed_ns.EndsWith("|" + ns) && !allowed_ns.Equals(page.ns)) { delete_me = true; skip_me = true; return; }
             if (page.flagged_size != -1) { diff_size = page.last_size - page.flagged_size; } else { diff_size = -1; page_size = page.last_size; }
-            if (Math.Abs(diff_size) > StreamConfig.GetParamMax()) { delete_me = true; skip_me = true; return; }
             stable_id = page.flagged_rev;
             curr_id = page.maxid;
-            if (curr_id == stable_id) { this.reviewed = true; delete_me = true; skip_me = true; return; }
+            reviewed = curr_id == stable_id;
+            if (OpenedManually)
+                return;
+
+            String allowed_ns = StreamConfig.GetNamespaces();
+            if (!allowed_ns.Contains("|" + ns + "|") && !allowed_ns.StartsWith(ns + "|") && !allowed_ns.EndsWith("|" + ns) && !allowed_ns.Equals(page.ns)) { delete_me = true; skip_me = true; return; }
+            if (Math.Abs(diff_size) > StreamConfig.GetParamMax()) { delete_me = true; skip_me = true; return; }
+            if (reviewed) { delete_me = true; skip_me = true; return; }
 
             if (stable_id < 1 && !StreamConfig.IsArticlesEnabled()) { delete_me = true; return; }
             if (stable_id > 0 && !StreamConfig.IsDiffsEnabled()) { delete_me = true; return; }

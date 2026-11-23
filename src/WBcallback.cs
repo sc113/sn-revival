@@ -15,6 +15,19 @@ namespace sweepnet
         static Regex _htmlRegex = new Regex("<.*?>", RegexOptions.Compiled);
         static Regex _linkRegex = new Regex(@"\[\[([^][<>|]+)(?=\||\]\])", RegexOptions.Compiled);
 
+        internal static string UserPage(string name) => Tools.IsValidIPAddress(name) || name.StartsWith("~", StringComparison.Ordinal)
+            ? "Special:Contributions/" + name
+            : "User:" + name;
+
+        internal static string UserLink(MediaWikiSite site, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return HttpUtility.HtmlEncode("Hidden author".T());
+
+            return "<a class=\"sweep-user-link\" data-sweep-user=\"true\" href=\"" +
+                HttpUtility.HtmlAttributeEncode(site.PageUrl(UserPage(name))) + "\">" + HttpUtility.HtmlEncode(name) + "</a>";
+        }
+
         public static string ProcessPage(string html, MediaWikiSite site)
         {
             int id = 0;
@@ -67,11 +80,6 @@ namespace sweepnet
             return (file, ok);
         }
 
-        public static void ProcessLinkThreaded(CoreOperations aw, string title)
-        {
-            _ = ShowLink(aw, title, "", null);
-        }
-
         internal static async Task ShowLink(CoreOperations aw, string title, string id, DiffSurface view)
         {
             try
@@ -79,7 +87,8 @@ namespace sweepnet
                 var status = await Task.Run(() => CheckLink(aw, title));
                 if (view?.IsDisposed == true)
                     return;
-                view?.SetLinkStatus(id, status.Exists);
+                if (!string.IsNullOrEmpty(id))
+                    view?.SetLinkStatus(id, status.Exists);
                 string message = status.IsFile
                     ? (status.Exists ? "file \"{0}\" exists" : "file \"{0}\" does not exist")
                     : (status.Exists ? "page \"{0}\" exists" : "page \"{0}\" does not exist");

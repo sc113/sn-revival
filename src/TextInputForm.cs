@@ -1,79 +1,94 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Threading;
 using System.Drawing;
-using System.Text;
 using System.Windows.Forms;
 
 namespace sweepnet
 {
-    public delegate void ProcessTheInputAction(object o, string text);
     public partial class TextInputForm : Form
     {
-        public event ProcessTheInputAction ProcessTheInput;
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public string text
-        {
-            get
-            {
-                return textBox1 == null ? null : textBox1.Text;
-            }
-            set
-            {
-                if (textBox1 != null) textBox1.Text = value;
-            }
-        }
-        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool successfully { get; set; }
+        public string text => textBox1.Text;
+        public bool successfully => DialogResult == DialogResult.OK;
 
-        public TextInputForm(string title, string default_text)
+        public TextInputForm(string title, string defaultText) : this(title, defaultText, null, "OK".T(), "")
+        {
+        }
+
+        private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder)
         {
             InitializeComponent();
+            Icon = AppIdentity.Icon;
+            Text = title;
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(440, 140);
+
+            var fields = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1,
+                Padding = new Padding(20, 17, 20, 16)
+            };
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            if (prompt != null)
+            {
+                fields.Controls.Add(new Label
+                {
+                    Text = prompt,
+                    AutoSize = true,
+                    Margin = new Padding(0, 0, 0, 7),
+                    Font = new Font(Font, FontStyle.Bold)
+                });
+            }
+
+            textBox1.Text = defaultText;
+            textBox1.PlaceholderText = placeholder;
+            textBox1.AccessibleName = prompt ?? title;
+            textBox1.Dock = DockStyle.Top;
+            textBox1.Margin = Padding.Empty;
+            fields.Controls.Add(textBox1);
+
+            button1.Text = action;
+            button1.DialogResult = DialogResult.OK;
+            button1.Enabled = prompt == null || !string.IsNullOrWhiteSpace(defaultText);
+            if (prompt != null)
+                textBox1.TextChanged += (_, _) => button1.Enabled = !string.IsNullOrWhiteSpace(textBox1.Text);
+
+            var cancel = new Button { Text = "Cancel".T(), DialogResult = DialogResult.Cancel };
+            var buttons = new FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Anchor = AnchorStyles.Right,
+                FlowDirection = FlowDirection.RightToLeft,
+                WrapContents = false,
+                Margin = new Padding(0, 15, 0, 0)
+            };
+            foreach (Button button in new[] { button1, cancel })
+            {
+                button.AutoSize = true;
+                button.Padding = new Padding(8, 3, 8, 3);
+                button.MinimumSize = new Size(96, 34);
+                buttons.Controls.Add(button);
+            }
+            fields.Controls.Add(buttons);
+            fields.SizeChanged += (_, _) =>
+            {
+                if (fields.Height > 0 && fields.Height != ClientSize.Height)
+                    ClientSize = new Size(ClientSize.Width, fields.Height);
+            };
+            Controls.Add(fields);
+
+            AcceptButton = button1;
+            CancelButton = cancel;
+            ActiveControl = textBox1;
+            textBox1.SelectionStart = textBox1.Text.Length;
             DesktopTheme.Apply(this);
-            this.Text = title;
-            textBox1.Text = default_text;
-            textBox1.SelectionStart = textBox1.Text.Length;
-            successfully = false;
-        }
-       /* public void StandartTitle1(String user, String id){
-            textBox1.Text = String.Format("Undid revision {0} by {1}:".T(), user, id);//"Отмена правки "+id+" участника "+user;
-        }*/
-        /*
-        public void StandartTitle2(String id)
-        {
-            textBox1.Text = String.Format("Restoring revision {0}:".T(), id);// "Возвращение к версии " + id + ": ";
-            textBox1.SelectionStart = textBox1.Text.Length;
-        }*/
-
-        private void cancel_Deactivate(object sender, EventArgs e)
-        {
-            this.Close();
+            if (!SystemInformation.HighContrast)
+                DesktopTheme.StyleButton(button1, primary: true);
         }
 
-        private void button1_Click(object sender, EventArgs e)
-        {
-           /* q.aw.Cancel(curr, stab, textBox1.Text);
-            //q.Next();
-            q.NextArticle();*/
-            if(ProcessTheInput!=null) ProcessTheInput(this, textBox1.Text);
-            successfully = true;
-            this.Close();
-        }
-
-        private void textBox1_KeyPress(object sender, KeyPressEventArgs e)
-        {
-            if (e.KeyChar == 13) { button1_Click(sender,e); }
-        }
-
-        private void cancel_Load(object sender, EventArgs e)
-        {
-            if (Owner != null)
-                Location = new Point(Owner.Location.X + Owner.Width / 2 - Width / 2,
-                    Owner.Location.Y + Owner.Height / 2 - Height / 2);
-           // this.Top = this.q.Top + this.q.Height / 2 - this.Height / 2;
-            //this.Left = this.q.Left + this.q.Width / 2 - this.Width / 2;
-        }
+        internal static TextInputForm ForPageReview() => new("Open a page for review".T(), "",
+            "Page title".T(), "Open page".T(), "Enter a title from the current wiki".T());
     }
 }

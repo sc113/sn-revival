@@ -1,394 +1,469 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Text;
-using System.Windows.Forms;
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
-using System.Drawing.Printing;
-using System.Drawing.Design;
-using System.Drawing.Text;
-using System.Threading;
-
-
-using System.Collections;
+using System.Globalization;
+using System.Linq;
+using System.Windows.Forms;
 
 namespace sweepnet
 {
-        public class MyListBox : ListBox
+    public sealed class FeedListBox : ListBox
+    {
+        private readonly ToolTip tooltip = new() { ShowAlways = true };
+        private readonly Timer hoverTimer = new() { Interval = 350 };
+        private Font selectedFont;
+        private Font glyphFont;
+        private Font dateFont;
+        private Point? pointer;
+        private int hoveredIndex = -1;
+        private FeedRow hoveredRow;
+
+        private FeedRow[] rows = [];
+        private Element pressedArticle;
+        private bool showEditAges = true;
+        private bool showEditSizes;
+
+        internal event Action<Element> RowClicked;
+        internal IReadOnlyList<FeedRow> Rows => rows;
+        internal bool IsRowPressed => pressedArticle != null;
+        public FeedListBox()
         {
-            public Hashtable ht = new Hashtable();
-            public List<TMyListBoxItem> items2_list = new List<TMyListBoxItem>();
+            DrawMode = DrawMode.OwnerDrawFixed;
+            IntegralHeight = false;
+            hoverTimer.Tick += (_, _) => ShowHoverHint();
+            UpdateRowHeight();
+        }
 
-            private readonly ToolTip tooltip = new() { InitialDelay = 240, ReshowDelay = 120, AutoPopDelay = 8000 };
-            private Font selectedFont;
-            private Font glyphFont;
-            private string hovered;
+        internal void UpdateRowHeight() => ItemHeight = Math.Max(Font.Height + 6, LogicalToDeviceUnits(25));
 
-            public MyListBox()
+        internal void ShowEditDetails(bool ages, bool sizes)
+        {
+            showEditAges = ages;
+            showEditSizes = sizes;
+            Invalidate();
+        }
+
+        internal void SetRows(FeedRow[] next)
+        {
+            rows = next;
+            Items.Clear();
+            Items.AddRange(next);
+        }
+
+        internal void RedrawVisibleRows(HashSet<int> changed)
+        {
+            if (!IsHandleCreated || rows.Length == 0 || changed.Count == 0)
+                return;
+            int first = TopIndex;
+            int last = Math.Min(rows.Length - 1, first + ClientSize.Height / ItemHeight);
+            for (int index = first; index <= last; index++)
+                if (changed.Contains(index))
+                    Invalidate(GetItemRectangle(index));
+        }
+
+        private int RowIndexAt(Point point)
+        {
+            int index = IndexFromPoint(point);
+            return index >= 0 && index < rows.Length && GetItemRectangle(index).Contains(point) ? index : -1;
+        }
+
+        private Element ArticleAt(Point point)
+        {
+            int index = RowIndexAt(point);
+            return index >= 0 ? rows[index].Article : null;
+        }
+
+        private void BeginRowPress(Point point) => pressedArticle = ArticleAt(point);
+
+        protected override void WndProc(ref Message m)
+        {
+            const int leftButtonDown = 0x0201;
+            const int leftButtonDoubleClick = 0x0203;
+            const int cancelMode = 0x001f;
+            if (m.Msg is leftButtonDown or leftButtonDoubleClick)
             {
-                DrawMode = DrawMode.OwnerDrawFixed;
-                IntegralHeight = false;
+                // ListBox may notify selection during its native mouse-down handler.
+                long position = m.LParam.ToInt64();
+                BeginRowPress(new Point(unchecked((short)position), unchecked((short)(position >> 16))));
             }
+            else if (m.Msg == cancelMode)
+                pressedArticle = null;
+            base.WndProc(ref m);
+        }
 
-            public void AddAssigned(String key, TMyListBoxItem value)
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && pressedArticle is { } pressed)
             {
-                ht[key] = value;
-                this.Items.Add(key);
-                this.items2_list.Add(value);
-            }
-
-            public void Clear()
-            {
-                this.Items.Clear();
-                ht.Clear();
-                items2_list.Clear();
-            }
-
-            private static (string Glyph, string Description, Color Accent) Status(TMyListBoxItem item) => item.state1 switch
-            {
-                0 => ("✓", "Reviewed in this feed", Color.FromArgb(20, 112, 71)),
-                1 => ("×", "Changes reverted", DesktopTheme.Error),
-                2 when !item.was_ever_reviewed => ("!", "No reviewed revision", Color.FromArgb(154, 80, 14)),
-                2 => ("◷", "Waiting for review", DesktopTheme.Accent),
-                _ when item.selected => ("▶", "Open in the viewer", DesktopTheme.Accent),
-                _ => ("↷", "Previously opened in this feed", DesktopTheme.Muted)
-            };
-
-            protected override void OnMouseMove(MouseEventArgs e)
-            {
-                base.OnMouseMove(e);
-                int index = IndexFromPoint(e.Location);
-                string message = null;
-                if (index >= 0 && GetItemRectangle(index).Contains(e.Location) && ht[Items[index]] is TMyListBoxItem item)
+                bool clicked = pressed == ArticleAt(e.Location);
+                // Let the native list finish handling the click before changing its rows.
+                BeginInvoke(() =>
                 {
-                    message = item.name + Environment.NewLine + Status(item).Description.T();
-                    if (item.state2 == 0)
-                        message += Environment.NewLine + "Diff not loaded yet".T();
-                }
-
-                if (hovered != message)
-                {
-                    hovered = message;
-                    tooltip.SetToolTip(this, message);
-                }
+                    if (pressedArticle != pressed)
+                        return;
+                    pressedArticle = null;
+                    if (clicked)
+                        RowClicked?.Invoke(pressed);
+                });
             }
+            base.OnMouseUp(e);
+        }
 
-            protected override void OnMouseLeave(EventArgs e)
+        private static (string Glyph, string Description, Color Accent) Status(FeedState state, bool selected) => state switch
+        {
+            { Reviewed: true } => ("✓", "Reviewed in this feed", Color.FromArgb(20, 112, 71)),
+            { Reverted: true } => ("×", "Changes reverted", DesktopTheme.Error),
+            { Visited: false, HasReviewedVersion: false } => ("!", "No reviewed revision", Color.FromArgb(154, 80, 14)),
+            { Visited: false } => ("◷", "Waiting for review", DesktopTheme.Accent),
+            _ when selected => ("▶", "Open in the viewer", DesktopTheme.Accent),
+            _ => ("↷", "Previously opened in this feed", DesktopTheme.Muted)
+        };
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            pointer = e.Location;
+            RefreshHover();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            RefreshHover();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            pointer = null;
+            RefreshHover();
+        }
+
+        internal void RefreshHover()
+        {
+            int index = pointer is { } point ? RowIndexAt(point) : -1;
+            FeedRow row = index >= 0 ? rows[index] : null;
+            if (hoveredIndex == index && hoveredRow == row)
+                return;
+
+            int previous = hoveredIndex;
+            hoveredIndex = index;
+            hoveredRow = row;
+            if (previous >= 0 && previous < rows.Length)
+                Invalidate(GetItemRectangle(previous));
+            hoverTimer.Stop();
+            tooltip.Hide(this);
+            if (index >= 0)
             {
-                base.OnMouseLeave(e);
-                hovered = null;
-                tooltip.SetToolTip(this, null);
+                Invalidate(GetItemRectangle(index));
+                hoverTimer.Start();
             }
+        }
 
-            protected override void OnFontChanged(EventArgs e)
+        private void ShowHoverHint()
+        {
+            hoverTimer.Stop();
+            if (pointer is not { } point || hoveredRow == null || IsRowPressed || !Visible || !Enabled)
+                return;
+            tooltip.Show(HoverHint(), this, new Point(point.X + 12, point.Y + 18), 6000);
+        }
+
+        internal string HoverHint()
+        {
+            if (hoveredRow is not { } item)
+                return "";
+            string hint = item.Article.title + Environment.NewLine + Status(item.State, hoveredIndex == SelectedIndex).Description.T();
+            if (item.LastEdit is { } lastEdit)
+                hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("g"));
+            if (item.State.SizeChange != null)
+                hint += Environment.NewLine + "Latest edit size change".T() + " " + item.SizeLabel;
+            if (!item.State.Loaded)
+                hint += Environment.NewLine + "Diff not loaded yet".T();
+            return hint;
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            selectedFont?.Dispose();
+            glyphFont?.Dispose();
+            dateFont?.Dispose();
+            selectedFont = glyphFont = dateFont = null;
+            base.OnFontChanged(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
             {
+                tooltip.Dispose();
+                hoverTimer.Dispose();
                 selectedFont?.Dispose();
                 glyphFont?.Dispose();
-                selectedFont = glyphFont = null;
-                base.OnFontChanged(e);
+                dateFont?.Dispose();
             }
-
-            protected override void Dispose(bool disposing)
-            {
-                if (disposing)
-                {
-                    tooltip.Dispose();
-                    selectedFont?.Dispose();
-                    glyphFont?.Dispose();
-                }
-                base.Dispose(disposing);
-            }
-
-            protected override void OnDrawItem(DrawItemEventArgs e)
-            {
-                if (e.Index < 0 || e.Index >= Items.Count || ht[Items[e.Index]] is not TMyListBoxItem item)
-                    return;
-
-                bool selected = item.selected || e.State.HasFlag(DrawItemState.Selected);
-                Color background = selected ? DesktopTheme.Hover : DesktopTheme.Surface;
-                Color foreground = selected || item.state2 == 1 ? DesktopTheme.Text : DesktopTheme.Muted;
-                if (SystemInformation.HighContrast)
-                {
-                    background = selected ? SystemColors.Highlight : SystemColors.Window;
-                    foreground = selected ? SystemColors.HighlightText : SystemColors.WindowText;
-                }
-
-                using var fill = new SolidBrush(background);
-                e.Graphics.FillRectangle(fill, e.Bounds);
-
-                int padding = LogicalToDeviceUnits(9);
-                int badgeSize = LogicalToDeviceUnits(19);
-                var icon = new Rectangle(e.Bounds.X + padding, e.Bounds.Y + (e.Bounds.Height - badgeSize) / 2, badgeSize, badgeSize);
-                var titleBounds = new Rectangle(icon.Right + padding, e.Bounds.Y,
-                    Math.Max(0, e.Bounds.Right - icon.Right - padding * 2), e.Bounds.Height);
-                var (glyph, _, color) = Status(item);
-                if (SystemInformation.HighContrast)
-                    color = foreground;
-                else
-                {
-                    using var tint = new SolidBrush(Color.FromArgb(26, color));
-                    e.Graphics.FillEllipse(tint, icon);
-                    if (selected)
-                    {
-                        using var rail = new SolidBrush(DesktopTheme.Accent);
-                        e.Graphics.FillRectangle(rail, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
-                    }
-                }
-                glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
-                selectedFont ??= new Font(Font, FontStyle.Bold);
-                TextRenderer.DrawText(e.Graphics, glyph, glyphFont, icon, color,
-                    TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(e.Graphics, item.name, selected ? selectedFont : Font, titleBounds, foreground,
-                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                e.DrawFocusRectangle();
-            }
+            base.Dispose(disposing);
         }
 
-        public class TMyListBoxItem
+        protected override void OnDrawItem(DrawItemEventArgs e)
         {
-            public String name;
-            public int state1;//0-reviewed,1-rejected,2-new,3-nothing
-            public int state2;//0-new,1-loaded
-            public bool was_ever_reviewed = true;
+            if (e.Index < 0 || e.Index >= rows.Length)
+                return;
 
-            public int pos = -1;
-            public double rand = -1;
-            public String rand_s = "";
+            FeedRow item = rows[e.Index];
+            bool selected = e.Index == SelectedIndex;
+            bool hovered = e.Index == hoveredIndex && item == hoveredRow;
+            Color background = selected ? DesktopTheme.Hover : hovered ? DesktopTheme.Background : DesktopTheme.Surface;
+            Color foreground = selected || item.State.Loaded ? DesktopTheme.Text : DesktopTheme.Muted;
+            if (SystemInformation.HighContrast)
+            {
+                background = selected || hovered ? SystemColors.Highlight : SystemColors.Window;
+                foreground = selected || hovered ? SystemColors.HighlightText : SystemColors.WindowText;
+            }
 
-            public bool selected = false;
+            using var fill = new SolidBrush(background);
+            e.Graphics.FillRectangle(fill, e.Bounds);
+
+            int padding = LogicalToDeviceUnits(9);
+            int badgeSize = LogicalToDeviceUnits(19);
+            var icon = new Rectangle(e.Bounds.X + padding, e.Bounds.Y + (e.Bounds.Height - badgeSize) / 2, badgeSize, badgeSize);
+            var titleBounds = new Rectangle(icon.Right + padding, e.Bounds.Y,
+                Math.Max(0, e.Bounds.Right - icon.Right - padding * 2), e.Bounds.Height);
+            var (glyph, _, color) = Status(item.State, selected);
+            if (SystemInformation.HighContrast)
+                color = foreground;
+            else
+            {
+                using var tint = new SolidBrush(Color.FromArgb(26, color));
+                e.Graphics.FillEllipse(tint, icon);
+                if (selected)
+                {
+                    using var rail = new SolidBrush(DesktopTheme.Accent);
+                    e.Graphics.FillRectangle(rail, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
+                }
+            }
+            glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
+            selectedFont ??= new Font(Font, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics, glyph, glyphFont, icon, color,
+                TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Font titleFont = selected ? selectedFont : Font;
+            const TextFormatFlags textFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            string age = showEditAges ? item.Age : "";
+            string size = showEditSizes ? item.SizeLabel : "";
+            if (age.Length > 0 || size.Length > 0)
+            {
+                dateFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .72f);
+                int gap = LogicalToDeviceUnits(3);
+                int ageWidth = age.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, age, dateFont).Width + gap;
+                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, size, dateFont).Width;
+                int titleWidth = titleBounds.Width - ageWidth - sizeWidth - gap;
+                if (titleWidth >= LogicalToDeviceUnits(24))
+                {
+                    titleBounds.Width = Math.Min(titleWidth, TextRenderer.MeasureText(e.Graphics, item.Article.title, titleFont).Width);
+                    int metadataX = titleBounds.Right + gap;
+                    if (ageWidth > 0)
+                        TextRenderer.DrawText(e.Graphics, age, dateFont,
+                            new Rectangle(metadataX, e.Bounds.Y, ageWidth, e.Bounds.Height),
+                            SystemInformation.HighContrast ? foreground : DesktopTheme.Muted, textFlags);
+                    if (sizeWidth > 0)
+                        DrawSize(e.Graphics, item, new Rectangle(metadataX + ageWidth, e.Bounds.Y, sizeWidth, e.Bounds.Height),
+                            foreground, textFlags);
+                }
+            }
+            TextRenderer.DrawText(e.Graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
+            e.DrawFocusRectangle();
         }
+
+        private void DrawSize(Graphics graphics, FeedRow item, Rectangle bounds, Color foreground, TextFormatFlags flags)
+        {
+            if (!SystemInformation.HighContrast)
+            {
+                var (text, background) = DesktopTheme.SizeColors(item.State.SizeChange ?? 0);
+                int badgeHeight = Math.Min(bounds.Height, dateFont.Height + LogicalToDeviceUnits(2));
+                var badge = new Rectangle(bounds.X, bounds.Y + (bounds.Height - badgeHeight) / 2, bounds.Width, badgeHeight);
+                using var fill = new SolidBrush(background);
+                graphics.FillRectangle(fill, badge);
+                foreground = text;
+            }
+            TextRenderer.DrawText(graphics, item.SizeLabel, dateFont, bounds, foreground, flags);
+        }
+    }
+
+    internal readonly record struct FeedState(bool Reviewed, bool Reverted, bool Visited, bool Loaded,
+        bool HasReviewedVersion, string Timestamp, int? SizeChange)
+    {
+        internal FeedState(Element article)
+            : this(article.reviewed, article.rejected, article.showed, article.loaded, article.stable_id != -1,
+                article.LatestEditTimestamp, article.LatestEditSizeChange)
+        {
+        }
+
+        internal DateTimeOffset? LastEdit => DateTimeOffset.TryParse(Timestamp, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out DateTimeOffset date) ? date : null;
+    }
+
+    internal sealed class FeedRow
+    {
+        internal Element Article { get; }
+        internal FeedState State { get; private set; }
+        internal DateTimeOffset? LastEdit { get; private set; }
+        internal string Age { get; private set; } = "";
+        internal string SizeLabel { get; private set; } = "";
+
+        internal FeedRow(Element article, FeedState state, DateTimeOffset now)
+        {
+            Article = article;
+            Update(state, now);
+        }
+
+        internal bool Update(FeedState state, DateTimeOffset now)
+        {
+            if (State.Timestamp != state.Timestamp)
+                LastEdit = state.LastEdit;
+            if (State.SizeChange != state.SizeChange)
+                SizeLabel = state.SizeChange is int size
+                    ? "(" + string.Format("{0} B".T(), size.ToString("+#;-#;0")) + ")" : "";
+            string age = LastEdit is { } edit ? FormatLastEdit(edit, now) : "";
+            bool changed = State != state || Age != age;
+            State = state;
+            Age = age;
+            return changed;
+        }
+
+        internal static string FormatLastEdit(DateTimeOffset edit, DateTimeOffset now)
+        {
+            TimeSpan age = now - edit;
+            if (age.TotalMinutes < 1)
+                return "(" + "<1 min".T() + ")";
+            if (age.TotalHours < 1)
+                return "(" + string.Format("{0} min".T(), (int)age.TotalMinutes) + ")";
+            if (age.TotalDays < 1)
+                return "(" + string.Format("{0} h".T(), (int)age.TotalHours) + ")";
+            return "(" + string.Format("{0} d".T(), (int)age.TotalDays) + ")";
+        }
+    }
 
     public class WorkList
     {
-        public MyListBox control;
-        public String tmp_hash = "";
+        private readonly FeedListBox control;
+        private bool updating;
+        private Element currentArticle;
 
-        public WorkList(MyListBox _w)
+        public WorkList(FeedListBox control) => this.control = control;
+
+        internal Element SelectedArticle
         {
-            control = _w;
+            get
+            {
+                int index = control.SelectedIndex;
+                return !updating && !control.IsRowPressed && index >= 0 && index < control.Rows.Count
+                    ? control.Rows[index].Article : null;
+            }
         }
 
-        public string GetHash(CoreOperations aw)
+        public void UpdateItems(CoreOperations core, Element current, bool ensureVisible = false)
         {
-            String tt="";
-            foreach (Element e in aw.list.list)
-            {
-                //if (e.skip_me) { continue; }
-                tt += (1 + e.curr_id + e.rand + e.stable_id + e.size) + (e.loaded ? "y" : "n") + (e.showed ? "y" : "n") + (e.rejected ? "y" : "n") + (e.reviewed ? "y" : "n");
-            }
-            tt = Tools.GetMD5(tt) + "|";
-            foreach (Element e in aw.skipped)
-            {
-                //if (e.skip_me) { continue; }
-                tt += (1 + e.curr_id + e.rand + e.stable_id + e.size) + (e.loaded ? "y" : "n") + (e.showed ? "y" : "n") + (e.rejected ? "y" : "n") + (e.reviewed ? "y" : "n");
-            }
-            tt = Tools.GetMD5(tt);
-            return tt;
-        }
+            // The pointer must refer to the same row from button-down to button-up.
+            if (control.IsRowPressed)
+                return;
 
-        public void UpdateItems(CoreOperations aw, bool check_hash = true)
-        {
-            lock (control)
+            var candidates = new Dictionary<Element, FeedState>();
+            lock (core.list.list)
+            lock (core.skipped)
             {
-                lock (aw.list.list)
+                foreach (var article in core.list.list.Concat(core.skipped.items.AsEnumerable().Reverse()))
+                    if (!article.skip_me && !article.delete_me)
+                        candidates.TryAdd(article, new FeedState(article));
+            }
+
+            var oldRows = control.Rows;
+            int oldTop = control.TopIndex;
+            int visibleRows = Math.Max(1, control.ClientSize.Height / control.ItemHeight);
+            bool switched = current != null && currentArticle != null && current != currentArticle;
+            int clickedIndex = -1;
+            var next = new List<FeedRow>(candidates.Count);
+            var changed = new HashSet<int>();
+            var now = DateTimeOffset.UtcNow;
+            FeedRow previous = null;
+            for (int i = 0; i < oldRows.Count; i++)
+            {
+                FeedRow row = oldRows[i];
+                if (row.Article == current)
+                    clickedIndex = i;
+                if (!candidates.Remove(row.Article, out FeedState state))
+                    continue;
+                bool dirty = row.Update(state, now);
+                if (switched && row.Article == currentArticle)
+                    previous = row;
+                else
                 {
-                    String hash = "";
-                    lock (aw.skipped)
-                    {
-                        bool updating = false;
-                        try
-                        {
-                            //Point p_old = control.AutoScrollOffset;
-                            if (control.Visible == false) { return; } // нет смысла
-                            if (aw.skipped.Count == 0 && aw.list.Count == 0)
-                            {
-                                control.Clear();
-                                return;
-                            }
-
-                            // Сначала проверим, можно ли обойтись без полного обновления
-
-                            int wc = aw.list.Count;
-                            int s1, s2;
-
-                            if (control.items2_list.Count > 0 && check_hash)
-                            {
-                                hash = GetHash(aw);
-                                if (tmp_hash.Equals(hash)) { return; }
-                            }
-
-                            Element tmp;
-                            double sel_rand = -1;
-                            //if (control.TopIndex > 0) { MessageBox.Show(control.TopIndex + ""); }
-                            int top_index = control.TopIndex;
-                            String top_rand_s = "";
-                            double top_rand = -1;
-                            try
-                            {
-                                top_rand_s = control.Items[top_index].ToString();
-                                foreach (TMyListBoxItem i in control.items2_list)
-                                {
-                                    if (i.rand_s.Equals(top_rand_s)) { top_rand = i.rand; break; }
-                                }
-                            }
-                            catch { }
-
-                            int new_index = top_index;
-
-                            foreach (TMyListBoxItem e in control.items2_list)
-                            {
-                                if (e.selected) { sel_rand = e.rand; break; }
-                            }
-
-                            int old_sel_id = control.SelectedIndex;
-
-                            control.BeginUpdate();
-                            updating = true;
-                            control.Clear();
-
-
-                            for (int a = aw.list.list.Count - 1; a >= 0; a--)
-                            {
-                                tmp = aw.list.list[a];
-                                if (tmp.skip_me || tmp.delete_me) { continue; }
-                                //s1 = -1; s2 = -1;
-                                if (tmp.loaded) { s2 = 1; }
-                                else { s2 = 0; }
-                                if (tmp.reviewed) { s1 = 0; }
-                                else if (tmp.rejected) { s1 = 1; }
-                                else if (!tmp.showed) { s1 = 2; }
-                                else { s1 = 3; }
-                                TMyListBoxItem n = new TMyListBoxItem();
-                                n.state1 = s1; n.state2 = s2; n.name = tmp.title; n.pos = a; n.rand = tmp.rand; n.was_ever_reviewed = (tmp.stable_id != -1); n.rand_s = tmp.rand + "";
-                                control.AddAssigned(n.rand_s, n);
-
-                                if (top_rand == n.rand) { new_index = control.Items.Count - 1; }
-                                if (tmp.rand == sel_rand)
-                                {
-                                    n.selected = true;
-                                }
-                            }
-
-                            for (int a = aw.skipped.Count - 1; a >= 0; a--)
-                            {
-                                if (a < 0) { break; }
-                                tmp = aw.skipped.items[a];
-                                if (tmp.skip_me || tmp.delete_me) { continue; }
-                                //s1 = -1; s2 = -1;
-                                if (tmp.reviewed) { s1 = 0; }
-                                else if (tmp.rejected) { s1 = 1; }
-                                else if (!tmp.showed) { s1 = 2; }
-                                else { s1 = 3; }
-                                if (tmp.loaded) { s2 = 1; }
-                                else { s2 = 0; }
-                                TMyListBoxItem n = new TMyListBoxItem();
-                                n.state1 = s1; n.state2 = s2; n.name = tmp.title; n.pos = a; n.rand = tmp.rand; n.was_ever_reviewed = (tmp.stable_id != -1); n.rand_s = tmp.rand + "";
-                                control.AddAssigned(n.rand_s, n);
-
-                                if (top_rand == n.rand) { new_index = control.Items.Count - 1; }
-                                if (tmp.rand == sel_rand)
-                                {
-                                    n.selected = true;
-                                }
-                            }
-
-
-                            if (control.Items.Count > 0)
-                                control.TopIndex = Math.Clamp(new_index, 0, control.Items.Count - 1);
-                            tmp_hash = hash;
-                            //control.AutoScrollOffset = new Point(p_old.X, p_old.Y);
-                            //if (p_old.Y > 0) { MessageBox.Show(p_old.Y+""); }
-
-                        }
-                        catch (InvalidOperationException) { }
-                        catch (Exception e)
-                        {
-                            Logging.AddLog(e.Message);
-                        }
-                        finally
-                        {
-                            if (updating) control.EndUpdate();
-                        }
-                    }
+                    if (dirty)
+                        changed.Add(next.Count);
+                    next.Add(row);
                 }
             }
-        }
 
-        public void MakeCenter(int pos)
-        {
-            int onpage = control.Height / control.ItemHeight;
-            if (pos < 0.5 * onpage) { control.TopIndex=0; return; }
-            int total = control.items2_list.Count * control.ItemHeight;
-            if (pos > (total - onpage)) { control.TopIndex = total - onpage; return; }
-            control.TopIndex = pos - onpage/2;
-        }
+            foreach (var (article, state) in candidates)
+                next.Add(new FeedRow(article, state, now));
+            if (previous != null)
+                next.Add(previous);
 
-        public void ScrollTo(Element el)
-        {
+            bool orderChanged = next.Count != oldRows.Count;
+            for (int i = 0; i < next.Count; i++)
+                if (i >= oldRows.Count || next[i] != oldRows[i])
+                {
+                    changed.Add(i);
+                    orderChanged = true;
+                }
+
+            // Preserve the first surviving visible row when entries before it disappear.
+            FeedRow anchor = oldRows.Skip(oldTop).FirstOrDefault(row => row != previous && next.Contains(row));
+            int top = anchor != null ? next.IndexOf(anchor) : oldTop;
+            int selected = next.FindIndex(row => row.Article == current);
+            if (selected >= 0)
+            {
+                if (ensureVisible)
+                    top = Math.Clamp(top, Math.Max(0, selected - visibleRows + 1), selected);
+                else if (previous != null && clickedIndex >= oldTop && clickedIndex < oldTop + visibleRows)
+                    top = Math.Max(0, selected - (clickedIndex - oldTop));
+            }
+
+            updating = true;
+            if (orderChanged)
+                control.BeginUpdate();
             try
             {
-                foreach (TMyListBoxItem e in control.items2_list)
-                {
-                    e.selected = false;
-                    if (e.rand == el.rand)
-                    {
-                        int pos = -1;
-                        for (int a = 0; a < control.Items.Count; a++)
-                        {
-                            if (control.Items[a].Equals(e.rand + "")&&pos==-1)
-                            {
-                                pos = a; //break;
-                            }
-                        }
-                        if (pos == -1) { return; }
-                        e.selected = true;
-                        control.SetSelected(pos, true);
-                        MakeCenter(pos);
-                        //e.selected = true;
-                        control.Update();
-
-                    }
-                }
+                if (orderChanged)
+                    control.SetRows(next.ToArray());
+                if (control.SelectedIndex != selected)
+                    control.SelectedIndex = selected;
+                currentArticle = current ?? currentArticle;
+                if (next.Count > 0)
+                    control.TopIndex = Math.Clamp(top, 0, next.Count - 1);
+                if (!orderChanged)
+                    control.RedrawVisibleRows(changed);
+                control.RefreshHover();
             }
-            catch (Exception e)
+            finally
             {
-                MessageBox.Show("Исключение в движке списка2: " + e.Message);
+                if (orderChanged)
+                    control.EndUpdate();
+                updating = false;
             }
-        }
-
-        public void Select(Element el)
-        {
-            foreach (TMyListBoxItem e in control.items2_list)
-            {
-                e.selected = false;
-                if (e.rand == el.rand) { 
-                    e.selected = true; 
-                }
-            }
-            control.Update();
         }
 
         public void Clear()
         {
-            control.Clear();
-        }
-
-        public double? SelectedRevisionId
-        {
-            get
+            updating = true;
+            try
             {
-                object key = control.SelectedItem;
-                return key != null && control.ht[key] is TMyListBoxItem item ? item.rand : null;
+                currentArticle = null;
+                control.SetRows([]);
             }
-        }
-
-        public void RefreshSelection(Element current)
-        {
-            control.ClearSelected();
-            foreach (TMyListBoxItem item in control.items2_list)
-                item.selected = item.rand == current?.rand;
-            control.Invalidate();
+            finally
+            {
+                updating = false;
+            }
         }
     }
 }

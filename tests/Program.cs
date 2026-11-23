@@ -203,6 +203,34 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(site.Compare(4294967296, 4294967298) == "<tr>Diff</tr>", "comparison");
             Check(site.Render(4294967298) == "<p>Preview</p>", "preview");
 
+            page.list.Insert(1, new WikiRevision { revid = 4294967297, user = "Other", comm = "/* Lead */ Underlying change" });
+            page.curr.comm = "Latest < &";
+            page.unflagged_count = 2;
+            var core = new CoreOperations { mysite = site };
+            var article = new Element { page = page, stable_id = page.stable.revid, curr_id = page.curr.revid };
+            string summary = DiffBase._GetDiff(core, article).data;
+            Check(summary.Contains("Underlying change") && summary.Contains("Latest &lt; &amp;") &&
+                !summary.Contains("data-comment-revision=\"4294967296\"") &&
+                summary.IndexOf("Latest &lt;", StringComparison.Ordinal) < summary.IndexOf("Underlying change", StringComparison.Ordinal),
+                "show each comment in the diff range, newest first and escaped");
+            Check(summary.Contains("<h1 id=\"sweep-title\">Test &amp; article</h1>") &&
+                summary.Contains("class=\"sweep-size added\"") && summary.Contains("+25 bytes"),
+                "integrate the article title and actual comparison size into the summary");
+            Check(summary.Contains("data-sweep-user=\"true\"") && summary.Contains("User%3AOther") &&
+                WBcallback.UserPage("~2026-1") == "Special:Contributions/~2026-1" &&
+                WBcallback.UserPage("192.0.2.1") == "Special:Contributions/192.0.2.1",
+                "link account names to the current wiki and IPs or temporary accounts to contributions");
+
+            page.stable = null;
+            page.is_flagged = false;
+            article.stable_id = -1;
+            Check(DiffBase._GetDiff(core, article).data.Contains("<tr>Diff</tr>"),
+                "compare the first and current versions when neither has been reviewed");
+            page.list = [page.curr];
+            string firstVersion = DiffBase._GetDiff(core, article).data;
+            Check(firstVersion.Contains("Wikitext of the first revision") && firstVersion.Contains("Page text"),
+                "show the source with a clear label only when no earlier revision exists");
+
             string html = "<tr><td class='diff-lineno'>Line 5:</td><td class='diff-lineno'>Line 9:</td></tr>" +
                 "<tr><td class='diff-context diff-side-added'>context</td></tr>" +
                 "<tr><td class='diff-empty'></td></tr>" +
@@ -271,10 +299,71 @@ internal static class Program
         if (DiffEditor.SplitIntoPieces(ref diff).Count == 0 || site.GetText(60744350).Length == 0 ||
             site.Render(60744350).Length == 0)
             throw new Exception("Live diff or preview returned no data");
-        Console.WriteLine("Live read-only passed: four API feeds with continuation, history, diff, text and preview.");
+        CheckReportedEditComment(site);
+        CheckReportedUnreviewedPage(site);
+        var articles = new[] { new Element { title = "C-Block" }, new Element { title = "Уго_24" } };
+        var core = new CoreOperations { mysite = site };
+        core.LoadFeedEditDetails(articles, CancellationToken.None);
+        Require(articles.All(article => new FeedState(article).LastEdit != null && article.LatestEditSizeChange != null),
+            "Load the time and byte difference of the latest edit for each queued page");
+        var now = new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero);
+        Require(FeedRow.FormatLastEdit(now.AddSeconds(-59), now) == "(" + "<1 min".T() + ")" &&
+            FeedRow.FormatLastEdit(now.AddMinutes(-15), now) == "(" + string.Format("{0} min".T(), 15) + ")" &&
+            FeedRow.FormatLastEdit(now.AddHours(-1), now) == "(" + string.Format("{0} h".T(), 1) + ")" &&
+            FeedRow.FormatLastEdit(now.AddDays(-2), now) == "(" + string.Format("{0} d".T(), 2) + ")",
+            "Show elapsed time in minutes, hours or days");
+        Console.WriteLine("Live read-only passed: four API feeds with continuation, history, reviewed and unreviewed diffs, reported edit comment, text and preview.");
 
         if (verifyUi)
             TestUi(site);
+    }
+
+    private static void CheckReportedEditComment(MediaWikiSite site)
+    {
+        const long before = 155752700, latest = 156332453;
+        var response = site.Query("action=query&prop=revisions&revids=155752700%7C156331763%7C156332453&rvprop=ids%7Ctimestamp%7Cuser%7Ccomment");
+        var revisions = response.Descendants("rev").Select(revision => new WikiRevision
+        {
+            revid = (long)revision.Attribute("revid"),
+            timestamp = (string)revision.Attribute("timestamp"),
+            user = (string)revision.Attribute("user") ?? "",
+            comm = (string)revision.Attribute("comment") ?? ""
+        }).OrderBy(revision => revision.revid).ToList();
+        Require(revisions.Count == 3, "public revisions for the reported edit comment");
+        var page = new SweepNetPage(site, (string)response.Descendants("page").Single().Attribute("title"))
+        {
+            list = revisions, stable = revisions[0], curr = revisions[^1], flagged_rev = before, unflagged_count = 2, is_flagged = true
+        };
+        var core = new CoreOperations { mysite = site };
+        var article = new Element { page = page, stable_id = before, curr_id = latest };
+        string summary = DiffBase._GetDiff(core, article).data;
+        Require(summary.Contains("data-comment-revision=\"156332453\"") && summary.Contains("Отменить правку") &&
+            !summary.Contains("data-comment-revision=\"156331763\""),
+            "the reported comment is visible and an empty section marker is omitted");
+    }
+
+    private static void CheckReportedUnreviewedPage(MediaWikiSite site)
+    {
+        const string title = "Уго 24";
+        string query = "action=query&prop=revisions&rvprop=ids|timestamp|size";
+        XElement first = site.Query(query + "&rvlimit=1&rvdir=newer&titles=" + MediaWikiSite.Encode(title))
+            .Descendants("rev").Single();
+        XElement latest = site.Query(query + "&revids=156332780").Descendants("rev").Single();
+        var page = new SweepNetPage(site, title)
+        {
+            list = new[] { first, latest }.Select(rev => new WikiRevision
+            {
+                revid = (long)rev.Attribute("revid"),
+                timestamp = (string)rev.Attribute("timestamp"),
+                size = (int)rev.Attribute("size")
+            }).ToList()
+        };
+        page.curr = page.list[^1];
+        var article = new Element { title = title, page = page, stable_id = -1 };
+        var core = new CoreOperations { mysite = site };
+        var result = DiffBase._GetDiff(core, article);
+        Require(result?.data.Contains("diff-addedline") == true && result.data.Contains("first_difference"),
+            "Reproduce the reported page with the first and current revisions side by side");
     }
 
     private static T Field<T>(object owner, string name) =>
@@ -302,11 +391,39 @@ internal static class Program
         i18n.LoadLanguage("ru");
         StreamConfig.LoadDefault();
 
+        using (var lookup = TextInputForm.ForPageReview())
+        {
+            PrepareWindow(lookup);
+            var field = Field<TextBox>(lookup, "textBox1");
+            var submit = (Button)lookup.AcceptButton;
+            var cancel = (Button)lookup.CancelButton;
+            Point submitBottom = lookup.PointToClient(submit.PointToScreen(new Point(submit.Width, submit.Height)));
+            Require(lookup.Text == "Открыть страницу для патрулирования" &&
+                field.AccessibleName == "Название страницы" &&
+                !submit.Enabled && submit.Text == "Открыть" && cancel.Text == "Отмена" &&
+                submitBottom.X < lookup.ClientSize.Width && submitBottom.Y < lookup.ClientSize.Height,
+                $"The localized lookup window fits at {lookup.DeviceDpi} DPI: title '{lookup.Text}', field '{field.AccessibleName}', buttons '{submit.Text}'/'{cancel.Text}', enabled {submit.Enabled}, button edge {submitBottom}, client {lookup.ClientSize}.");
+            field.Text = "Файл:Example.jpg";
+            Require(submit.Enabled && lookup.text == field.Text, "The lookup takes the name entered by the user");
+        }
+
+        using (var about = new AboutForm())
+        {
+            PrepareWindow(about);
+            var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
+            Require(labels.Any(label => label.Text.StartsWith("Sweep-Net 3.0 rev ")),
+                "The About dialog displays the build revision");
+            string credits = labels.Last().Text;
+            Require(credits.Contains("Автор оригинала — Haffman") &&
+                credits.Contains("Переработка — Solidest"), "About dialog credits");
+        }
+
         int dpi;
         using (var auth = new AuthForm(restoreSignIn: false))
         {
             PrepareWindow(auth);
             dpi = auth.DeviceDpi;
+            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.0", "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
                 Field<CheckBox>(auth, "remember").Text == "Запомнить вход", "Remember option and icon on account login");
@@ -380,6 +497,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.0", "The main window displays the release version");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -413,11 +531,15 @@ internal static class Program
                 Control sidebar = Field<Control>(form, "listbox");
                 var review = Field<ToolStripButton>(form, "review_button");
                 var toolbar = Field<ToolStrip>(form, "pages_tool_panel");
-                Require(surface.Height >= workspace.Height * 0.72 && sidebar.Parent.Height == surface.Height &&
+                Require(surface.Height >= workspace.Height * 0.72 && surface.Bottom == surface.Parent.ClientSize.Height &&
+                    sidebar.Bottom == sidebar.Parent.ClientSize.Height &&
+                    toolbar.Parent.Parent == surface.Parent && toolbar.Parent.Bottom == surface.Top &&
                     review.Width >= 37 && review.Height >= 34 &&
                     toolbar.Items.OfType<ToolStripLabel>().Any(label => label.Text == "Проверка") &&
                     !Field<ToolStrip>(form, "revs_tool_panel").Visible,
                     $"Workspace is compressed at {form.DeviceDpi} DPI: diff {surface.Size}, list {sidebar.Size}, workspace {workspace.Size}, button {review.Size}.");
+                CheckCommandLayout(form, toolbar, sidebar);
+                Point reviewPosition = review.Bounds.Location;
 
                 object viewer = surface.GetType().GetField("view", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(surface);
                 var evaluate = viewer.GetType().GetMethod("ExecuteScriptAsync");
@@ -430,13 +552,24 @@ internal static class Program
                 }
                 int contentHeight = int.Parse(state);
                 Require(contentHeight >= 250, $"WebView2 viewport is only {contentHeight} CSS pixels tall");
-                Require(await (Task<string>)evaluate.Invoke(viewer, new object[] { "Boolean(document.querySelector('.sweep-summary'))" }) == "true",
-                    "Summary block in the editable live diff");
+                Require(await (Task<string>)evaluate.Invoke(viewer, new object[] { """
+                    Boolean(document.querySelector('.sweep-summary h1')?.textContent.trim() &&
+                        document.querySelector('.sweep-summary .sweep-size')?.textContent.includes('байт') &&
+                        getComputedStyle(document.body).paddingTop === '2px' &&
+                        !document.querySelector('.sweep-summary').textContent.includes('О правках'))
+                    """ }) == "true", "The summary contains the title and size without a redundant heading");
                 await CheckEditorTableAsync(form, surface, viewer, evaluate);
+                Require(reviewPosition == review.Bounds.Location, "Editor details never move the actions");
+                int summaryGap = surface.PointToScreen(Point.Empty).Y - toolbar.PointToScreen(new Point(0, review.Bounds.Bottom)).Y +
+                    surface.LogicalToDeviceUnits(2);
+                Require(summaryGap >= 3 && summaryGap <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
                 await CheckRevisionModeAsync(form, site, viewer, evaluate);
-                await CheckFeedSelectionAsync(form, surface);
+                await CheckFeedSelectionAsync(form, viewer, evaluate);
+                await CheckManualPageAsync(form);
                 await CheckMovedParagraphAsync(site, surface, viewer, evaluate);
-                Console.WriteLine($"UI passed at {form.DeviceDpi} DPI: {contentHeight} CSS-pixel viewport, one toolbar row, summary, editor table, revision mode, recovering page selection and two-way paragraph navigation.");
+                await CheckPreviewImageAsync(site, surface, viewer, evaluate);
+                CheckCompactLayout(form, toolbar, sidebar);
+                Console.WriteLine($"UI passed at {form.DeviceDpi} DPI: {contentHeight} CSS-pixel viewport, {summaryGap}px summary gap, centered feed icons, metadata toggles, row hover and click stability, revision mode, thumbnails and diff markup.");
 
                 if (!Environment.GetCommandLineArgs().Contains("--keep-ui"))
                     form.Close();
@@ -453,6 +586,169 @@ internal static class Program
             throw failure;
     }
 
+    private static void CheckCommandLayout(MainForm form, ToolStrip toolbar, Control sidebar)
+    {
+        var card = Field<TableLayoutPanel>(form, "feedCard");
+        var panel = Field<Control>(form, "control_box");
+        var settings = Field<Button>(form, "feedSettings");
+        var restart = Field<Button>(form, "feedRestart");
+        var reload = Field<Button>(form, "reload");
+        var start = Field<Button>(form, "start");
+        var pause = Field<Button>(form, "pause");
+        var age = Field<CheckBox>(form, "feedAgeVisibility");
+        var size = Field<CheckBox>(form, "feedSizeVisibility");
+        var heading = sidebar.Parent.Controls.OfType<Label>().Single();
+        var lookup = Field<ToolStripButton>(form, "open_page_button");
+        var comparison = Field<ToolStripButton>(form, "d_diff");
+        var versions = Field<ToolStripButton>(form, "pro_mode");
+        Require(lookup.Text == "Открыть страницу для патрулирования" && lookup.ToolTipText == lookup.Text, "Localized open-page hint");
+        Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
+            card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
+            $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
+        RequireFeedRow(settings, restart, age, size);
+        Require(toolbar.Items.Count == 6 && toolbar.Items[0] is ToolStripLabel && comparison.Owner != toolbar &&
+            comparison.Available && comparison.Visible, "Only the review group is centered, with the diff control separate");
+        Require(versions.Height == comparison.Height && versions.Bounds.Top == comparison.Bounds.Top,
+            "Versions matches the height and alignment of the adjacent buttons");
+        RequireCenteredReview(toolbar);
+        RequireSeparateActionRows(form, toolbar);
+        if (!SystemInformation.HighContrast)
+        {
+            using var image = new Bitmap(toolbar.Width, toolbar.Height);
+            toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
+            Require(Enumerable.Range(0, image.Width).All(x => image.GetPixel(x, image.Height - 1).ToArgb() ==
+                DesktopTheme.Surface.ToArgb()), "The review toolbar has no bottom border");
+        }
+
+        var split = Field<SplitContainer>(form, "splitContainer2");
+        int originalDistance = split.SplitterDistance;
+        form.SwitchNewMode(true);
+        try
+        {
+            split.SplitterDistance = split.Width - split.SplitterWidth - split.Panel2MinSize;
+            Require(!start.Visible, "A live feed starts with pause visible");
+            RequireFeedRow(settings, restart, reload, pause, age, size);
+            Point[] pausePixels = CheckCenteredFeedIcon(pause);
+            form.DoNewPause();
+            Require(!pause.Visible, "Pause and resume occupy the same control slot");
+            RequireFeedRow(settings, restart, reload, start, age, size);
+            Point[] refreshPixels = CheckCenteredFeedIcon(reload);
+            Point[] restartPixels = CheckCenteredFeedIcon(restart);
+            Require(!refreshPixels.SequenceEqual(restartPixels), "Refresh and restart have distinct symbols");
+            Require(!pausePixels.SequenceEqual(CheckCenteredFeedIcon(start)) &&
+                CheckCenteredFeedIcon(settings).Length != refreshPixels.Length &&
+                new[] { settings, restart, reload, start }.Select(button => button.Size).Distinct().Count() == 1,
+                "Settings and playback symbols are distinct and the four visible buttons are square and equal");
+        }
+        finally
+        {
+            form.SwitchNewMode(false);
+            split.SplitterDistance = originalDistance;
+        }
+
+        void RequireFeedRow(params Control[] buttons)
+        {
+            var visible = panel.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
+            Require(visible.SequenceEqual(buttons) &&
+                buttons.All(control => control.Top == age.Top && control.Height == age.Height),
+                "Feed controls and metadata toggles share one aligned row. " +
+                $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
+                $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
+            int groupGap = age.Left - buttons[^3].Right;
+            int buttonGap = size.Left - age.Right;
+            Require(groupGap > buttonGap && groupGap <= panel.LogicalToDeviceUnits(14) &&
+                Math.Abs(panel.Left * 2 + panel.Width - card.ClientSize.Width) <= 2 &&
+                panel.Left >= 0 && panel.Right <= card.ClientSize.Width,
+                $"The centered feed row fits with a small gap between groups: {panel.Bounds} inside {card.ClientSize}, gaps {groupGap}/{buttonGap}.");
+        }
+    }
+
+    private static Point[] CheckCenteredFeedIcon(ButtonBase button)
+    {
+        using var image = new Bitmap(button.Width, button.Height);
+        button.DrawToBitmap(image, button.ClientRectangle);
+        var pixels = (from y in Enumerable.Range(0, image.Height)
+                      from x in Enumerable.Range(0, image.Width)
+                      where image.GetPixel(x, y).ToArgb() == DesktopTheme.Accent.ToArgb()
+                      select new Point(x, y)).ToArray();
+        Require(pixels.Length > 4 &&
+            Math.Abs(pixels.Min(p => p.X) + pixels.Max(p => p.X) + 1 - image.Width) <= 3 &&
+            Math.Abs(pixels.Min(p => p.Y) + pixels.Max(p => p.Y) + 1 - image.Height) <= 3,
+            $"The {button.AccessibleName} symbol is centered");
+        return pixels;
+    }
+
+    private static void RequireCenteredReview(ToolStrip toolbar)
+    {
+        var buttons = toolbar.Items.Cast<ToolStripItem>().Where(item => item.Visible).ToArray();
+        int left = buttons.Min(item => item.Bounds.Left) + toolbar.Left;
+        int right = buttons.Max(item => item.Bounds.Right) + toolbar.Left;
+        Require(buttons.Count(item => item is ToolStripButton) == 5 && !toolbar.OverflowButton.Visible &&
+            Math.Abs(left + right - toolbar.Parent.ClientSize.Width) <= 7,
+            $"The review group is centered: [{left}, {right}] in {toolbar.Parent.ClientSize.Width}.");
+    }
+
+    private static void CheckCompactLayout(MainForm form, ToolStrip toolbar, Control sidebar)
+    {
+        form.WindowState = FormWindowState.Normal;
+        form.Size = new Size(1420, 1000);
+        form.PerformLayout();
+        RequireCenteredReview(toolbar);
+        RequireSeparateActionRows(form, toolbar);
+        var articleCaption = Field<ToolStripLabel>(form, "articleCaption");
+        var infoCaption = Field<ToolStripLabel>(form, "infoCaption");
+        Require(articleCaption.Text == "Обзор" && articleCaption.Visible && infoCaption.Text == "Инфо" && infoCaption.Visible,
+            "The upper controls are grouped into Overview and Info");
+
+        form.Size = form.MinimumSize;
+        form.PerformLayout();
+        RequireCenteredReview(toolbar);
+        RequireSeparateActionRows(form, toolbar);
+
+        var visibility = Field<ToolStripButton>(form, "feedVisibility");
+        var ageVisibility = Field<CheckBox>(form, "feedAgeVisibility");
+        var sizeVisibility = Field<CheckBox>(form, "feedSizeVisibility");
+        var card = Field<TableLayoutPanel>(form, "feedCard");
+        Require(visibility.Alignment == ToolStripItemAlignment.Right &&
+            visibility.Owner.ClientSize.Width - visibility.Bounds.Right < 8 && visibility.Visible,
+            "The sidebar toggle is a visible icon at the right edge of the main toolbar");
+        Require(card.Contains(ageVisibility) && card.Contains(sizeVisibility) &&
+            ageVisibility.Text.Length == 0 && sizeVisibility.Text.Length == 0 &&
+            ageVisibility.AccessibleName == "Возраст правок" &&
+            sizeVisibility.AccessibleName == "Изменение размера в последней правке",
+            "Both row display options are icons with accessible names beneath the feed heading");
+        ageVisibility.Checked = sizeVisibility.Checked = false;
+        Require(!CheckCenteredFeedIcon(ageVisibility).SequenceEqual(CheckCenteredFeedIcon(sizeVisibility)),
+            "Age and size toggles have distinct centered icons");
+        foreach (var (ages, sizes) in new[] { (true, true), (false, true), (false, false), (true, false) })
+        {
+            ageVisibility.Checked = ages;
+            sizeVisibility.Checked = sizes;
+            Require(Options.GetOptionInt(Options.ShowEditAges) == (ages ? 1 : 0) &&
+                Options.GetOptionInt(Options.ShowEditSizes) == (sizes ? 1 : 0), "The options toggle independently");
+        }
+        visibility.PerformClick();
+        Require(!sidebar.Visible && !visibility.Checked, "The menu hides the page list");
+        visibility.PerformClick();
+        Require(sidebar.Visible && visibility.Checked, "The menu returns the list and feed controls");
+    }
+
+    private static void RequireSeparateActionRows(MainForm form, ToolStrip review)
+    {
+        var top = Field<ToolStrip>(form, "viewTools");
+        var visibleButtons = top.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow)
+            .Select(button => button.Name).Where(name => name != "toggle_feed_sidebar");
+        string[] expected = ["d_diff", "d_view", "open_page_button", "edit_page_button",
+            "show_user_info_button", "pro_mode", "button_show_in_browser", "button_show_stable_version_in_browser", "diff_button",
+            "show_history_in_browser", "edit_inside_wikipedia"];
+        Require(top.RectangleToScreen(top.ClientRectangle).Bottom <= review.PointToScreen(Point.Empty).Y &&
+            visibleButtons.SequenceEqual(expected),
+            $"All eleven view and browser buttons are in the row above review at width {form.Width}. " +
+            $"Top: {top.RectangleToScreen(top.ClientRectangle)}, review: {review.PointToScreen(Point.Empty)}. " +
+            $"Items: {string.Join(", ", top.Items.Cast<ToolStripItem>().Select(item =>
+                $"{item.Name}/{item.Width}/{item.Available}/{item.Visible}/{item.IsOnOverflow}"))}");
+    }
+
     private static async Task CheckEditorTableAsync(MainForm form, DiffSurface surface, object viewer, MethodInfo evaluate)
     {
         var toggle = Field<ToolStripButton>(form, "show_user_info_button");
@@ -462,11 +758,17 @@ internal static class Program
             string table = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
                 Boolean(document.querySelector('.sweep-authors thead th') &&
                     document.querySelector('.sweep-authors tbody tr') &&
-                    getComputedStyle(document.querySelector('.sweep-authors thead th')).fontWeight === '700')
+                    document.querySelector('.sweep-summary .sweep-user-link') &&
+                    document.querySelector('.sweep-authors tbody a[data-sweep-user]') &&
+                    getComputedStyle(document.querySelector('.sweep-authors thead th')).fontWeight === '700' &&
+                    ['count', 'date', 'block'].every(column => ['th', 'td'].every(tag => {
+                        const cell = document.querySelector('.sweep-authors ' + tag + '.sweep-author-' + column);
+                        return cell && getComputedStyle(cell).textAlign === 'center';
+                    })))
                 """ });
             if (table == "true")
             {
-                var toolbar = Field<ToolStrip>(form, "pages_tool_panel");
+                var toolbar = toggle.Owner;
                 using var bitmap = new Bitmap(toggle.Width, toggle.Height);
                 using var graphics = Graphics.FromImage(bitmap);
                 toolbar.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, toggle));
@@ -523,6 +825,22 @@ internal static class Program
             form.curr2a.revision == earlier && form.curr2b.revision == latest &&
             !Field<ToolStripButton>(form, "p_next").Enabled, "Show all unreviewed changes on opening history");
 
+        var preview = Field<ToolStripButton>(form, "d_view");
+        var compare = Field<ToolStripButton>(form, "d_diff");
+        preview.PerformClick();
+        await WaitForRevisionDocument(viewer, evaluate, latest.revid, preview: true);
+        Require(toolbarButton.Checked && !leftPanel.Panel1Collapsed && form.curr2a.revision == earlier &&
+            form.curr2b.revision == latest && preview.Checked, "Preview preserves the revision pair and visible list");
+        ClickRow(1);
+        await WaitForRevisionDocument(viewer, evaluate, middle.revid, preview: true);
+        compare.PerformClick();
+        await WaitForRevisionDocument(viewer, evaluate, earlier.revid, middle.revid);
+        Require(toolbarButton.Checked && compare.Checked, "Diff mode preserves the version selection");
+
+        ClickRow(2);
+        await WaitForRevisionDocument(viewer, evaluate, earlier.revid);
+        pick.Invoke(form, new[] { list.Items[0], (object)true });
+        await WaitForRevisionDocument(viewer, evaluate, earlier.revid, latest.revid);
         group.PerformClick();
         Require(list.Items.Count == 2, "Group consecutive edits by the same author");
         ClickRow(0);
@@ -582,7 +900,7 @@ internal static class Program
         throw new Exception("Revision output did not load for " + expected);
     }
 
-    private static async Task CheckFeedSelectionAsync(MainForm form, DiffSurface surface)
+    private static async Task CheckFeedSelectionAsync(MainForm form, object viewer, MethodInfo evaluate)
     {
         CoreOperations core = form.aw;
         Element vanished = form.current_revision;
@@ -591,34 +909,222 @@ internal static class Program
         for (int i = 0; i < 30 && form.current_revision != null; i++)
             await Task.Delay(100);
 
-        var sidebar = Field<MyListBox>(form, "listbox");
-        Require(form.current_revision == null && sidebar.Enabled && Field<Label>(form, "label1").Text == "",
-            "Skipping an unavailable page leaves the sidebar enabled and clears the stale title");
+        var sidebar = Field<FeedListBox>(form, "listbox");
+        Require(form.current_revision == null && sidebar.Enabled,
+            "Skipping an unavailable page leaves the sidebar enabled");
 
         var stale = new Element { title = "Vanishing fixture page" };
         stale.FinishStart(core.mysite);
         var available = new Element { title = vanished.title };
         available.FinishStart(core.mysite);
+        available.FeedEdit = new FeedEditDetails(1, "2026-11-23T07:12:00Z", 138);
+        var rows = Enumerable.Range(0, sidebar.ClientSize.Height / sidebar.ItemHeight + 18)
+            .Select(index =>
+            {
+                var article = new Element { title = "Test row " + index };
+                article.FinishStart(core.mysite);
+                return article;
+            }).ToList();
+        rows.Insert(10, stale);
+        rows.Insert(11, available);
+        rows[12].FeedEdit = new FeedEditDetails(2, "2026-11-23T07:13:00Z", -25);
         lock (core.list.list)
         {
-            core.list.Add(stale);
-            core.list.Add(available);
+            core.list.list.AddRange(rows);
         }
-        form.wl.UpdateItems(core, check_hash: false);
-        int staleIndex = sidebar.Items.IndexOf(stale.rand.ToString());
-        int availableIndex = sidebar.Items.IndexOf(available.rand.ToString());
-        Require(staleIndex >= 0 && availableIndex >= 0, "Selection fixture rows exist");
+        form.wl.UpdateItems(core, form.current_revision);
+        int IndexOf(Element article) => Enumerable.Range(0, sidebar.Rows.Count)
+            .Single(index => sidebar.Rows[index].Article == article);
+        sidebar.TopIndex = 8;
+        var showSizes = Field<CheckBox>(form, "feedSizeVisibility");
+        bool previousShowSizes = showSizes.Checked;
+        showSizes.Checked = true;
+        using (var image = new Bitmap(sidebar.Width, sidebar.Height))
+        {
+            sidebar.DrawToBitmap(image, sidebar.ClientRectangle);
+            int lastVisible = Math.Min(sidebar.Rows.Count, sidebar.TopIndex + sidebar.ClientSize.Height / sidebar.ItemHeight);
+            for (int index = sidebar.TopIndex; index < lastVisible; index++)
+            {
+                Rectangle row = sidebar.GetItemRectangle(index);
+                int y = row.Top + row.Height / 2;
+                int badgeX = row.Left + sidebar.LogicalToDeviceUnits(9);
+                Require(!row.IsEmpty && Enumerable.Range(badgeX, sidebar.LogicalToDeviceUnits(19))
+                    .Any(x => image.GetPixel(x, y).ToArgb() != DesktopTheme.Surface.ToArgb()),
+                    $"Visible feed row {index} renders before the pointer enters it. " +
+                    $"Row: {row}, top index: {sidebar.TopIndex}, viewport: {sidebar.ClientSize}.");
+            }
+            if (!SystemInformation.HighContrast)
+            {
+                Require(SizeBadgeVisible(available, 138) && SizeBadgeVisible(rows[12], -25), "Added and removed bytes have different colored badges");
+            }
+
+            bool SizeBadgeVisible(Element article, int size)
+            {
+                Rectangle row = sidebar.GetItemRectangle(IndexOf(article));
+                int background = DesktopTheme.SizeColors(size).Background.ToArgb();
+                int y = row.Top + row.Height / 2;
+                return Enumerable.Range(row.Left, row.Width).Any(x => image.GetPixel(x, y).ToArgb() == background);
+            }
+        }
+        showSizes.Checked = previousShowSizes;
+        var firstVisible = sidebar.Rows[sidebar.TopIndex];
+        var existingRows = sidebar.Rows.ToArray();
+        rows[4].loaded = true;
+        form.wl.UpdateItems(core, null);
+        Require(sidebar.TopIndex == 8 && existingRows.SequenceEqual(sidebar.Rows) &&
+            sidebar.Rows[IndexOf(rows[4])].State.Loaded,
+            "Status changes update existing rows without scrolling or replacing them");
+
+        rows[0].delete_me = true;
+        form.wl.UpdateItems(core, null);
+        Require(ReferenceEquals(sidebar.Rows[sidebar.TopIndex], firstVisible),
+            "Removing a row above the viewport preserves its scroll anchor");
+
+        int staleIndex = IndexOf(stale);
         stale.delete_me = true;
         sidebar.SelectedIndex = staleIndex;
-        Require(form.current_revision == null && sidebar.Enabled, "Clicking a stale row does not open another page or disable the sidebar");
-        availableIndex = sidebar.Items.IndexOf(available.rand.ToString());
-        Require(availableIndex >= 0, "A valid row remains selectable");
-        sidebar.SelectedIndex = availableIndex;
-        Require(form.current_revision == available && sidebar.Enabled, "A valid row opens after the selected page disappeared");
+        Require(form.current_revision == null && sidebar.Enabled && ReferenceEquals(sidebar.Rows[sidebar.TopIndex], firstVisible),
+            "Clicking a stale row leaves other rows selectable without scrolling");
+
+        int availableIndex = IndexOf(available);
+        int rowY = sidebar.GetItemRectangle(availableIndex).Y;
+        var hoverPoint = new Point(sidebar.ClientSize.Width - 8, rowY + sidebar.ItemHeight / 2);
+        SendListMouse(sidebar, "OnMouseMove", hoverPoint);
+        Require(sidebar.HoverHint().Contains(available.title) && sidebar.HoverHint().Contains("Последняя правка") &&
+            sidebar.HoverHint().Contains("+138 Б"), "Hovering on the trailing edge exposes the full row hint");
+        using (var image = new Bitmap(sidebar.Width, sidebar.Height))
+        {
+            sidebar.DrawToBitmap(image, new Rectangle(Point.Empty, sidebar.Size));
+            Require(image.GetPixel(1, rowY + sidebar.ItemHeight / 2).ToArgb() == DesktopTheme.Background.ToArgb(),
+                "Hovering highlights an unselected row without selecting it");
+        }
+        var press = new Point(30, rowY + sidebar.ItemHeight / 2);
+        typeof(FeedListBox).GetMethod("BeginRowPress", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(sidebar, [press]);
+        rows[1].delete_me = true;
+        form.wl.UpdateItems(core, form.current_revision);
+        Require(sidebar.IsRowPressed && IndexOf(available) == availableIndex && form.current_revision == null,
+            "Background changes defer while the pointer is pressed on a row");
+        SendListMouse(sidebar, "OnMouseUp", press);
+        for (int i = 0; i < 20 && form.current_revision != available; i++)
+            await Task.Delay(25);
+        availableIndex = IndexOf(available);
+        Require(form.current_revision == available && sidebar.Enabled &&
+            sidebar.SelectedIndex == availableIndex &&
+            sidebar.GetItemRectangle(availableIndex).Y == rowY,
+            $"Opening a page leaves its row selected in the same position. Page '{form.current_revision?.title}', " +
+            $"selected {sidebar.SelectedIndex}, wanted {availableIndex}, top {sidebar.TopIndex}, " +
+            $"row Y {sidebar.GetItemRectangle(availableIndex).Y} vs {rowY}, pressed {sidebar.IsRowPressed}.");
+        using (var image = new Bitmap(sidebar.Width, sidebar.Height))
+        {
+            sidebar.DrawToBitmap(image, new Rectangle(Point.Empty, sidebar.Size));
+            Require(image.GetPixel(1, rowY + sidebar.ItemHeight / 2).ToArgb() == DesktopTheme.Accent.ToArgb(),
+                "The list draws the selected row's accent stripe");
+        }
         for (int i = 0; i < 60 && form.current_diff?.element != available; i++)
             await Task.Delay(150);
         Require(form.current_diff?.element == available, "Diff for the newly selected row is loaded");
         await Task.Delay(300);
+        Require(sidebar.SelectedIndex == availableIndex && sidebar.GetItemRectangle(availableIndex).Y == rowY,
+            "Loading the selected diff leaves the selection and scroll position intact");
+
+        var versions = Field<ToolStripButton>(form, "pro_mode");
+        var authorsButton = Field<ToolStripButton>(form, "show_user_info_button");
+        var shortcut = typeof(MainForm).GetMethod("HandleShortcut", BindingFlags.Instance | BindingFlags.NonPublic);
+        Require((bool)shortcut.Invoke(form, [Keys.F]) && authorsButton.Checked, "F enables the editor table");
+        versions.PerformClick();
+        Require(versions.Checked, "Enable revisions before navigation");
+
+        var next = new Element { title = "New arrival" };
+        next.FinishStart(core.mysite);
+        lock (core.list.list)
+            core.list.list.Insert(0, next);
+        form.wl.UpdateItems(core, form.current_revision);
+        Require(IndexOf(available) == availableIndex, "Feed arrivals leave the currently open article in place");
+        Element second = rows[14];
+        var baseline = available.page.stable;
+        var latest = new WikiRevision
+        {
+            revid = available.page.curr.revid,
+            timestamp = available.page.curr.timestamp,
+            size = available.page.curr.size,
+            user = "Haffman",
+            rand = Tools.FullRandom()
+        };
+        second.page = new SweepNetPage(core.mysite, second.title)
+        {
+            list = [baseline, latest], stable = baseline, curr = latest, maxid = latest.revid, is_flagged = true
+        };
+        second.curr_id = available.curr_id;
+        second.stable_id = available.stable_id;
+        second.MakeRevisions();
+        int nextIndex = IndexOf(second);
+        int nextY = sidebar.GetItemRectangle(nextIndex).Y;
+        sidebar.SelectedIndex = nextIndex;
+        Require(IndexOf(available) == sidebar.Rows.Count - 1 &&
+            sidebar.Rows[sidebar.SelectedIndex].Article == second &&
+            sidebar.GetItemRectangle(sidebar.SelectedIndex).Y == nextY,
+            "Switching articles moves the one just left to the bottom and keeps the new selection in place");
+        Require(authorsButton.Checked && versions.Checked, "View toggles stay active through navigation");
+        for (int i = 0; i < 60 && form.current_diff?.element != second; i++)
+            await Task.Delay(150);
+        Require(form.current_diff?.element == second, "Load the second selection before testing paragraph navigation");
+        await WaitForRevisionDocument(viewer, evaluate, baseline.revid, latest.revid);
+        bool newAuthorShown = false;
+        for (int i = 0; i < 50 && !newAuthorShown; i++)
+        {
+            newAuthorShown = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
+                Boolean(document.querySelector('.sweep-authors tbody')?.textContent.includes('Haffman'))
+                """ }) == "true";
+            if (!newAuthorShown)
+                await Task.Delay(150);
+        }
+        Require(newAuthorShown, "The active editor table automatically shows the new article's editors");
+        shortcut.Invoke(form, [Keys.F]);
+        versions.PerformClick();
+        await Task.Delay(300);
+    }
+
+    private static void SendListMouse(FeedListBox list, string method, Point point)
+    {
+        typeof(FeedListBox).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(list, [new MouseEventArgs(method == "OnMouseMove" ? MouseButtons.None : MouseButtons.Left, 1, point.X, point.Y, 0)]);
+    }
+
+    private static async Task CheckManualPageAsync(MainForm form)
+    {
+        await form.OpenPageForReviewAsync("Уго 24");
+        var article = form.current_revision;
+        Require(article is { OpenedManually: true, title: "Уго 24" } && article.curr_id > 0 &&
+            article.LatestEditTimestamp != null, "Opening a named page selects it outside the configured feed");
+        for (int i = 0; i < 60 && form.current_diff?.element != article; i++)
+            await Task.Delay(150);
+        Require(form.current_diff?.element == article && !article.error && !article.skip_me,
+            "The manual page loads in the review viewer");
+        await Task.Delay(300);
+    }
+
+    private static async Task CheckPreviewImageAsync(MediaWikiSite site, DiffSurface surface, object viewer, MethodInfo evaluate)
+    {
+        const string title = "Чемпионат СССР по футболу 1963 (класс «Б»)";
+        var page = new SweepNetPage(site, title);
+        Require(page.LoadRevision(-1), "Read the history of the article from the preview screenshot");
+        var article = new Element { title = title, page = page };
+        surface.DocumentText = DiffBase.__GetView(new CoreOperations { mysite = site }, page.curr, article, true);
+        for (int attempt = 0; attempt < 80; attempt++)
+        {
+            string state = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
+                (() => {
+                    const image = document.querySelector('.sweep-preview img[src*="thumb.wikimedia.org"][src*="Soccerball.svg"]');
+                    if (!image) return false;
+                    image.loading = 'eager';
+                    return image.complete && image.naturalWidth > 0;
+                })()
+                """ });
+            if (state == "true")
+                return;
+            await Task.Delay(150);
+        }
+        throw new Exception("The Wikimedia thumbnail did not load in the real article preview");
     }
 
     private static async Task CheckMovedParagraphAsync(MediaWikiSite site, DiffSurface surface, object viewer, MethodInfo evaluate)
@@ -635,7 +1141,8 @@ internal static class Program
         try
         {
             surface.DocumentText = "<html><body><table class=\"sweep-diff\">" + diff +
-                "<tr><td class=\"diff-deletedline\"><del class=\"diffchange\"> </del></td></tr></table></body></html>";
+                "<tr><td class=\"diff-deletedline\"><del id=\"deleted-space\" class=\"diffchange\"> </del></td>" +
+                "<td class=\"diff-addedline\"><ins id=\"added-space\" class=\"diffchange\"> </ins></td></tr></table></body></html>";
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
             string check = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
                 (() => {
@@ -646,11 +1153,15 @@ internal static class Program
                             const name = button.dataset.sweepMove.slice(1);
                             return document.getElementsByName(name)[0].closest('tr').classList.contains('sweep-move-target');
                         }) &&
-                        document.querySelector('del').classList.contains('sweep-whitespace') &&
-                        getComputedStyle(document.querySelector('del')).backgroundImage.includes('linear-gradient');
+                        ['deleted-space', 'added-space'].every(id => {
+                            const space = document.getElementById(id);
+                            return space.textContent === ' ' && space.classList.contains('sweep-whitespace') &&
+                                space.getBoundingClientRect().width > 0 && getComputedStyle(space, '::after').content === 'none';
+                        }) &&
+                        getComputedStyle(document.getElementById('deleted-space')).backgroundImage.includes('linear-gradient');
                 })()
                 """ });
-            Require(check == "true", "Moved-paragraph controls or deletion marking in WebView2");
+            Require(check == "true", "Moved-paragraph controls and whitespace marking in WebView2");
         }
         finally
         {

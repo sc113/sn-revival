@@ -167,6 +167,8 @@ namespace sweepnet
             }
         }
 
+        internal void Clear() => control.Items.Clear();
+
         internal RevisionRow Adjacent(RevisionNode focus, bool newer)
         {
             int index = 0;

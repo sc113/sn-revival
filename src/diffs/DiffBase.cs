@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
 
@@ -19,6 +21,8 @@ namespace sweepnet
     static class DiffBase
     {
         private static readonly Regex FirstDifference = new Regex("(<(?:span|ins|del))( class=\"diffchange)");
+        private static readonly Regex ChangedLine = new Regex("(<td)( class=\"diff-(?:addedline|deletedline))");
+        private static readonly Regex SectionComment = new Regex(@"^/\*(.*?)\*/\s*");
         private static string PreviewBase(CoreOperations aw)
         {
             return "<base href=\"" + HttpUtility.HtmlAttributeEncode(aw.mysite.SiteRoot + aw.mysite.ScriptPath) + "\">";
@@ -26,8 +30,9 @@ namespace sweepnet
 
         public static DiffTemporaryResult _GetDiff(CoreOperations aw, Element el)
         {
-            if (el.stable_id > 0) { return __GetDiff(aw, el.page.stable, el.page.curr, el); }
-            else { return __GetDiff(aw, el.page.curr, null, el); }
+            var baseline = el.page.ComparisonBase;
+            return baseline == null ? __GetDiff(aw, el.page.curr, null, el)
+                : __GetDiff(aw, baseline, el.page.curr, el);
         }
 
         public static DiffTemporaryResult __GetDiff(CoreOperations aw, WikiRevision from, WikiRevision to, Element el, bool pro_info = false)
@@ -47,19 +52,19 @@ namespace sweepnet
                 {
                     data = aw.mysite.GetText(from.revid);
                     data = "<tr width=\"100%\"><td width=\"100%\" colspan=\"4\">" + HttpUtility.HtmlEncode(data).Replace("\n", "<br />") + "</td></tr>";
-                    start_id = -1; end_id = el.page.curr.revid;
+                    start_id = -1; end_id = from.revid;
                 }
                 else
                 {
                     data = aw.mysite.Compare(from.revid, to.revid);
 
-                    start_id = page.flagged_rev + 1; end_id = el.page.curr.revid;
+                    start_id = from.revid + 1; end_id = to.revid;
                 }
 
                 String diffrez = "<html><head>" + i18n.GetText("diff_head" + Options.GetOption("diff_style")) + "</head><body width=\"100%\">";
 
-                diffrez += pro_info ? RevisionSummary(fullText ? "Revision text" : "Revision comparison", from, to)
-                    : PageSummary(page, start_id, end_id);
+                diffrez += pro_info ? RevisionSummary(page, fullText ? "Revision text" : "Revision comparison", from, fullText ? null : to)
+                    : PageSummary(page, start_id, end_id, fullText ? from.size : to.size - from.size, fullText);
 
                 if (!fullText && !WBcallback.CheckVisbleChanges(data) && data.Length > 0) { diffrez += "<div align=\"center\"><b>" + "No noticeable changes".T() + "</b></div>"; }
                 diffrez += "<table class=\"sweep-diff\">";
@@ -68,7 +73,10 @@ namespace sweepnet
                 diffrez += data.Length == 0 ? "<tr><td colspan=\"4\"><!--diff_is_empty-->" + "These revisions are the same".T() + "</td></tr>" : data;
                 diffrez += "</tbody></table>";
                 diffrez += "<br/></body></html>";
-                diffrez = FirstDifference.Replace(diffrez, "$1 id=\"first_difference\"$2", 1);
+                if (FirstDifference.IsMatch(diffrez))
+                    diffrez = FirstDifference.Replace(diffrez, "$1 id=\"first_difference\"$2", 1);
+                else
+                    diffrez = ChangedLine.Replace(diffrez, "$1 id=\"first_difference\"$2", 1);
 
                 diffrez = (Options.GetOptionInt("check_links") == 1 ? WBcallback.ProcessPage(diffrez, aw.mysite) : diffrez);
 
@@ -86,11 +94,11 @@ namespace sweepnet
             {
                 SweepNetPage page = el.page;
                 if (page.list.Count == 0) { return ""; }
-                long start_id = el.stable_id > 0 ? el.stable_id : -1;
-                string data = aw.mysite.Render(start_id > 0 ? start_id : page.curr.revid);
+                var baseline = page.ComparisonBase;
+                string data = aw.mysite.Render(page.curr.revid);
 
                 String diffrez = "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">" + PreviewBase(aw) + Properties.Resources.view_css_style+"</head><body>";
-                diffrez += PageSummary(page, start_id + 1, page.curr.revid);
+                diffrez += PageSummary(page, (baseline?.revid ?? -1) + 1, page.curr.revid, page.curr.size - (baseline?.size ?? 0));
                 diffrez += "<main class=\"sweep-preview\">" + data + "</main></body></html>";
 
                 return diffrez;
@@ -108,8 +116,8 @@ namespace sweepnet
                 string data = aw.mysite.Render(rev.revid);
 
                 String diffrez = "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">" + PreviewBase(aw) + Properties.Resources.view_css_style + "</head><body>";
-                diffrez += pro_info ? RevisionSummary("Revision preview", rev, null)
-                    : PageSummary(page, page.flagged_rev + 1, page.curr.revid);
+                diffrez += pro_info ? RevisionSummary(page, "Revision preview", rev, null)
+                    : PageSummary(page, page.flagged_rev + 1, page.curr.revid, page.curr.size - (page.stable?.size ?? 0));
                 diffrez += "<main class=\"sweep-preview\">" + data + "</main></body></html>";
 
                 return diffrez;
@@ -117,37 +125,96 @@ namespace sweepnet
             }
             catch (Exception) { /*MessageBox.Show(e.Message+"\r\n\r\n"+e.StackTrace);*/ return ""; }
         }
-        private static string PageSummary(SweepNetPage page, long first, long last)
+        internal static string PageMessage(string title, string message) =>
+            "<html><body>" + SummaryHeading(title, null) + "<p>" +
+            HttpUtility.HtmlEncode(message) + "</p></section></body></html>";
+
+        private static StringBuilder SummaryHeading(string title, int? size, bool isDelta = true)
         {
-            string authors = Tools.GetColoredListOfUsers(page.GetHashtableofcontributors(first, last));
-            var result = new System.Text.StringBuilder("<section class=\"sweep-summary\" aria-label=\"")
-                .Append(HttpUtility.HtmlAttributeEncode("Change summary".T())).Append("\">")
-                .Append("<strong class=\"sweep-summary-title\">").Append(HttpUtility.HtmlEncode("Change summary".T()))
-                .Append("</strong><div>").Append(string.Format("{0} edits have been made by: {1}".T(),
-                    page.GeCountOfEdits(first, last), authors)).Append("</div>");
-
-            string comment = page.unflagged_count == 1 ? page.GetLastRevision().comm : "";
-            if (!string.IsNullOrWhiteSpace(comment))
-                result.Append("<div class=\"sweep-comment\"><strong>").Append(HttpUtility.HtmlEncode("Summary".T()))
-                    .Append("</strong> ").Append(HttpUtility.HtmlEncode(comment)).Append("</div>");
-
-            return result.Append("<div class=\"sweep-versions\">")
-                .Append(VersionTime(page.is_flagged ? "Stable revision" : "First revision", page.list[0]))
-                .Append(VersionTime("Current revision", page.curr))
-                .Append("</div><div id=\"authors\"></div></section>").ToString();
+            var html = new StringBuilder("<section class=\"sweep-summary\" aria-labelledby=\"sweep-title\">")
+                .Append("<header class=\"sweep-page-heading\"><h1 id=\"sweep-title\">")
+                .Append(HttpUtility.HtmlEncode(title.Replace('_', ' '))).Append("</h1>");
+            if (size is int bytes)
+            {
+                string badgeStyle = isDelta && bytes > 0 ? " added" : isDelta && bytes < 0 ? " removed" : "";
+                string formatted = isDelta ? bytes.ToString("+#;-#;0") : bytes.ToString();
+                html.Append("<span class=\"sweep-size").Append(badgeStyle).Append("\" title=\"")
+                    .Append(HttpUtility.HtmlAttributeEncode((isDelta ? "Size change" : "Revision size").T()))
+                    .Append("\">").Append(HttpUtility.HtmlEncode(string.Format("{0} bytes".T(), formatted)))
+                    .Append("</span>");
+            }
+            return html.Append("</header>");
         }
 
-        private static string RevisionSummary(string title, WikiRevision from, WikiRevision to) =>
-            "<section class=\"sweep-summary\"><strong class=\"sweep-summary-title\">" +
-            HttpUtility.HtmlEncode(title.T()) + "</strong><div class=\"sweep-versions\">" +
-            RevisionDetails(to == null ? "Revision" : "Earlier revision", from) +
-            (to == null ? "" : RevisionDetails("Later revision", to)) +
-            "</div><div id=\"authors\"></div></section>";
+        private static string PageSummary(SweepNetPage page, long first, long last, int sizeDelta, bool fullText = false)
+        {
+            string authors = Tools.GetColoredListOfUsers(page.Site, page.GetHashtableofcontributors(first, last));
+            var result = SummaryHeading(page.title, sizeDelta);
+            if (fullText && page.stable == null)
+                result.Append("<div class=\"sweep-summary-mode\">")
+                    .Append(HttpUtility.HtmlEncode("Wikitext of the first revision".T())).Append("</div>");
+            result.Append("<div>").Append(string.Format("{0} edits have been made by: {1}".T(),
+                    page.GeCountOfEdits(first, last), authors)).Append("</div>");
 
-        private static string RevisionDetails(string label, WikiRevision revision) =>
+            result.Append("<div class=\"sweep-versions\">")
+                .Append(VersionTime(page.is_flagged ? "Stable revision" : "First revision", page.list[0]))
+                .Append(VersionTime("Current revision", page.curr))
+                .Append("</div>");
+            AppendEditComments(result, page, first, last);
+            return result.Append("<div id=\"authors\"></div></section>").ToString();
+        }
+
+        private static string RevisionSummary(SweepNetPage page, string title, WikiRevision from, WikiRevision to)
+        {
+            var result = SummaryHeading(page.title, to != null ? to.size - from.size : from.size, isDelta: to != null)
+                .Append("<div class=\"sweep-summary-mode\">").Append(HttpUtility.HtmlEncode(title.T()))
+                .Append("</div><div class=\"sweep-versions\">")
+                .Append(RevisionDetails(page.Site, to == null ? "Revision" : "Earlier revision", from));
+            if (to != null)
+                result.Append(RevisionDetails(page.Site, "Later revision", to));
+            result.Append("</div>");
+            AppendEditComments(result, page, to == null ? from.revid : from.revid + 1, to?.revid ?? from.revid);
+            return result.Append("<div id=\"authors\"></div></section>").ToString();
+        }
+
+        private static void AppendEditComments(StringBuilder html, SweepNetPage page, long first, long last)
+        {
+            var comments = page.list.Where(revision => revision.revid >= first && revision.revid <= last)
+                .Reverse().Select(revision => (Revision: revision, Text: EditComment(revision.comm)))
+                .Where(comment => comment.Text.Length > 0).ToArray();
+            if (comments.Length == 0)
+                return;
+
+            html.Append("<div class=\"sweep-comments\"><strong>")
+                .Append(HttpUtility.HtmlEncode((comments.Length == 1 ? "Summary" : "Edit summaries").T()))
+                .Append("</strong><ul>");
+            foreach (var (revision, comment) in comments)
+            {
+                html.Append("<li class=\"sweep-comment\" data-comment-revision=\"").Append(revision.revid).Append("\">");
+                if (comments.Length > 1)
+                    html.Append("<strong>").Append(WBcallback.UserLink(page.Site, revision.user)).Append("</strong> ");
+                html.Append(HttpUtility.HtmlEncode(comment)).Append("</li>");
+            }
+            html.Append("</ul></div>");
+        }
+
+        private static string EditComment(string comment)
+        {
+            string value = comment.Trim();
+            Match match = SectionComment.Match(value);
+            if (!match.Success)
+                return value;
+
+            string section = match.Groups[1].Value.Trim();
+            string summary = value[match.Length..];
+            if (section.Length == 0)
+                return summary;
+            return summary.Length == 0 ? section : section + " → " + summary;
+        }
+
+        private static string RevisionDetails(MediaWikiSite site, string label, WikiRevision revision) =>
             "<div data-revision-id=\"" + revision.revid + "\">" + VersionTime(label, revision) + "<span>" +
-            HttpUtility.HtmlEncode(string.IsNullOrWhiteSpace(revision.user) ? "Hidden author".T() : revision.user) +
-            (string.IsNullOrWhiteSpace(revision.comm) ? "" : " · " + HttpUtility.HtmlEncode(revision.comm)) + "</span></div>";
+            WBcallback.UserLink(site, revision.user) + "</span></div>";
 
         private static string VersionTime(string label, WikiRevision revision) =>
             "<span><strong>" + HttpUtility.HtmlEncode(label.T()) + "</strong> " +

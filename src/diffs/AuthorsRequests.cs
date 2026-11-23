@@ -41,9 +41,10 @@ namespace sweepnet
         {
             if (aw == null) return;
 
-            if (result != null && result.ready && result.page.title==page.title && start==result.start && end == result.end)
+            if (result != null && result.page == page && start == result.start && end == result.end)
             {
-                aw.events.Push("AuthorsReady"+start+"_"+end);
+                if (result.ready)
+                    aw.events.Push("AuthorsReady" + start + "_" + end);
                 return;
             }
             var request = new AuthorsRequestResult { page = page, start = start, end = end };
@@ -111,8 +112,12 @@ namespace sweepnet
             var table = new StringBuilder("<section class=\"sweep-authors\"><h2>")
                 .Append(SafeLabel("Editor details"))
                 .Append("</h2><div class=\"sweep-authors-grid\"><table><thead><tr>");
-            foreach (string column in new[] { "User", "Edit count", "Registered", "User groups", "Block status" })
-                table.Append("<th scope=\"col\">").Append(SafeLabel(column)).Append("</th>");
+            foreach (var (column, style) in new[]
+            {
+                ("User", ""), ("Edit count", "sweep-author-count"), ("Registered", "sweep-author-date"),
+                ("User groups", ""), ("Block status", "sweep-author-block")
+            })
+                table.Append("<th scope=\"col\" class=\"").Append(style).Append("\">").Append(SafeLabel(column)).Append("</th>");
             table.Append("</tr></thead><tbody>");
 
             foreach (AuthorsRequestResultItem item in result.items)
@@ -120,7 +125,7 @@ namespace sweepnet
                 string date = DateTimeOffset.TryParse(item.timestamp, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out DateTimeOffset registered)
                     ? registered.UtcDateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "—";
-                table.Append("<tr><th scope=\"row\">").Append(Tools.HtmlEncode(item.user ?? ""))
+                table.Append("<tr><th scope=\"row\">").Append(WBcallback.UserLink(result.page.Site, item.user))
                     .Append("</th><td class=\"sweep-author-count\">").Append(item.edits.ToString("N0", CultureInfo.CurrentCulture))
                     .Append("</td><td class=\"sweep-author-date\">").Append(date)
                     .Append("</td><td><span class=\"sweep-user-groups\">");
@@ -129,7 +134,7 @@ namespace sweepnet
                 foreach (string group in item.groups)
                     table.Append("<span class=\"sweep-user-group\">")
                         .Append(SafeLabel(GroupLabel(group))).Append("</span>");
-                table.Append("</span></td><td><span class=\"")
+                table.Append("</span></td><td class=\"sweep-author-block\"><span class=\"")
                     .Append(item.banned ? "sweep-user-blocked" : "sweep-user-clear").Append("\">")
                     .Append(SafeLabel(item.banned ? "Blocked" : "Clear of blocks"))
                     .Append("</span></td></tr>");
@@ -147,6 +152,8 @@ namespace sweepnet
             "bot" => "Bot",
             "bureaucrat" => "Bureaucrat",
             "rollbacker" => "Rollbacker",
+            "temp" => "Temporary account",
+            "uploader" => "File uploader",
             "autoconfirmed" or "confirmed" => "Confirmed",
             "user" => "Registered user",
             _ => group

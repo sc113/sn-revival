@@ -23,6 +23,7 @@ namespace sweepnet
 
         public event EventHandler DocumentReady;
         public event Action<string, string, bool> LinkCheck;
+        public event Action<string> UserClicked;
         public event Action<JsonElement> EditRequested;
         public event Action<Keys> ShortcutPressed;
         public bool IsEditing { get; private set; }
@@ -92,7 +93,7 @@ namespace sweepnet
                 e.Response = environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
                     "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n" +
                     "Content-Security-Policy: default-src 'none'; script-src 'nonce-" + nonce +
-                    "'; style-src 'unsafe-inline'; img-src data: https://upload.wikimedia.org" + origin +
+                    "'; style-src 'unsafe-inline'; img-src data: https://upload.wikimedia.org https://thumb.wikimedia.org" + origin +
                     "; frame-ancestors 'none'; form-action 'none'\r\n");
             };
             browser.NavigationCompleted += (_, e) =>
@@ -128,6 +129,10 @@ namespace sweepnet
                 case "link":
                     LinkCheck?.Invoke(data.GetProperty("id").GetString(), data.GetProperty("title").GetString(),
                         data.TryGetProperty("open", out JsonElement open) && open.GetBoolean());
+                    break;
+                case "user":
+                    if (data.TryGetProperty("name", out JsonElement name) && name.ValueKind == JsonValueKind.String)
+                        UserClicked?.Invoke(name.GetString());
                     break;
                 case "focus":
                     IsEditing = data.GetProperty("editing").GetBoolean();

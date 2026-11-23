@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using System.Web;
 
 namespace sweepnet
 {
@@ -31,14 +30,14 @@ namespace sweepnet
 
             _ = Task.Run(() =>
             {
-                string html = preview ? DiffBase.__GetView(core, first, element, true)
+                string html = preview ? DiffBase.__GetView(core, second ?? first, element, true)
                     : DiffBase.__GetDiff(core, first, second, element, true)?.data;
                 lock (gate)
                 {
                     if (version != generation)
                         return;
                     result = string.IsNullOrEmpty(html)
-                        ? "<html><body><p>" + HttpUtility.HtmlEncode("Error while loading!".T()) + "</p></body></html>"
+                        ? DiffBase.PageMessage(element.title, "Error while loading!".T())
                         : html;
                     readyRequest = request;
                     core.NewEvent(request);

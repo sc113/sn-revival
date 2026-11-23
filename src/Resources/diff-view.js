@@ -1,13 +1,26 @@
 (() => {
     const theme = document.createElement('style');
     theme.textContent = `
-        body { margin: 0; padding: 24px; color: #182333; background: #fff;
+        body { margin: 0; padding: 2px 24px 24px; color: #182333; background: #fff;
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
         .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
             background: #eff5ff; border: 1px solid #cfdef1; border-left: 4px solid #245bae; border-radius: 6px; }
-        .sweep-summary-title { display: block; margin-bottom: 5px; color: #183b76; font-size: 1.06em; }
+        .sweep-page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 8px 12px; margin-bottom: 10px; }
+        .sweep-page-heading h1 { flex: 1 1 12em; min-width: 0; margin: 0; color: #183b76;
+            font-size: 1.3em; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+        .sweep-size { border-radius: 6px; padding: 3px 9px; background: #e1ebf9; color: #245185;
+            white-space: nowrap; font-size: .88em; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .sweep-size.added { background: #def2e8; color: #17603e; }
+        .sweep-size.removed { background: #f7e3e8; color: #8f2d43; }
+        .sweep-summary a.sweep-user-link { color: #174d91; text-decoration: underline; text-underline-offset: .14em; }
+        .sweep-summary-mode { color: #4c5c6f; font-weight: 600; }
         .sweep-summary div { float: none; }
         .sweep-versions { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 7px; font-size: .92em; }
+        .sweep-comments { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cfdef1; }
+        .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
+            overflow: auto; overflow-wrap: anywhere; }
+        .sweep-comment + .sweep-comment { margin-top: 4px; }
         #authors:empty { display: none; }
         .sweep-authors { margin-top: 16px; }
         .sweep-authors h2 { color: #183b76; font-size: 1em; margin: 0 0 8px; }
@@ -20,7 +33,8 @@
         .sweep-authors tbody th { font-weight: 650; }
         .sweep-authors tbody tr:nth-child(even) { background: #f6f9fe; }
         .sweep-author-count, .sweep-author-date { font-variant-numeric: tabular-nums; }
-        .sweep-authors td.sweep-author-count { text-align: right; }
+        .sweep-authors :is(.sweep-author-count, .sweep-author-date, .sweep-author-block) {
+            text-align: center; white-space: nowrap; }
         .sweep-user-groups { display: flex; flex-wrap: wrap; gap: 4px; }
         .sweep-user-group, .sweep-user-blocked, .sweep-user-clear { border-radius: 5px; padding: 2px 6px;
             font-weight: 600; white-space: nowrap; }
@@ -44,7 +58,7 @@
         .sweep-diff .diff-addedline .diffchange, .sweep-diff .diff-addedline ins {
             color: #135134; background: #bde8cc; text-decoration: none;
             border-radius: 2px; box-shadow: inset 0 -1px #2f8056; }
-        .sweep-diff .sweep-whitespace::after { content: "␠"; font-size: .8em; opacity: .85; }
+        .sweep-diff .sweep-whitespace { white-space: break-spaces; }
         .diff-marker:has(.sweep-move)::before { content: none; }
         .diff-marker .sweep-move { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em;
             color: #245bae; background: #e5efff; border-radius: 4px; font: 700 15px/1 "Segoe UI Symbol", sans-serif;
@@ -84,7 +98,7 @@
     let status = null;
 
     window.sweepNetScroll = keepAuthors => {
-        if (keepAuthors && authors()?.innerHTML) return;
+        if (keepAuthors && (authors()?.innerHTML || document.querySelector('.sweep-comments'))) return;
         const changed = document.getElementById('first_difference');
         if (changed && (!keepAuthors || changed.getBoundingClientRect().top > window.innerHeight * .75)) {
             changed.scrollIntoView();
@@ -136,7 +150,9 @@
         const link = event.target.closest('a, button[data-sweep-edit], button[data-sweep-move]');
         if (!link) return;
         event.preventDefault();
-        if (link.dataset.sweepLink && link.id) {
+        if (link.dataset.sweepUser) {
+            post({ type: 'user', name: link.textContent.trim() });
+        } else if (link.dataset.sweepLink && link.id) {
             post({ type: 'link', id: link.id, title: link.textContent.trim(), open: event.ctrlKey || event.metaKey });
         } else if (link.dataset.sweepEdit && editOptions) {
             const cell = link.closest('td');

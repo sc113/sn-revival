@@ -1,9 +1,12 @@
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace sweepnet
 {
+    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size }
+
     internal static class DesktopTheme
     {
         public static readonly Color Background = Color.FromArgb(242, 246, 251);
@@ -15,6 +18,13 @@ namespace sweepnet
         public static readonly Color Hover = Color.FromArgb(224, 236, 255);
         public static readonly Color Error = Color.FromArgb(168, 36, 53);
 
+        internal static (Color Text, Color Background) SizeColors(int delta) => delta switch
+        {
+            > 0 => (Color.FromArgb(23, 96, 62), Color.FromArgb(222, 242, 232)),
+            < 0 => (Color.FromArgb(143, 45, 67), Color.FromArgb(247, 227, 232)),
+            _ => (Color.FromArgb(36, 81, 133), Color.FromArgb(225, 235, 249))
+        };
+
         private static readonly Dictionary<string, string> Symbols = new()
         {
             ["toolStripButton6"] = "☰",
@@ -23,7 +33,8 @@ namespace sweepnet
             ["next_article_button"] = "→",
             ["cancel_button"] = "↶",
             ["reject_button"] = "×",
-            ["existence_button"] = "🔎",
+            ["open_page_button"] = "↗",
+            ["pro_mode"] = "⧉",
             ["show_user_info_button"] = "👥",
             ["d_diff"] = "±",
             ["d_view"] = "▤",
@@ -33,7 +44,6 @@ namespace sweepnet
             ["diff_button"] = "⇄",
             ["show_history_in_browser"] = "◷",
             ["edit_inside_wikipedia"] = "✎",
-            ["restart_stream_button"] = "↻",
             ["p_back"] = "←",
             ["p_review"] = "✓",
             ["p_next"] = "→",
@@ -42,6 +52,61 @@ namespace sweepnet
 
         private static readonly Font SymbolFont = new("Segoe UI Symbol", 15f);
         private static readonly Font EmojiFont = new("Segoe UI Emoji", 14f);
+        private const string SidebarButton = "toggle_feed_sidebar";
+
+        internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color)
+        {
+            float size = System.Math.Min(bounds.Width, bounds.Height) * .66f;
+            GraphicsState state = graphics.Save();
+            graphics.TranslateTransform(bounds.Left + (bounds.Width - size) / 2, bounds.Top + (bounds.Height - size) / 2);
+            graphics.ScaleTransform(size / 16, size / 16);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var pen = new Pen(color, 1.25f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            using var brush = new SolidBrush(color);
+            switch (icon)
+            {
+                case FeedIcon.Settings:
+                    graphics.DrawLine(pen, 2.5f, 4, 13.5f, 4);
+                    graphics.DrawLine(pen, 2.5f, 8, 13.5f, 8);
+                    graphics.DrawLine(pen, 2.5f, 12, 13.5f, 12);
+                    graphics.FillRectangle(brush, 5, 2, 2, 4);
+                    graphics.FillRectangle(brush, 9, 6, 2, 4);
+                    graphics.FillRectangle(brush, 5, 10, 2, 4);
+                    break;
+                case FeedIcon.Restart:
+                    graphics.DrawLine(pen, 2.5f, 3, 2.5f, 13);
+                    graphics.DrawLine(pen, 5.5f, 8, 13.5f, 8);
+                    graphics.DrawLines(pen, new PointF[] { new(8.5f, 5), new(5.5f, 8), new(8.5f, 11) });
+                    break;
+                case FeedIcon.Refresh:
+                    graphics.DrawArc(pen, 3, 3, 10, 10, 190, 140);
+                    graphics.DrawArc(pen, 3, 3, 10, 10, 10, 140);
+                    graphics.DrawLines(pen, new PointF[] { new(12.5f, 2.5f), new(12.5f, 5.5f), new(9.5f, 5.5f) });
+                    graphics.DrawLines(pen, new PointF[] { new(3.5f, 13.5f), new(3.5f, 10.5f), new(6.5f, 10.5f) });
+                    break;
+                case FeedIcon.Play:
+                    graphics.FillPolygon(brush, new PointF[] { new(4.5f, 2.5f), new(13, 8), new(4.5f, 13.5f) });
+                    break;
+                case FeedIcon.Pause:
+                    graphics.FillRectangle(brush, 5, 3, 2, 10);
+                    graphics.FillRectangle(brush, 9, 3, 2, 10);
+                    break;
+                case FeedIcon.Sidebar:
+                    graphics.DrawRectangle(pen, 2, 3, 12, 10);
+                    graphics.DrawLine(pen, 9, 3, 9, 13);
+                    break;
+                case FeedIcon.Age:
+                    graphics.DrawEllipse(pen, 2.5f, 2.5f, 11, 11);
+                    graphics.DrawLines(pen, new PointF[] { new(8, 4.5f), new(8, 8), new(10.5f, 9) });
+                    break;
+                case FeedIcon.Size:
+                    graphics.DrawLine(pen, 2.5f, 8, 7, 8);
+                    graphics.DrawLine(pen, 4.75f, 5.75f, 4.75f, 10.25f);
+                    graphics.DrawLine(pen, 9, 8, 13.5f, 8);
+                    break;
+            }
+            graphics.Restore(state);
+        }
 
         public static void StyleButton(Button button, bool primary = false)
         {
@@ -54,7 +119,7 @@ namespace sweepnet
             button.UseVisualStyleBackColor = false;
         }
 
-        public static void Apply(Control root)
+        public static void Apply(Control root, ToolStrip borderlessStrip = null)
         {
             if (SystemInformation.HighContrast)
                 return;
@@ -65,10 +130,10 @@ namespace sweepnet
                 StyleButton(button);
             if (root is ToolStrip strip)
             {
-                strip.Renderer = new GlyphRenderer() { RoundedEdges = false };
+                strip.Renderer = new GlyphRenderer(strip != borderlessStrip) { RoundedEdges = false };
                 foreach (ToolStripItem item in strip.Items)
                 {
-                    if (item is ToolStripButton && Symbols.ContainsKey(item.Name))
+                    if (item is ToolStripButton && (Symbols.ContainsKey(item.Name) || item.Name == SidebarButton))
                     {
                         item.DisplayStyle = ToolStripItemDisplayStyle.Text;
                         item.AutoSize = false;
@@ -84,24 +149,30 @@ namespace sweepnet
             if (root is TextBoxBase or ListBox or ListView or TreeView)
                 root.BackColor = Surface;
             foreach (Control child in root.Controls)
-                Apply(child);
+                Apply(child, borderlessStrip);
         }
 
-        private sealed class GlyphRenderer() : ToolStripProfessionalRenderer(new ToolColors())
+        private sealed class GlyphRenderer(bool drawBorder) : ToolStripProfessionalRenderer(new ToolColors())
         {
+            protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+            {
+                if (drawBorder)
+                    base.OnRenderToolStripBorder(e);
+            }
+
             private static Color ActionColor(string name) => name switch
             {
                 "review_button" or "p_review" => Color.FromArgb(20, 112, 71),
                 "reject_button" => Error,
                 "cancel_button" => Color.FromArgb(151, 80, 19),
                 "edit_page_button" or "edit_inside_wikipedia" => Color.FromArgb(106, 61, 156),
-                "existence_button" or "show_user_info_button" or "p_gmc" => Color.FromArgb(22, 111, 120),
+                "show_user_info_button" or "pro_mode" or "p_gmc" => Color.FromArgb(22, 111, 120),
                 _ => Accent
             };
 
             protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
             {
-                if ((!Symbols.ContainsKey(e.Item.Name) && e.Item.Name != "pro_mode") || e.Item.IsOnOverflow)
+                if ((!Symbols.ContainsKey(e.Item.Name) && e.Item.Name != SidebarButton) || e.Item.IsOnOverflow)
                 {
                     base.OnRenderButtonBackground(e);
                     return;
@@ -125,10 +196,14 @@ namespace sweepnet
 
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
             {
+                if (e.Item.Name == SidebarButton && !e.Item.IsOnOverflow)
+                {
+                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), FeedIcon.Sidebar,
+                        IsActive(e.Item) ? Color.White : Accent);
+                    return;
+                }
                 if (!Symbols.TryGetValue(e.Item.Name, out string symbol) || e.Item.IsOnOverflow)
                 {
-                    if (e.Item.Name == "pro_mode" && IsActive(e.Item) && !e.Item.IsOnOverflow)
-                        e.TextColor = Color.White;
                     base.OnRenderItemText(e);
                     return;
                 }

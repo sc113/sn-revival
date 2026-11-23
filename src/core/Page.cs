@@ -13,6 +13,7 @@ namespace sweepnet
        public class WikiRevision
         {
             public long revid;
+            internal long? ParentId;
             public String user = "";
             public bool flagged = false;
             public bool minor = false;
@@ -42,8 +43,10 @@ namespace sweepnet
             public List<WikiRevision> list;
 
             public WikiRevision stable=null, curr=null;
+            internal WikiRevision ComparisonBase => stable ?? (list.Count > 1 ? list[0] : null);
 
             private readonly MediaWikiSite mysite;
+            internal MediaWikiSite Site => mysite;
             public String title { get; set; }
 
             public long maxid = 0;
@@ -77,6 +80,7 @@ namespace sweepnet
                 var revisions = new List<WikiRevision>();
                 long reviewedRevision = -1;
                 string pageNamespace = "";
+                string actualTitle = title;
                 string continuation = "";
                 string query = "action=query&prop=revisions|flagged&rvdir=older&rvlimit=" +
                     (loadtext ? "50&rvslots=main" : "500") +
@@ -91,6 +95,7 @@ namespace sweepnet
                         return false;
 
                     pageNamespace = (string)page.Attribute("ns");
+                    actualTitle = (string)page.Attribute("title") ?? actualTitle;
                     reviewedRevision = (long?)page.Element("flagged")?.Attribute("stable_revid") ?? reviewedRevision;
                     XElement history = page.Element("revisions");
                     if (history != null)
@@ -100,6 +105,7 @@ namespace sweepnet
                             var revision = new WikiRevision
                             {
                                 revid = (long)rev.Attribute("revid"),
+                                ParentId = (long?)rev.Attribute("parentid"),
                                 user = (string)rev.Attribute("user") ?? "",
                                 comm = (string)rev.Attribute("comment") ?? "",
                                 timestamp = (string)rev.Attribute("timestamp"),
@@ -126,6 +132,7 @@ namespace sweepnet
                     return false;
 
                 revisions.Reverse();
+                title = actualTitle;
                 flagged_rev = reviewedRevision;
                 is_flagged = reviewedRevision > 0;
                 ns = pageNamespace;

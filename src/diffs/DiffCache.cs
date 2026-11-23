@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Web;
 
 namespace sweepnet
 {
@@ -162,14 +161,14 @@ namespace sweepnet
             if (diff == null)
                 return Error(element, "Error while loading!".T());
 
-            skip = Options.GetOptionInt("skip_null") == 1 && diff.data.Contains("<!--diff_is_empty-->");
+            skip = !element.OpenedManually && Options.GetOptionInt("skip_null") == 1 && diff.data.Contains("<!--diff_is_empty-->");
             return new DiffDataResult(diff.data, diff.pieces, element);
         }
 
         private static DiffDataResult Error(Element element, string message)
         {
             element.error = true;
-            return new DiffDataResult("<html><body><p>" + HttpUtility.HtmlEncode(message) + "</p></body></html>",
+            return new DiffDataResult(DiffBase.PageMessage(element.title, message),
                 new List<DiffPiece>(), element);
         }
 
