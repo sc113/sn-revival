@@ -67,7 +67,9 @@ namespace sweepnet
         private CheckBox feedAgeVisibility;
         private CheckBox feedSizeVisibility;
         private TableLayoutPanel feedCard;
-        private static readonly Size FeedButtonSize = new(42, 42);
+        private static readonly Size FeedButtonSize = new(
+            (int)Math.Round(DesktopTheme.ToolbarButtonSize.Width * .95),
+            (int)Math.Round(DesktopTheme.ToolbarButtonSize.Height * .95));
         internal bool ChangeAccountRequested { get; private set; }
 
         bool running = false;
@@ -304,7 +306,7 @@ namespace sweepnet
             Icon = AppIdentity.Icon;
             ConfigureToolbar();
             ConfigureWorkspace();
-            DesktopTheme.Apply(this, reviewStrip: pages_tool_panel);
+            DesktopTheme.Apply(this, borderlessStrips: [pages_tool_panel, revs_tool_panel]);
             foreach (var button in pages_tool_panel.Items.OfType<ToolStripButton>())
                 button.Margin = new Padding(1, 1, 1, 0);
             FitViewToolbar();
@@ -394,7 +396,7 @@ namespace sweepnet
                 DesktopTheme.SetDarkMode(!DesktopTheme.IsDark);
                 Options.SetOption(Options.DarkTheme, DesktopTheme.IsDark ? 1 : 0);
                 Options.SaveOptions();
-                DesktopTheme.Apply(this, reviewStrip: pages_tool_panel, recolor: true);
+                DesktopTheme.Apply(this, recolor: true, borderlessStrips: [pages_tool_panel, revs_tool_panel]);
                 ApplyWorkspaceColors();
             };
             var account = new ToolStripMenuItem(T("Change account")) { Alignment = ToolStripItemAlignment.Right };
@@ -430,7 +432,7 @@ namespace sweepnet
                 return;
 
             var buttons = viewTools.Items.OfType<ToolStripButton>().ToArray();
-            int normalWidth = viewTools.LogicalToDeviceUnits(41);
+            int normalWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
                 viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth);
             int available = viewTools.ClientSize.Width - overhead;
@@ -492,7 +494,7 @@ namespace sweepnet
         private void FitReviewActions(int width)
         {
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
-            int ideal = pages_tool_panel.LogicalToDeviceUnits(41);
+            int ideal = pages_tool_panel.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
             if (width <= overhead)
                 return;

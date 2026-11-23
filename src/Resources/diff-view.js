@@ -116,7 +116,7 @@
         .sweep-line-stage { background: #e3f4e9; color: #17603e; }
         .sweep-line-save { background: #e5efff; color: #245bae; }
         .sweep-draft-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: center;
-            width: fit-content; max-width: 100%; box-sizing: border-box;
+            float: none; width: fit-content; max-width: 100%; box-sizing: border-box;
             margin: 0 auto 10px; padding: 7px 9px; background: #f2f6fb; border: 1px solid #cfdae8; border-radius: 5px;
             font-size: .92em; }
         .sweep-draft-actions button { background: #245bae; color: #fff; border: 1px solid #245bae; padding: 4px 9px;

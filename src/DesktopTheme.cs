@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -96,6 +97,8 @@ namespace sweepnet
 
     internal static class DesktopTheme
     {
+        internal static readonly Size ToolbarButtonSize = new(41, 36);
+
         internal static bool IsDark { get; set; }
         internal static void SetDarkMode(bool enabled)
         {
@@ -322,7 +325,7 @@ namespace sweepnet
                 input.BorderStyle = BorderStyle.FixedSingle;
         }
 
-        public static void Apply(Control root, ToolStrip reviewStrip = null, bool recolor = false)
+        public static void Apply(Control root, bool recolor = false, params ToolStrip[] borderlessStrips)
         {
             if (SystemInformation.HighContrast)
                 return;
@@ -339,7 +342,7 @@ namespace sweepnet
                 StyleButton(button);
             if (root is ToolStrip strip)
             {
-                strip.Renderer = new GlyphRenderer(strip == reviewStrip) { RoundedEdges = false };
+                strip.Renderer = new GlyphRenderer(borderlessStrips.Contains(strip)) { RoundedEdges = false };
                 foreach (ToolStripItem item in strip.Items)
                 {
                     if (item is ToolStripLabel)
@@ -348,7 +351,7 @@ namespace sweepnet
                     {
                         item.DisplayStyle = ToolStripItemDisplayStyle.Text;
                         item.AutoSize = false;
-                        item.Size = new Size(root.LogicalToDeviceUnits(41), root.LogicalToDeviceUnits(36));
+                        item.Size = root.LogicalToDeviceUnits(ToolbarButtonSize);
                         item.Margin = new Padding(1, 3, 1, 3);
                     }
                 }
@@ -380,7 +383,7 @@ namespace sweepnet
                 grid.ColumnHeadersDefaultCellStyle.ForeColor = grid.RowHeadersDefaultCellStyle.ForeColor = Text;
             }
             foreach (Control child in root.Controls)
-                Apply(child, reviewStrip, recolor);
+                Apply(child, recolor, borderlessStrips);
             if (recolor)
                 root.Invalidate();
         }
@@ -395,7 +398,7 @@ namespace sweepnet
 
         private static bool HasGlyph(string name) => Symbols.ContainsKey(name) || name == ThemeButton || ToolbarIcon(name) != null;
 
-        private sealed class GlyphRenderer(bool isReviewStrip) : ToolStripProfessionalRenderer(new ToolColors())
+        private sealed class GlyphRenderer(bool borderless) : ToolStripProfessionalRenderer(new ToolColors())
         {
             private const TextFormatFlags GlyphFormat = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                 TextFormatFlags.SingleLine;
@@ -403,8 +406,20 @@ namespace sweepnet
 
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
-                if (!isReviewStrip)
+                if (!borderless)
                     base.OnRenderToolStripBorder(e);
+            }
+
+            protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+            {
+                if (!borderless)
+                {
+                    base.OnRenderToolStripBackground(e);
+                    return;
+                }
+
+                using var background = new SolidBrush(e.ToolStrip.Parent?.BackColor ?? e.BackColor);
+                e.Graphics.FillRectangle(background, e.AffectedBounds);
             }
 
             private static Color ActionColor(string name) => name switch

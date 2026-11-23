@@ -139,6 +139,8 @@ namespace sweepnet
                 return;
             }
 
+            using var background = new SolidBrush(Parent?.BackColor ?? BackColor);
+            e.Graphics.FillRectangle(background, ClientRectangle);
             int size = LogicalToDeviceUnits(12);
             var box = new Rectangle(1, (Height - size) / 2, size, size);
             using var fill = new SolidBrush(Checked ? DesktopTheme.AccentFill : DesktopTheme.InactiveField);

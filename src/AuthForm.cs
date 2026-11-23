@@ -40,6 +40,7 @@ namespace sweepnet
         internal AuthForm(bool restoreSignIn)
         {
             SuspendLayout();
+            DoubleBuffered = true;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -148,9 +149,9 @@ namespace sweepnet
                 method.SelectedIndex = 1;
             Translate();
             RestoreBotCredentials();
+            Load += (_, _) => FitToContents();
             Shown += async (_, _) =>
             {
-                FitToContents();
                 username.Focus();
                 if (restoreSignIn)
                     await RestoreSignInAsync();
@@ -522,16 +523,25 @@ namespace sweepnet
 
         private void SetInputsEnabled(bool enabled)
         {
-            foreach (Control control in new Control[] { project, projects, language, method, remember, botHelp, signIn })
-                control.Enabled = enabled;
-            foreach (var field in new[] { username, password, botName })
+            layout.SuspendLayout();
+            try
             {
-                field.ReadOnly = !enabled;
-                field.TabStop = enabled;
-                DesktopTheme.StyleInput(field, readOnly: !enabled);
+                foreach (Control control in new Control[] { project, projects, language, method, remember, botHelp, signIn })
+                    control.Enabled = enabled;
+                foreach (var field in new[] { username, password, botName })
+                {
+                    field.ReadOnly = !enabled;
+                    field.TabStop = enabled;
+                    DesktopTheme.StyleInput(field, readOnly: !enabled);
+                }
+                if (!DesktopTheme.IsDark && !SystemInformation.HighContrast)
+                    signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
             }
-            if (!DesktopTheme.IsDark && !SystemInformation.HighContrast)
-                signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
+            finally
+            {
+                layout.ResumeLayout(performLayout: true);
+            }
+            layout.Invalidate(invalidateChildren: true);
         }
 
         private void SetNotice(string text, bool error = false)

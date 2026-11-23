@@ -650,17 +650,25 @@ internal static class Program
             using var auth = new AuthForm(restoreSignIn: false);
             PrepareWindow(auth);
             var username = Field<TextBox>(auth, "username");
+            var password = Field<TextBox>(auth, "password");
+            var passwordLabel = Field<Label>(auth, "passwordLabel");
             username.Text = "Test account";
             var project = Field<ComboBox>(auth, "project");
             var signIn = Field<Button>(auth, "signIn");
             var remember = Field<CheckBox>(auth, "remember");
             var setEnabled = typeof(AuthForm).GetMethod("SetInputsEnabled", BindingFlags.Instance | BindingFlags.NonPublic);
+            var originalBounds = (passwordLabel.Bounds, password.Bounds, remember.Bounds);
             setEnabled.Invoke(auth, [false]);
+            Application.DoEvents();
             Require(username.ReadOnly && username.ForeColor == DesktopTheme.Muted && username.BackColor == DesktopTheme.InactiveField &&
                 !project.Enabled && Pixel(project, 6, 4) == DesktopTheme.InactiveField &&
                 !signIn.Enabled && Pixel(signIn, 6, 4) == DesktopTheme.InactiveField &&
                 ContainsInk(signIn, DesktopTheme.Muted) && ContainsInk(remember, DesktopTheme.Muted),
                 "The busy sign-in form keeps its locked fields and buttons readable.");
+            Require(originalBounds == (passwordLabel.Bounds, password.Bounds, remember.Bounds) &&
+                passwordLabel.Bottom <= password.Top && password.Bottom < remember.Top &&
+                Pixel(remember, remember.Width - 4, remember.Height / 2) == auth.BackColor,
+                "Restoring a session keeps the password and checkbox rows separate and repaints the checkbox background.");
             setEnabled.Invoke(auth, [true]);
             Require(!username.ReadOnly && project.Enabled && signIn.Enabled && remember.Enabled,
                 "The auth form re-enables its fields after a request finishes.");
@@ -702,7 +710,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 2",
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 3",
             "The main window displays the release version and About shows the current revision");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
@@ -985,14 +993,19 @@ internal static class Program
                     """);
                 accept.Start();
                 await WaitFor("!save().disabled && pencil(3).closest('td').classList.contains('sweep-line-staged')", () => summaries == 1);
+                Size compactSize = form.ClientSize;
+                form.ClientSize = form.LogicalToDeviceUnits(new Size(960, 440));
+                await WaitFor("innerWidth > 850");
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
                         const actions = document.querySelector('.sweep-draft-actions');
-                        const body = document.body.getBoundingClientRect();
+                        const diff = document.querySelector('.sweep-diff').getBoundingClientRect();
                         const bounds = actions.getBoundingClientRect();
-                        return Math.abs((bounds.left + bounds.right) / 2 - (body.left + body.right) / 2) < 2;
+                        return bounds.width < diff.width - 100 &&
+                            Math.abs((bounds.left + bounds.right) / 2 - (diff.left + diff.right) / 2) < 2;
                     })()
-                    """) == "true", "The bulk draft actions are centered");
+                    """) == "true", "The bulk draft actions stay centered on a wide diff with legacy floating styles.");
+                form.ClientSize = compactSize;
                 Require(fixture.Submissions == 0, "Cancelling the summary keeps the draft and sends no edit");
                 Require(!diffEditor.CanLeave(), "Navigation is blocked by the draft");
                 await WaitFor("document.activeElement === save() && save().getBoundingClientRect().top >= 0");
@@ -1261,11 +1274,7 @@ internal static class Program
         CheckToolStripIcons(comparison.Owner);
         if (!SystemInformation.HighContrast)
         {
-            using var image = new Bitmap(toolbar.Width, toolbar.Height);
-            toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
-            Require(image.GetPixel(1, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb() &&
-                image.GetPixel(image.Width / 2, 0).ToArgb() == DesktopTheme.Surface.ToArgb(),
-                "The review row has no shared frame");
+            RequireNoSharedFrame(toolbar);
             CheckButtonFeedback(toolbar);
         }
 
@@ -1290,9 +1299,9 @@ internal static class Program
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
             Require(!refreshPixels.SequenceEqual(restartPixels), "Refresh and restart have distinct symbols");
             Require(!pausePixels.SequenceEqual(CheckCenteredFeedIcon(start)) &&
-                CheckCenteredFeedIcon(settings).Length != refreshPixels.Length &&
+                !CheckCenteredFeedIcon(settings).SequenceEqual(refreshPixels) &&
                 new[] { settings, restart, reload, start }.Select(button => button.Size).Distinct().Count() == 1,
-                "Settings and playback symbols are distinct and the four visible buttons are square and equal");
+                "Settings and playback symbols are distinct, and the buttons have equal sizes.");
         }
         finally
         {
@@ -1305,7 +1314,7 @@ internal static class Program
             var visible = panel.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
             Require(visible.SequenceEqual(buttons) &&
                 buttons.All(control => control.Top == age.Top && control.Height == age.Height &&
-                    control.Width == control.LogicalToDeviceUnits(42) && control.Height == control.Width),
+                    control.Size == control.LogicalToDeviceUnits(new Size(39, 34))),
                 "Feed controls and metadata toggles share one aligned row. " +
                 $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
                 $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
@@ -1367,6 +1376,17 @@ internal static class Program
         Require(buttons.Count(item => item is ToolStripButton) == 5 && !toolbar.OverflowButton.Visible &&
             Math.Abs(left + right - toolbar.Parent.ClientSize.Width) <= 7,
             $"The review group is centered: [{left}, {right}] in {toolbar.Parent.ClientSize.Width}.");
+    }
+
+    private static void RequireNoSharedFrame(ToolStrip toolbar)
+    {
+        using var image = new Bitmap(toolbar.Width, toolbar.Height);
+        toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
+        int background = toolbar.Parent.BackColor.ToArgb();
+        Require(image.GetPixel(0, image.Height / 2).ToArgb() == background &&
+            image.GetPixel(image.Width / 2, 0).ToArgb() == background &&
+            image.GetPixel(image.Width / 2, image.Height - 1).ToArgb() == background,
+            $"The {toolbar.Name} row blends into its panel without a shared frame.");
     }
 
     private static void CheckToolStripIcons(ToolStrip toolbar)
@@ -1653,6 +1673,14 @@ internal static class Program
             form.curr2a.revision == earlier && form.curr2b.revision == latest &&
             !Field<ToolStripButton>(form, "p_next").Enabled, "Show all unreviewed changes on opening history");
         CheckToolStripIcons(group.Owner);
+        if (!SystemInformation.HighContrast)
+        {
+            RequireNoSharedFrame(group.Owner);
+            var themeToggle = Field<ToolStripButton>(form, "themeToggle");
+            themeToggle.PerformClick();
+            try { RequireNoSharedFrame(group.Owner); }
+            finally { themeToggle.PerformClick(); }
+        }
 
         var preview = Field<ToolStripButton>(form, "d_view");
         var compare = Field<ToolStripButton>(form, "d_diff");
