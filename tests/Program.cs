@@ -710,7 +710,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 3",
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 4",
             "The main window displays the release version and About shows the current revision");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
@@ -909,7 +909,8 @@ internal static class Program
                 (index == 0 ? "<tr><td></td><td class='diff-deletedline'><div>Other <del>side</del></div></td><td></td>"
                     : "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>") +
                 $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
-                (index == 0 ? "<div>Line<ins class='diffchange'> </ins>1</div>" : $"<div>{HttpUtility.HtmlEncode(line)}</div>") +
+                (index == 0 ? "<div><ins class='diffchange'>Line</ins><ins class='diffchange'> </ins>1</div>"
+                    : $"<div>{HttpUtility.HtmlEncode(line)}</div>") +
                 "</td></tr>"));
         diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
         surface.DocumentText = "<html><head><style>div{float:left;word-wrap:break-word}</style></head><body>" +
@@ -1018,7 +1019,8 @@ internal static class Program
                         return getComputedStyle(row).backgroundColor === 'rgb(56, 38, 48)' &&
                             getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(121, 61, 80)') &&
                             getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)') &&
-                            getComputedStyle(document.querySelector('ins.sweep-whitespace')).backgroundColor === 'rgb(158, 227, 178)';
+                            getComputedStyle(document.querySelector('ins:not(.sweep-whitespace)')).backgroundColor === 'rgb(64, 115, 84)' &&
+                            getComputedStyle(document.querySelector('ins.sweep-whitespace')).backgroundColor === 'rgb(146, 213, 167)';
                     })()
                     """) == "true", "Dark deletions have distinct row, word highlight and strike colors");
                 DesktopTheme.IsDark = false;
@@ -1593,6 +1595,29 @@ internal static class Program
                 };
                 string html = System.Text.Json.JsonSerializer.Serialize(AuthorsRequests.MakeUpTable(roleFixture));
                 await (Task<string>)evaluate.Invoke(viewer, new object[] { "sweepNetAuthors(" + html + ", false)" });
+                string darkRoleColors = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
+                    (() => {
+                        const root = document.documentElement;
+                        const previousTheme = root.dataset.sweepTheme;
+                        const expected = [
+                            ['.sweep-bot-groups .sweep-user-group:not([class*="sweep-group-"])', 'rgb(43, 65, 96)'],
+                            ['.sweep-group-bot', 'rgb(56, 67, 83)'],
+                            ['.sweep-group-temp', 'rgb(77, 49, 60)'],
+                            ['.sweep-group-review', 'rgb(68, 53, 85)'],
+                            ['.sweep-group-admin', 'rgb(76, 64, 48)']
+                        ];
+                        try {
+                            root.dataset.sweepTheme = 'dark';
+                            return expected.every(([selector, color]) => {
+                                const badges = document.querySelectorAll('.sweep-authors ' + selector);
+                                return badges.length > 0 && [...badges].every(badge => getComputedStyle(badge).backgroundColor === color);
+                            });
+                        } finally {
+                            root.dataset.sweepTheme = previousTheme;
+                        }
+                    })()
+                    """ });
+                Require(darkRoleColors == "true", "Dark mode uses the five distinct backgrounds for the actual editor badges.");
                 string folded = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
                     (() => {
                         const root = document.querySelector('.sweep-summary');

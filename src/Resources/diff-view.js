@@ -144,7 +144,8 @@
         [data-sweep-theme="dark"] .sweep-authors thead th { background: #2d405b; color: #dce9ff; }
         [data-sweep-theme="dark"] .sweep-authors tbody :is(th, td) { border-color: #344459; }
         [data-sweep-theme="dark"] .sweep-authors tbody tr:nth-child(even) { background: #222f41; }
-        [data-sweep-theme="dark"] :is(.sweep-user-group, .sweep-bot-groups > summary) { color: #bad5f8; background: #2b4160; }
+        [data-sweep-theme="dark"] .sweep-user-group,
+        [data-sweep-theme="dark"] .sweep-bot-groups > summary { color: #bad5f8; background: #2b4160; }
         [data-sweep-theme="dark"] .sweep-group-bot { color: #c0ccdc; background: #384353; }
         [data-sweep-theme="dark"] .sweep-group-temp { color: #ffbbc3; background: #4d313c; }
         [data-sweep-theme="dark"] .sweep-group-review { color: #e2caff; background: #443555; }
@@ -165,9 +166,9 @@
             color: #ffe4e9; background: linear-gradient(to bottom, #793d50 54%, #ffadb8 54%,
                 #ffadb8 calc(54% + 1.5px), #793d50 calc(54% + 1.5px)); }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline :is(.diffchange, ins) {
-            color: #edfff3; background: #437858; box-shadow: inset 0 -2px #9ee3b2; }
+            color: #e9fbef; background: #407354; box-shadow: inset 0 -2px #92d5a7; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline .sweep-whitespace {
-            background: #9ee3b2; box-shadow: inset 0 0 0 1px #c8f4d4; }
+            background: #92d5a7; box-shadow: inset 0 0 0 1px #bceccb; }
         [data-sweep-theme="dark"] .sweep-diff td.sweep-move-target { box-shadow: inset 0 0 0 2px #92bcff; }
         [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {
             color: #a4c9ff; background: #2d4565; border-color: #4c6687; }
