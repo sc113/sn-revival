@@ -35,12 +35,6 @@
         {
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
-            this.statusStrip1 = new System.Windows.Forms.StatusStrip();
-            this.toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
-            this.toolStripStatusLabel3 = new System.Windows.Forms.ToolStripStatusLabel();
-            this.toolStripStatusLabel2 = new System.Windows.Forms.ToolStripStatusLabel();
-            this.toolStripStatusLabel4 = new System.Windows.Forms.ToolStripStatusLabel();
-            this.traffic_label = new System.Windows.Forms.ToolStripStatusLabel();
             this.main_panel = new System.Windows.Forms.Panel();
             this.control_box = new System.Windows.Forms.FlowLayoutPanel();
             this.reload = new System.Windows.Forms.Button();
@@ -98,7 +92,6 @@
             this.restore_old_v_and_review = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem2 = new System.Windows.Forms.ToolStripSeparator();
             this.backToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.statusStrip1.SuspendLayout();
             this.main_panel.SuspendLayout();
             this.control_box.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
@@ -117,55 +110,6 @@
             this.revs_tool_panel.SuspendLayout();
             this.rev_context.SuspendLayout();
             this.SuspendLayout();
-            // 
-            // statusStrip1
-            // 
-            this.statusStrip1.ImageScalingSize = new System.Drawing.Size(20, 20);
-            this.statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.toolStripStatusLabel1,
-            this.toolStripStatusLabel3,
-            this.toolStripStatusLabel2,
-            this.toolStripStatusLabel4,
-            this.traffic_label});
-            this.statusStrip1.Location = new System.Drawing.Point(0, 717);
-            this.statusStrip1.Name = "statusStrip1";
-            this.statusStrip1.Padding = new System.Windows.Forms.Padding(1, 0, 19, 0);
-            this.statusStrip1.Size = new System.Drawing.Size(1276, 26);
-            this.statusStrip1.TabIndex = 11;
-            this.statusStrip1.Text = "statusStrip1";
-            // 
-            // toolStripStatusLabel1
-            // 
-            this.toolStripStatusLabel1.AutoSize = false;
-            this.toolStripStatusLabel1.Name = "toolStripStatusLabel1";
-            this.toolStripStatusLabel1.Size = new System.Drawing.Size(418, 20);
-            this.toolStripStatusLabel1.Spring = true;
-            this.toolStripStatusLabel1.Text = " ";
-            // 
-            // toolStripStatusLabel3
-            // 
-            this.toolStripStatusLabel3.AutoSize = false;
-            this.toolStripStatusLabel3.Name = "toolStripStatusLabel3";
-            this.toolStripStatusLabel3.Size = new System.Drawing.Size(418, 20);
-            this.toolStripStatusLabel3.Spring = true;
-            // 
-            // toolStripStatusLabel2
-            // 
-            this.toolStripStatusLabel2.Name = "toolStripStatusLabel2";
-            this.toolStripStatusLabel2.Size = new System.Drawing.Size(0, 20);
-            // 
-            // toolStripStatusLabel4
-            // 
-            this.toolStripStatusLabel4.Name = "toolStripStatusLabel4";
-            this.toolStripStatusLabel4.Size = new System.Drawing.Size(0, 20);
-            // 
-            // traffic_label
-            // 
-            this.traffic_label.Name = "traffic_label";
-            this.traffic_label.Size = new System.Drawing.Size(418, 20);
-            this.traffic_label.Spring = true;
-            this.traffic_label.Text = "0 / 0";
-            this.traffic_label.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             // 
             // main_panel
             // 
@@ -733,7 +677,6 @@
             this.Controls.Add(this.revs_tool_panel);
             this.Controls.Add(this.pages_tool_panel);
             this.Controls.Add(this.main_menu);
-            this.Controls.Add(this.statusStrip1);
             this.Controls.Add(this.main_panel);
             this.KeyPreview = true;
             this.Margin = new System.Windows.Forms.Padding(4);
@@ -744,8 +687,6 @@
             this.Load += new System.EventHandler(this.Form1_Load);
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.Form1_KeyDown);
             this.KeyUp += new System.Windows.Forms.KeyEventHandler(this.Form1_KeyUp);
-            this.statusStrip1.ResumeLayout(false);
-            this.statusStrip1.PerformLayout();
             this.main_panel.ResumeLayout(false);
             this.control_box.ResumeLayout(false);
             this.control_box.PerformLayout();
@@ -774,10 +715,6 @@
 
         #endregion
 
-        private System.Windows.Forms.StatusStrip statusStrip1;
-        private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel1;
-        private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel2;
-        private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel3;
         private System.Windows.Forms.Panel main_panel;
         private System.Windows.Forms.Timer timer1;
         private System.Windows.Forms.Timer timer2;
@@ -831,8 +768,6 @@
         private System.Windows.Forms.ToolStripSeparator toolStripMenuItem2;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator6;
         private System.Windows.Forms.ToolStripButton p_gmc;
-        private System.Windows.Forms.ToolStripStatusLabel toolStripStatusLabel4;
-        private System.Windows.Forms.ToolStripStatusLabel traffic_label;
         private MyRevBox revbox;
         private System.Windows.Forms.Panel panel3;
         private System.Windows.Forms.ToolStripMenuItem restore_old_v_and_review;

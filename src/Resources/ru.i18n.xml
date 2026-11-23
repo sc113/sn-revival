@@ -228,6 +228,15 @@
   <phrase><orig>Enter a summary</orig><new>Введите описание правки</new></phrase>
   <phrase><orig>Minor change?</orig><new>Малое изменение?</new></phrase>
   <phrase><orig>Apply changes</orig><new>Сохранить страницу</new></phrase>
+  <phrase><orig>Save all changes</orig><new>Сохранить все изменения</new></phrase>
+  <phrase><orig>Edits — {0} · Editors — {1}</orig><new>Правок — {0} · Авторы — {1}</new></phrase>
+  <phrase><orig>Switch to dark theme</orig><new>Включить тёмную тему</new></phrase>
+  <phrase><orig>Switch to light theme</orig><new>Включить светлую тему</new></phrase>
+  <phrase><orig>Reviewed / viewed pages</orig><new>Проверено / просмотрено страниц</new></phrase>
+  <phrase><orig>Traffic: sent {0}, received {1}</orig><new>Трафик: отправлено {0}, получено {1}</new></phrase>
+  <phrase><orig>Discard draft</orig><new>Отменить черновик</new></phrase>
+  <phrase><orig>Keep this change in the draft</orig><new>Оставить изменение в черновике</new></phrase>
+  <phrase><orig>Save only this line to the wiki</orig><new>Сохранить только эту строку в вики</new></phrase>
   <phrase><orig>Edit this line</orig><new>Редактировать строку</new></phrase>
   <phrase><orig>Cancel editing this line</orig><new>Отменить правку строки</new></phrase>
   <phrase><orig>Wait.. applying changes..</orig><new>Ждите.. загрузка изменений на сервер</new></phrase>

@@ -9,6 +9,7 @@ namespace sweepnet
         public static string SAVE_PASS = "save_pass";
         internal const string ShowEditAges = "show_edit_ages";
         internal const string ShowEditSizes = "show_edit_sizes";
+        internal const string DarkTheme = "dark_theme";
         private static Hashtable option_values = new Hashtable();
 
         public static void FillDefault()
@@ -27,6 +28,7 @@ namespace sweepnet
             option_values["scroll_diff"] = "1";//прокручивать дифф
             option_values[ShowEditAges] = "1";
             option_values[ShowEditSizes] = "0";
+            option_values[DarkTheme] = DesktopTheme.IsDark ? "1" : "0";
             option_values["mode"] = "2";
 
             option_values["language"] = "ru";

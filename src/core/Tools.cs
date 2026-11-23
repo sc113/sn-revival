@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Collections;
 using System.Text.RegularExpressions;
@@ -27,7 +28,7 @@ namespace sweepnet
         }
 
         internal static bool IsAnonymousEditor(string name) =>
-            IsValidIPAddress(name) || name.StartsWith("~", StringComparison.Ordinal);
+            !string.IsNullOrEmpty(name) && (IsValidIPAddress(name) || name.StartsWith("~", StringComparison.Ordinal));
 
         public static string StripHtmlTags(string source)
         {
@@ -44,21 +45,14 @@ namespace sweepnet
 
         public static String GetColoredListOfUsers(MediaWikiSite site, Hashtable h)
         {
-            List<String> list = new List<string>();
-            foreach (String k in h.Keys)
+            var groups = h.Keys.Cast<string>().GroupBy(IsAnonymousEditor).OrderBy(group => group.Key);
+            return string.Join(" · ", groups.Select(group =>
             {
-                String v = h[k].ToString();
-                if (IsAnonymousEditor(k))
-                {
-                    v = "<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, k) + "</span> (" + v + ")";
-                }
-                else
-                {
-                    v = "<span style=\"background: #d8fff1\">" + WBcallback.UserLink(site, k) + "</span> (" + v + ")";
-                }
-                list.Add(v);
-            }
-            return String.Join(", ", list.ToArray());
+                string style = group.Key ? "sweep-author-guest" : "sweep-author-account";
+                return string.Join(", ", group.OrderByDescending(name => Convert.ToInt32(h[name]))
+                    .ThenBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(name => $"<span class=\"{style}\">{WBcallback.UserLink(site, name)}</span> ({h[name]})"));
+            }));
         }
 
         public static bool IsNumeric(string text)

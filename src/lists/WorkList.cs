@@ -111,9 +111,9 @@ namespace sweepnet
 
         private static (string Glyph, string Description, Color Accent) Status(FeedState state, bool selected) => state switch
         {
-            { Reviewed: true } => ("✓", "Reviewed in this feed", Color.FromArgb(20, 112, 71)),
+            { Reviewed: true } => ("✓", "Reviewed in this feed", DesktopTheme.Success),
             { Reverted: true } => ("×", "Changes reverted", DesktopTheme.Error),
-            { Visited: false, HasReviewedVersion: false } => ("!", "No reviewed revision", Color.FromArgb(154, 80, 14)),
+            { Visited: false, HasReviewedVersion: false } => ("!", "No reviewed revision", DesktopTheme.Warning),
             { Visited: false } => ("◷", "Waiting for review", DesktopTheme.Accent),
             _ when selected => ("▶", "Open in the viewer", DesktopTheme.Accent),
             _ => ("↷", "Previously opened in this feed", DesktopTheme.Muted)

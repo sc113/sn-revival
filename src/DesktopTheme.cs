@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace sweepnet
@@ -20,11 +21,17 @@ namespace sweepnet
             {
                 FlatStyle = FlatStyle.Flat;
                 UseVisualStyleBackColor = false;
-                BackColor = DesktopTheme.Surface;
-                FlatAppearance.BorderColor = DesktopTheme.Border;
-                FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
-                FlatAppearance.CheckedBackColor = DesktopTheme.Accent;
+                UpdateTheme();
             }
+        }
+
+        internal void UpdateTheme()
+        {
+            BackColor = DesktopTheme.Surface;
+            FlatAppearance.BorderColor = DesktopTheme.Border;
+            FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
+            FlatAppearance.CheckedBackColor = DesktopTheme.AccentFill;
+            Invalidate();
         }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -48,7 +55,7 @@ namespace sweepnet
             if (active)
             {
                 Rectangle interior = Rectangle.Inflate(ClientRectangle, -1, -1);
-                using var background = new SolidBrush(hovered ? DesktopTheme.AccentHover : DesktopTheme.Accent);
+                using var background = new SolidBrush(hovered ? DesktopTheme.AccentHover : DesktopTheme.AccentFill);
                 e.Graphics.FillRectangle(background, interior);
                 if (Focused && ShowFocusCues)
                     ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(interior, -2, -2), Color.White, background.Color);
@@ -60,21 +67,42 @@ namespace sweepnet
 
     internal static class DesktopTheme
     {
-        public static readonly Color Background = Color.FromArgb(242, 246, 251);
-        public static readonly Color Surface = Color.White;
-        public static readonly Color Text = Color.FromArgb(24, 35, 51);
-        public static readonly Color Muted = Color.FromArgb(76, 92, 111);
-        public static readonly Color Accent = Color.FromArgb(36, 91, 174);
-        internal static readonly Color AccentHover = Color.FromArgb(31, 78, 151);
-        public static readonly Color Border = Color.FromArgb(207, 218, 232);
-        public static readonly Color Hover = Color.FromArgb(224, 236, 255);
-        public static readonly Color Error = Color.FromArgb(168, 36, 53);
+        internal static bool IsDark { get; set; }
+        public static Color Background => Tone(0xf2f6fb, 0x151c27);
+        public static Color Surface => Tone(0xffffff, 0x1b2432);
+        public static Color Text => Tone(0x182333, 0xe6edf7);
+        public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
+        public static Color Accent => Tone(0x245bae, 0xa4c9ff);
+        internal static Color AccentFill => Tone(0x245bae, 0x315a92);
+        internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
+        public static Color Border => Tone(0xcfdae8, 0x425168);
+        public static Color Hover => Tone(0xe0ecff, 0x303f57);
+        public static Color Error => Tone(0xa82435, 0xffa7b4);
+        internal static Color Success => Tone(0x147047, 0x97dbb7);
+        internal static Color Warning => Tone(0x975013, 0xf4c080);
+
+        private static Color Tone(int light, int dark) => Color.FromArgb(unchecked((int)0xff000000) | (IsDark ? dark : light));
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+        internal static void ApplyTitleBar(Form form)
+        {
+            if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000) || SystemInformation.HighContrast)
+                return;
+            int caption = IsDark ? ColorTranslator.ToWin32(Surface) : -1;
+            int text = IsDark ? ColorTranslator.ToWin32(Text) : -1;
+            DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
+            DwmSetWindowAttribute(form.Handle, 36, ref text, sizeof(int));
+        }
+
+        internal static void ThemeTitleBar(Form form) => form.HandleCreated += (_, _) => ApplyTitleBar(form);
 
         internal static (Color Text, Color Background) SizeColors(int delta) => delta switch
         {
-            > 0 => (Color.FromArgb(23, 96, 62), Color.FromArgb(222, 242, 232)),
-            < 0 => (Color.FromArgb(143, 45, 67), Color.FromArgb(247, 227, 232)),
-            _ => (Color.FromArgb(36, 81, 133), Color.FromArgb(225, 235, 249))
+            > 0 => (Tone(0x17603e, 0x9be3bd), Tone(0xdef2e8, 0x253e36)),
+            < 0 => (Tone(0x8f2d43, 0xffb2c0), Tone(0xf7e3e8, 0x462c3a)),
+            _ => (Tone(0x245185, 0xbad5f8), Tone(0xe1ebf9, 0x2b3d56))
         };
 
         private static readonly Dictionary<string, string> Symbols = new()
@@ -105,6 +133,7 @@ namespace sweepnet
         private static readonly Font SymbolFont = new("Segoe UI Symbol", 15f);
         private static readonly Font EmojiFont = new("Segoe UI Emoji", 14f);
         private const string SidebarButton = "toggle_feed_sidebar";
+        internal const string ThemeButton = "toggle_theme";
 
         internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color)
         {
@@ -165,19 +194,25 @@ namespace sweepnet
             button.FlatStyle = FlatStyle.Flat;
             button.FlatAppearance.BorderColor = Border;
             button.FlatAppearance.BorderSize = primary ? 0 : 1;
-            button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(25, 73, 146) : Hover;
+            button.FlatAppearance.MouseOverBackColor = primary ? AccentHover : Hover;
             button.ForeColor = primary ? Color.White : Text;
-            button.BackColor = primary ? Accent : Surface;
+            button.BackColor = primary ? AccentFill : Surface;
             button.UseVisualStyleBackColor = false;
         }
 
-        public static void Apply(Control root, ToolStrip reviewStrip = null)
+        public static void Apply(Control root, ToolStrip reviewStrip = null, bool recolor = false)
         {
             if (SystemInformation.HighContrast)
                 return;
             root.ForeColor = Text;
-            if (root is Form)
+            if (root is Form form)
+            {
                 root.BackColor = Background;
+                if (!recolor)
+                    ThemeTitleBar(form);
+                else
+                    ApplyTitleBar(form);
+            }
             if (root is Button button)
                 StyleButton(button);
             if (root is ToolStrip strip)
@@ -185,7 +220,9 @@ namespace sweepnet
                 strip.Renderer = new GlyphRenderer(strip == reviewStrip) { RoundedEdges = false };
                 foreach (ToolStripItem item in strip.Items)
                 {
-                    if (item is ToolStripButton && (Symbols.ContainsKey(item.Name) || item.Name == SidebarButton))
+                    if (item is ToolStripLabel)
+                        item.ForeColor = Muted;
+                    if (!recolor && item is ToolStripButton && HasGlyph(item.Name))
                     {
                         item.DisplayStyle = ToolStripItemDisplayStyle.Text;
                         item.AutoSize = false;
@@ -198,11 +235,31 @@ namespace sweepnet
             }
             if (root is Panel or SplitContainer)
                 root.BackColor = Background;
-            if (root is TextBoxBase or ListBox or ListView or TreeView)
+            if (root is TextBoxBase or ComboBox or ListBox or ListView or TreeView or TabPage)
                 root.BackColor = Surface;
+            if (root is FeedOptionButton option)
+                option.UpdateTheme();
+            if (root is LinkLabel link)
+                link.LinkColor = Accent;
+            if (root is DataGridView grid && IsDark)
+            {
+                grid.EnableHeadersVisualStyles = false;
+                grid.BackgroundColor = Surface;
+                grid.GridColor = Border;
+                grid.DefaultCellStyle.BackColor = Surface;
+                grid.DefaultCellStyle.ForeColor = Text;
+                grid.DefaultCellStyle.SelectionBackColor = Hover;
+                grid.DefaultCellStyle.SelectionForeColor = Text;
+                grid.ColumnHeadersDefaultCellStyle.BackColor = grid.RowHeadersDefaultCellStyle.BackColor = Background;
+                grid.ColumnHeadersDefaultCellStyle.ForeColor = grid.RowHeadersDefaultCellStyle.ForeColor = Text;
+            }
             foreach (Control child in root.Controls)
-                Apply(child, reviewStrip);
+                Apply(child, reviewStrip, recolor);
+            if (recolor)
+                root.Invalidate();
         }
+
+        private static bool HasGlyph(string name) => Symbols.ContainsKey(name) || name is SidebarButton or ThemeButton;
 
         private sealed class GlyphRenderer(bool isReviewStrip) : ToolStripProfessionalRenderer(new ToolColors())
         {
@@ -213,22 +270,35 @@ namespace sweepnet
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
                 if (!isReviewStrip)
+                {
                     base.OnRenderToolStripBorder(e);
+                    return;
+                }
+
+                Rectangle frame = Rectangle.Inflate(e.ToolStrip.ClientRectangle, -1, -1);
+                if (frame.Width <= 2 || frame.Height <= 2)
+                    return;
+                int radius = Math.Min(e.ToolStrip.LogicalToDeviceUnits(6), Math.Min(frame.Width, frame.Height) / 2);
+                using var line = new Pen(Border);
+                GraphicsState state = e.Graphics.Save();
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.DrawRoundedRectangle(line, frame, new Size(radius, radius));
+                e.Graphics.Restore(state);
             }
 
             private static Color ActionColor(string name) => name switch
             {
-                "review_button" or "p_review" => Color.FromArgb(20, 112, 71),
+                "review_button" or "p_review" => Success,
                 "reject_button" => Error,
-                "cancel_button" => Color.FromArgb(151, 80, 19),
-                "edit_page_button" => Color.FromArgb(106, 61, 156),
-                "show_user_info_button" or "pro_mode" or "p_gmc" => Color.FromArgb(22, 111, 120),
+                "cancel_button" => Warning,
+                "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
+                "show_user_info_button" or "pro_mode" or "p_gmc" => Tone(0x166f78, 0x8dd6dd),
                 _ => Accent
             };
 
             protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
             {
-                if ((!Symbols.ContainsKey(e.Item.Name) && e.Item.Name != SidebarButton) || e.Item.IsOnOverflow)
+                if (!HasGlyph(e.Item.Name) || e.Item.IsOnOverflow)
                 {
                     base.OnRenderButtonBackground(e);
                     return;
@@ -239,7 +309,9 @@ namespace sweepnet
                 bool active = IsActive(e.Item);
                 bool highlighted = e.Item.Enabled && (e.Item.Selected || e.Item.Pressed);
                 int tint = !e.Item.Enabled ? 10 : highlighted ? 42 : 23;
-                using var brush = new SolidBrush(active ? color : Color.FromArgb(tint, color));
+                Color fill = active ? (IsDark ? Color.FromArgb(color.R / 3, color.G / 3, color.B / 3) : color)
+                    : Color.FromArgb(tint, color);
+                using var brush = new SolidBrush(fill);
                 e.Graphics.FillRectangle(brush, bounds);
                 if (highlighted)
                 {
@@ -258,7 +330,8 @@ namespace sweepnet
                         IsActive(e.Item) ? Color.White : Accent);
                     return;
                 }
-                if (!Symbols.TryGetValue(e.Item.Name, out string symbol) || e.Item.IsOnOverflow)
+                string symbol = e.Item.Name == ThemeButton ? (IsDark ? "☀" : "☾") : Symbols.GetValueOrDefault(e.Item.Name);
+                if (symbol == null || e.Item.IsOnOverflow)
                 {
                     base.OnRenderItemText(e);
                     return;
@@ -322,6 +395,15 @@ namespace sweepnet
             public override Color ButtonSelectedGradientEnd => Hover;
             public override Color ButtonSelectedBorder => Border;
             public override Color MenuItemSelected => Hover;
+            public override Color MenuItemSelectedGradientBegin => Hover;
+            public override Color MenuItemSelectedGradientEnd => Hover;
+            public override Color MenuItemPressedGradientBegin => Hover;
+            public override Color MenuItemPressedGradientMiddle => Hover;
+            public override Color MenuItemPressedGradientEnd => Hover;
+            public override Color ToolStripDropDownBackground => Surface;
+            public override Color ImageMarginGradientBegin => Surface;
+            public override Color ImageMarginGradientMiddle => Surface;
+            public override Color ImageMarginGradientEnd => Surface;
             public override Color MenuItemBorder => Border;
             public override Color ToolStripBorder => Border;
             public override Color SeparatorDark => Border;

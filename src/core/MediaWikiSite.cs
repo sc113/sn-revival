@@ -15,7 +15,7 @@ namespace sweepnet
 {
     public sealed class MediaWikiSite : IDisposable
     {
-        public const string UserAgent = "Sweep-Net/3.0 (https://github.com/sweep-net-wiki/sweep-net)";
+        public static readonly string UserAgent = $"{Version.GetName()}/{Version.GetVersion()} (https://github.com/sweep-net-wiki/sweep-net)";
         private readonly HttpClient client;
         private readonly CookieContainer cookies;
         private readonly Uri configuredUrl;

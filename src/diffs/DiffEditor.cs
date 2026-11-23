@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Web;
 using System.Windows.Forms;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -23,6 +24,8 @@ namespace sweepnet
         private List<DiffPiece> pieces;
         private Element element;
         private List<DiffPiece> applyingPieces;
+        private long baseRevision;
+        private bool refreshNeeded;
 
         public DiffEditor(CoreOperations core)
         {
@@ -31,21 +34,42 @@ namespace sweepnet
 
         internal void Initialize(List<DiffPiece> pieces, Element element, DiffSurface view)
         {
-            this.pieces = pieces;
+            this.pieces = pieces?.Select(piece => new DiffPiece { starting = piece.starting, text = piece.text }).ToList();
             this.element = element;
             this.view = view;
+            baseRevision = element?.curr_id ?? 0;
+            refreshNeeded = false;
         }
 
         internal void OnDocumentReady()
         {
             if (pieces?.Count > 0)
-                view.EnableEditing("Apply changes".T(), "Minor change?".T(), "Cancel editing this line".T());
+                view.EnableEditing();
+        }
+
+        internal bool CanLeave(bool showDraft = true)
+        {
+            if (view?.HasDraft != true && applyingPieces == null)
+                return true;
+            if (showDraft)
+                view.FocusDraft();
+            return false;
+        }
+
+        internal void ReloadSavedDiff()
+        {
+            if (refreshNeeded && CanLeave(showDraft: false))
+            {
+                refreshNeeded = false;
+                core.UpdateDiff(element);
+            }
         }
 
         public void Stop()
         {
             pieces = null;
             element = null;
+            refreshNeeded = false;
         }
 
         internal async void Apply(JsonElement request)
@@ -60,8 +84,8 @@ namespace sweepnet
             }
             Element target = element;
             List<DiffPiece> currentPieces = pieces;
-            long expected = target.curr_id;
-            var pending = new Dictionary<int, string>();
+            long expected = baseRevision;
+            var pending = new SortedDictionary<int, string>();
             foreach (JsonElement change in request.GetProperty("pieces").EnumerateArray())
             {
                 int id = change.GetProperty("id").GetInt32() - 1;
@@ -83,7 +107,7 @@ namespace sweepnet
             bool minor = request.GetProperty("minor").GetBoolean();
             applyingPieces = currentPieces;
             string status = "";
-            bool saved = false;
+            int[] saved = null;
             try
             {
                 await Task.Yield();
@@ -102,24 +126,43 @@ namespace sweepnet
                     if (edit.Revision.Id != expected)
                         throw new InvalidOperationException("The page has changed. Reload the diff and try again.".T());
 
-                    string[] lines = edit.Revision.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-                    foreach (var change in pending)
+                    var lines = SplitLines(edit.Revision.Text).ToList();
+                    foreach (var change in pending.Reverse())
                     {
                         DiffPiece piece = currentPieces[change.Key];
                         int index = piece.starting - 1;
-                        if (index < 0 || index >= lines.Length || lines[index] != piece.text)
+                        string[] original = SplitLines(piece.text);
+                        if (index < 0 || index + original.Length > lines.Count ||
+                            !lines.GetRange(index, original.Length).SequenceEqual(original))
                             throw new InvalidOperationException("The page has changed. Reload the diff and try again.".T());
-                        lines[index] = change.Value;
+                        lines.RemoveRange(index, original.Length);
+                        lines.InsertRange(index, SplitLines(change.Value));
                     }
                     return edit.Save(string.Join("\n", lines), summary, minor);
                 });
                 if (edited > 0)
                 {
                     target.curr_id = edited;
-                    core.UpdateDiff(target);
+                    if (pieces == currentPieces)
+                    {
+                        baseRevision = edited;
+                        refreshNeeded = true;
+                    }
+                }
+                // A single save can insert or remove lines above an open draft.
+                int offset = 0;
+                for (int index = 0; index < currentPieces.Count; index++)
+                {
+                    DiffPiece piece = currentPieces[index];
+                    piece.starting += offset;
+                    if (pending.TryGetValue(index, out string replacement))
+                    {
+                        offset += SplitLines(replacement).Length - SplitLines(piece.text).Length;
+                        piece.text = replacement;
+                    }
                 }
                 status = "The changes have been successfully applied! You can now review the page.".T();
-                saved = true;
+                saved = pending.Keys.Select(index => index + 1).ToArray();
             }
             catch (Exception error)
             {
@@ -132,6 +175,8 @@ namespace sweepnet
                     view.EditStatus(status, saved: saved);
             }
         }
+
+        private static string[] SplitLines(string text) => text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
 
         private static readonly Regex DiffRows = new Regex(@"<tr\b[^>]*>[\s\S]*?</tr>", RegexOptions.Compiled);
         private static readonly Regex DiffCells = new Regex("<td\\b(?<attrs>[^>]*)>(?<body>[\\s\\S]*?)</td>", RegexOptions.Compiled);

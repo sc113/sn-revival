@@ -7,7 +7,7 @@ namespace sweepnet
     public static class Version
     {
         public const int major = 3;
-        public const int minor = 0;
+        public const int minor = 1;
         public static bool single = false;
 
         public static String GetName()

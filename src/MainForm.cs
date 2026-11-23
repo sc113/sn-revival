@@ -50,6 +50,9 @@ namespace sweepnet
         private volatile bool closing;
         private readonly GlobalMouseHandler mouseHandler = new();
         private ToolStrip viewTools;
+        private ToolStripButton themeToggle;
+        private ToolStripLabel feedProgress;
+        private ToolStripLabel feedStatus;
         private ToolStripLabel articleCaption;
         private ToolStripLabel infoCaption;
         private ToolStripLabel browserCaption;
@@ -64,6 +67,7 @@ namespace sweepnet
         private CheckBox feedAgeVisibility;
         private CheckBox feedSizeVisibility;
         private TableLayoutPanel feedCard;
+        private static readonly Size FeedButtonSize = new(34, 34);
         internal bool ChangeAccountRequested { get; private set; }
 
         bool running = false;
@@ -72,7 +76,7 @@ namespace sweepnet
         bool prof_group = false;
 
         int current_direction = 0; //0-next,1-prev
-        int clear_stip = 0;
+        private long statusExpires;
 
         public MainForm(CoreOperations connection)
         {
@@ -217,6 +221,8 @@ namespace sweepnet
 
         public void Stop_Work()
         {
+            if (!de.CanLeave())
+                return;
             try
             {
                 DeactivateAll();
@@ -238,10 +244,16 @@ namespace sweepnet
             catch (Exception) { }
         }
 
-        public void NextArticle() => ShowRevision(aw.GetRevision(), 0);
+        public void NextArticle()
+        {
+            if (de.CanLeave())
+                ShowRevision(aw.GetRevision(), 0);
+        }
 
         public void PrevArticle()
         {
+            if (!de.CanLeave())
+                return;
             if (!TryShowPreviousRevision())
                 MessageBox.Show(this, T("You can't step back!"));
         }
@@ -295,14 +307,10 @@ namespace sweepnet
             DesktopTheme.Apply(this, reviewStrip: pages_tool_panel);
             foreach (var button in pages_tool_panel.Items.OfType<ToolStripButton>())
                 button.Margin = new Padding(1, 1, 1, 0);
+            themeToggle.Size = LogicalToDeviceUnits(new Size(32, 25));
+            themeToggle.Margin = new Padding(2, 0, 0, 0);
             FitViewToolbar();
-            if (!SystemInformation.HighContrast)
-            {
-                feedCard.BackColor = DesktopTheme.Surface;
-                control_box.BackColor = DesktopTheme.Surface;
-                pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
-            }
-            diff_browser.BackColor = DesktopTheme.Surface;
+            ApplyWorkspaceColors();
             DeactivateAll();
             wl = new WorkList(listbox);
             listbox.RowClicked += OpenFeedRow;
@@ -315,6 +323,7 @@ namespace sweepnet
             diff_browser.WikiOrigin = domain;
             diff_browser.DocumentReady += BrowserReady;
             diff_browser.EditRequested += de.Apply;
+            diff_browser.DraftChanged += de.ReloadSavedDiff;
             diff_browser.ShortcutPressed += key => HandleShortcut(key);
             diff_browser.UserClicked += name =>
             {
@@ -332,6 +341,20 @@ namespace sweepnet
             this.Text = Version.GetName() + " " + Version.GetVersion();
         }
 
+        private void ApplyWorkspaceColors()
+        {
+            if (!SystemInformation.HighContrast)
+            {
+                feedCard.BackColor = DesktopTheme.Surface;
+                control_box.BackColor = DesktopTheme.Surface;
+                pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
+                panel5.BackColor = DesktopTheme.Surface;
+            }
+            diff_browser.ApplyTheme();
+            themeToggle.Text = T(DesktopTheme.IsDark ? "Switch to light theme" : "Switch to dark theme");
+            themeToggle.ToolTipText = themeToggle.AccessibleName = themeToggle.Text;
+        }
+
         private void ConfigureToolbar()
         {
             pages_tool_panel.Items.Clear();
@@ -339,6 +362,7 @@ namespace sweepnet
             pages_tool_panel.Items.AddRange([back_article_button, review_button,
                 next_article_button, cancel_button, reject_button]);
             pages_tool_panel.CanOverflow = false;
+            pages_tool_panel.Padding = new Padding(4, 0, 4, 0);
 
             viewTools = new ToolStrip
             {
@@ -360,9 +384,25 @@ namespace sweepnet
             revs_tool_panel.Items.AddRange([p_back, p_review, p_next, p_gmc]);
             revs_tool_panel.Visible = false;
 
+            main_menu.ShowItemToolTips = true;
+            themeToggle = new ToolStripButton
+            {
+                Name = DesktopTheme.ThemeButton, Alignment = ToolStripItemAlignment.Right,
+                Overflow = ToolStripItemOverflow.Never, Enabled = !SystemInformation.HighContrast
+            };
+            themeToggle.Click += (_, _) =>
+            {
+                DesktopTheme.IsDark = !DesktopTheme.IsDark;
+                Options.SetOption(Options.DarkTheme, DesktopTheme.IsDark ? 1 : 0);
+                Options.SaveOptions();
+                DesktopTheme.Apply(this, reviewStrip: pages_tool_panel, recolor: true);
+                ApplyWorkspaceColors();
+            };
             var account = new ToolStripMenuItem(T("Change account")) { Alignment = ToolStripItemAlignment.Right };
             account.Click += (_, _) => ChangeAccount();
-            main_menu.Items.Add(account);
+            feedProgress = new ToolStripLabel("0 / 0") { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 8, 1) };
+            feedStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
+            main_menu.Items.AddRange([themeToggle, account, feedProgress, feedStatus]);
             feedVisibility = new ToolStripButton(T("Page list"))
             {
                 Name = "toggle_feed_sidebar",
@@ -454,6 +494,8 @@ namespace sweepnet
 
         private void ChangeAccount()
         {
+            if (!de.CanLeave())
+                return;
             try
             {
                 RememberedSignIn.Forget();
@@ -480,7 +522,7 @@ namespace sweepnet
             SuspendLayout();
             main_panel.Dock = DockStyle.Fill;
             main_panel.BringToFront();
-            main_panel.Padding = new Padding(12, 0, 12, 10);
+            main_panel.Padding = new Padding(12, 0, 12, 0);
             MinimumSize = new Size(720, 430);
             splitContainer1.BringToFront();
             splitContainer1.FixedPanel = FixedPanel.Panel1;
@@ -489,7 +531,7 @@ namespace sweepnet
             panel3.Dock = panel5.Dock = panel6.Dock = DockStyle.Fill;
             main_panel.Controls.Add(viewTools);
             viewTools.SendToBack();
-            Panel reviewActions = CenteredStrip(pages_tool_panel, FitReviewActions, rowHeight: 38);
+            Panel reviewActions = CenteredStrip(pages_tool_panel, FitReviewActions, rowHeight: 41);
             panel5.Controls.Add(reviewActions);
             reviewActions.SendToBack();
             panel5.BackColor = DesktopTheme.Surface;
@@ -558,7 +600,7 @@ namespace sweepnet
             foreach (Button button in new[] { feedSettings, feedRestart, reload, start, pause })
             {
                 button.Margin = new Padding(2, 0, 2, 0);
-                button.Size = new Size(32, 32);
+                button.Size = FeedButtonSize;
                 button.Text = "";
             }
             PaintFeedSymbol(feedSettings, FeedIcon.Settings);
@@ -590,7 +632,7 @@ namespace sweepnet
         {
             var toggle = new FeedOptionButton(icon)
             {
-                Appearance = Appearance.Button, Size = new Size(32, 32),
+                Appearance = Appearance.Button, Size = FeedButtonSize,
                 Margin = new Padding(2, 0, 2, 0), Checked = Options.GetOptionInt(option) != 0
             };
             toggle.CheckedChanged += (_, _) =>
@@ -641,13 +683,15 @@ namespace sweepnet
             tev.IsBackground = true;
             tev.Start();
 
-            Thread t = new System.Threading.Thread(CheckStatusPanel);
-            t.IsBackground = true;
-            t.Start();
         }
 
         public void CheckEvents()
         {
+            if (statusExpires > 0 && Environment.TickCount64 >= statusExpires)
+            {
+                feedStatus.Text = "";
+                statusExpires = 0;
+            }
             DoUpdateTraffic();
             String ev = aw.GetEvent();
             if (ev == null) { return; }
@@ -706,6 +750,8 @@ namespace sweepnet
                     {
                         if (ev.Equals("diff" + current_revision.rand))
                         {
+                            if (!de.CanLeave(showDraft: false))
+                                return;
                             current_diff = aw.dc.GetRevDiff(current_revision);
                             if (current_diff == null) return;
                             String q = current_diff.data;
@@ -731,6 +777,8 @@ namespace sweepnet
                         }
                         else if (ev.Equals("skip" + current_revision.rand))
                         {
+                            if (!de.CanLeave(showDraft: false))
+                                return;
                             de.Stop();
                             if (current_direction == 0 || !TryShowPreviousRevision())
                                 NextArticle();
@@ -887,30 +935,13 @@ namespace sweepnet
 
         public void SetStatus(String s1, String s2)
         {
-            if (s1 != null) { toolStripStatusLabel1.Text = s1; }
-            if (s2 != null) { toolStripStatusLabel2.Text = s2; }
-            clear_stip = 8;
-        }
-
-        public void CheckStatusPanel()
-        {
-            try
+            if (s1 != null)
+                feedProgress.Text = s1;
+            if (s2 != null)
             {
-                while (!closing)
-                {
-                    if (clear_stip == 0)
-                    {
-                        toolStripStatusLabel2.Text = "";
-                        clear_stip--;
-                    }
-                    if (clear_stip > 0)
-                    {
-                        clear_stip--;
-                    }
-                    Thread.Sleep(1000);
-                }
+                feedStatus.Text = s2;
+                statusExpires = Environment.TickCount64 + 8000;
             }
-            catch { }
         }
 
         public void ClearBrowsers(String text)
@@ -920,7 +951,7 @@ namespace sweepnet
 
         public void UpdateStatistics()
         {
-            toolStripStatusLabel1.Text = aw.pc + "/" + aw.wc;
+            feedProgress.Text = aw.pc + " / " + aw.wc;
         }
 
         public void ProcessNextPage()
@@ -1126,7 +1157,7 @@ namespace sweepnet
 
         public void DoReviewArticle(bool s)
         {
-            if (current_revision == null) { return; }
+            if (current_revision == null || !de.CanLeave()) { return; }
             if (s)
             {
                 aw.Review(current_revision.curr_id);
@@ -1150,8 +1181,10 @@ namespace sweepnet
 
         public void DoStreamConf()
         {
+            if (!de.CanLeave())
+                return;
             using var configuration = new StreamConf();
-            if (configuration.ShowDialog(this) == DialogResult.OK)
+            if (configuration.ShowDialog(this) == DialogResult.OK && de.CanLeave())
             {
                 Stop_Work();
                 Start_Work();
@@ -1160,6 +1193,8 @@ namespace sweepnet
 
         public void DoCancelInArticle()
         {
+            if (current_revision == null || !de.CanLeave())
+                return;
             TextInputForm cc = new TextInputForm("Undo the edit".T(), String.Format("Restoring revision {0}:".T(), current_revision.curr_id));
             cc.ShowDialog(this);
             if (cc.successfully)
@@ -1201,6 +1236,11 @@ namespace sweepnet
         {
             if (!running || article == null || article == current_revision)
                 return;
+            if (!de.CanLeave())
+            {
+                wl.UpdateItems(aw, current_revision);
+                return;
+            }
 
             Element target = aw.OpenRevision(article);
             if (target == null)
@@ -1215,7 +1255,7 @@ namespace sweepnet
 
         public void DoRevertArticle()
         {
-            if (current_revision == null) { return; }
+            if (current_revision == null || !de.CanLeave()) { return; }
             aw.Revert(current_revision.curr_id, current_revision.stable_id);
             NextArticle();
         }
@@ -1226,7 +1266,7 @@ namespace sweepnet
 
         private void ShowDiffMode(bool preview)
         {
-            if (current_revision == null)
+            if (current_revision == null || !de.CanLeave())
                 return;
 
             if (d_view.Checked != preview)
@@ -1249,7 +1289,7 @@ namespace sweepnet
 
         public void DoEditArticle()
         {
-            if (current_revision == null) { return; }
+            if (current_revision == null || !de.CanLeave()) { return; }
             Editor ed = new Editor(aw.PageCreate(current_revision.title), this);
             ed.curr = current_revision;
             ed.ShowDialog();
@@ -1295,6 +1335,8 @@ namespace sweepnet
 
         public void DoOpenSettings()
         {
+            if (!de.CanLeave())
+                return;
             using var settings = new SettingsForm { main_form = this };
             settings.ShowDialog(this);
         }
@@ -1410,8 +1452,10 @@ namespace sweepnet
         public void DoUpdateTraffic()
         {
             if (aw == null || aw.mysite == null) { return; }
-            String text = Tools.BytesCountToString(aw.mysite.BytesSent) + " / " + Tools.BytesCountToString(aw.mysite.BytesReceived);
-            traffic_label.Text = text;
+            string traffic = string.Format(T("Traffic: sent {0}, received {1}"),
+                Tools.BytesCountToString(aw.mysite.BytesSent), Tools.BytesCountToString(aw.mysite.BytesReceived));
+            feedProgress.ToolTipText = T("Reviewed / viewed pages") + Environment.NewLine + traffic;
+            feedStatus.ToolTipText = traffic;
         }
 
         // События
@@ -1419,6 +1463,13 @@ namespace sweepnet
         private void Form1_FormClosed(object sender, FormClosedEventArgs e)
         {
             ClosingForm();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (e.CloseReason == CloseReason.UserClosing && de?.CanLeave() == false)
+                e.Cancel = true;
         }
 
         private void Form1_Activated(object sender, EventArgs e)
@@ -1519,6 +1570,8 @@ namespace sweepnet
 
         private void RestartStream()
         {
+            if (!de.CanLeave())
+                return;
             Stop_Work();
             Start_Work();
         }
@@ -1558,6 +1611,8 @@ namespace sweepnet
 
         private void pro_mode_Click(object sender, EventArgs e)
         {
+            if (!de.CanLeave())
+                return;
             revisionsRequested = !pro_mode.Checked;
             SwitchView(revisionsRequested ? 1 : 0, true);
         }
@@ -1645,6 +1700,8 @@ namespace sweepnet
 
         private async void open_page_button_Click(object sender, EventArgs e)
         {
+            if (!de.CanLeave())
+                return;
             using var input = TextInputForm.ForPageReview();
             if (input.ShowDialog(this) == DialogResult.OK)
                 await OpenPageForReviewAsync(input.text.Trim());
@@ -1652,7 +1709,7 @@ namespace sweepnet
 
         internal async System.Threading.Tasks.Task OpenPageForReviewAsync(string title)
         {
-            if (openingPage || string.IsNullOrWhiteSpace(title))
+            if (openingPage || string.IsNullOrWhiteSpace(title) || !de.CanLeave())
                 return;
             if (title.Contains('|'))
             {
@@ -1675,6 +1732,8 @@ namespace sweepnet
                     return;
                 }
 
+                if (!de.CanLeave())
+                    return;
                 ShowRevision(aw.OpenPageForReview(page), 0);
                 SetStatus(null, page.curr == page.stable ? T("This page has no pending edits.") : "");
             }

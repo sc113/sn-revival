@@ -50,6 +50,7 @@ namespace sweepnet
             ClientSize = new Size(842, 526);
             MinimumSize = new Size(710, 460);
             BackColor = DesktopTheme.Background;
+            DesktopTheme.ThemeTitleBar(this);
             ForeColor = DesktopTheme.Text;
 
             var shell = Column(DockStyle.Fill);

@@ -49,6 +49,7 @@ namespace sweepnet
             ClientSize = new Size(460, 460);
             Icon = AppIdentity.Icon;
             BackColor = DesktopTheme.Surface;
+            DesktopTheme.ThemeTitleBar(this);
             Font = new Font("Segoe UI", 10);
             ForeColor = DesktopTheme.Text;
 
@@ -508,6 +509,9 @@ namespace sweepnet
                     dialog.ClientSize = new Size(dialog.ClientSize.Width, layout.Height);
             };
             dialog.Controls.Add(layout);
+            DesktopTheme.ThemeTitleBar(dialog);
+            code.BackColor = DesktopTheme.Surface;
+            code.ForeColor = prompt.ForeColor = DesktopTheme.Text;
             dialog.AcceptButton = confirm;
             dialog.CancelButton = cancel;
             dialog.ActiveControl = code;
@@ -519,7 +523,7 @@ namespace sweepnet
             foreach (Control control in new Control[] { project, projects, language, method, username, password, botName,
                 remember, botHelp, signIn })
                 control.Enabled = enabled;
-            signIn.BackColor = enabled ? DesktopTheme.Accent : DesktopTheme.Hover;
+            signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
         }
 
         private void SetNotice(string text, bool error = false)

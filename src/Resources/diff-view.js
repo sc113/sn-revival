@@ -1,6 +1,7 @@
 (() => {
     const theme = document.createElement('style');
     theme.textContent = `
+        :root { color-scheme: light; }
         body { margin: 0; padding: 2px 24px 24px; color: #182333; background: #fff;
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
         .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
@@ -96,18 +97,81 @@
             border-radius: 5px; padding: 0; color: #245bae; background: #fff;
             border: 1px solid #cfdae8; text-decoration: none; opacity: .45; }
         td:hover .sweep-edit, .sweep-edit:focus { opacity: 1; }
-        .sweep-editable .sweep-line-editing > :is(.sweep-edit, .sweep-line-source) { display: none; }
-        .sweep-line-editor textarea { display: block; width: 100%; box-sizing: border-box; min-height: 72px;
-            padding: 7px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px;
+        .sweep-editable .sweep-line-editing > :is(.sweep-edit, .sweep-line-source, .sweep-line-draft),
+        .sweep-line-staged > .sweep-line-source, .sweep-draft-actions[hidden], .sweep-line-draft[hidden] { display: none; }
+        .sweep-line-staged > .sweep-edit { color: #17603e; background: #d5ebdf; border-color: #87b89e; opacity: 1; }
+        .sweep-line-draft { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .sweep-line-editor { position: relative; }
+        .sweep-line-editor textarea { display: block; width: 100%; box-sizing: border-box; min-height: 60px;
+            padding: 32px 7px 3px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px;
             font: inherit; resize: vertical; }
-        .sweep-line-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 6px;
+        .sweep-line-actions { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; gap: 4px; }
+        .sweep-line-actions button { display: grid; place-items: center; width: 28px; height: 25px; padding: 0;
+            border: 1px solid #cfdae8; border-radius: 5px; font: 17px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; }
+        .sweep-line-stage { background: #e3f4e9; color: #17603e; }
+        .sweep-line-save { background: #e5efff; color: #245bae; }
+        .sweep-draft-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
+            margin: 0 0 10px; padding: 7px 9px; background: #f2f6fb; border: 1px solid #cfdae8; border-radius: 5px;
             font-size: .92em; }
-        .sweep-line-actions button { background: #245bae; color: #fff; border: 1px solid #245bae; padding: 4px 9px;
+        .sweep-draft-actions button { background: #245bae; color: #fff; border: 1px solid #245bae; padding: 4px 9px;
             border-radius: 5px; font: inherit; cursor: pointer; }
-        .sweep-line-actions .sweep-line-cancel { background: #fff; color: #245185; border-color: #cfdae8; }
-        .sweep-line-actions button:disabled { opacity: .5; cursor: default; }
-        .sweep-line-actions label { display: inline-flex; align-items: center; gap: 4px; }
-        .sweep-line-status:not(:empty) { flex: 1 1 100%; }
+        .sweep-draft-actions .sweep-draft-cancel { background: #fff; color: #245185; border-color: #cfdae8; }
+        :is(.sweep-line-actions, .sweep-draft-actions) button:disabled { opacity: .5; cursor: default; }
+        .sweep-draft-actions label { display: inline-flex; align-items: center; gap: 4px; }
+        .sweep-line-status:empty { display: none; }
+        .sweep-line-status { flex: 1 1 100%; }
+
+        :root[data-sweep-theme="dark"] { color-scheme: dark; }
+        [data-sweep-theme="dark"] body { color: #e6edf7; background: #1b2432; }
+        [data-sweep-theme="dark"] .sweep-summary { color: #d0dced; background: #23334a; border-color: #425974;
+            border-left-color: #82b4fa; }
+        [data-sweep-theme="dark"] :is(.sweep-fold, .sweep-page-heading h1) { color: #dce9ff; }
+        [data-sweep-theme="dark"] :is(.sweep-fold:hover, .sweep-bot-groups > summary:hover) { background: #304865; }
+        [data-sweep-theme="dark"] .sweep-fold::before { border-color: #a4c9ff; }
+        [data-sweep-theme="dark"] :is(.sweep-summary-mode, .sweep-author-empty, .sweep-authors-note) { color: #b3c0d2; }
+        [data-sweep-theme="dark"] .sweep-comments { border-top-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-size { color: #bad5f8; background: #2b3d56; }
+        [data-sweep-theme="dark"] :is(.sweep-size.added, .sweep-user-clear) { color: #9be3bd; background: #253e36; }
+        [data-sweep-theme="dark"] :is(.sweep-size.removed, .sweep-user-blocked) { color: #ffb2c0; background: #462c3a; }
+        [data-sweep-theme="dark"] .sweep-authors-grid { background: #1b2432; border-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-authors table { color: #d0dced; }
+        [data-sweep-theme="dark"] .sweep-authors thead th { background: #2d405b; color: #dce9ff; }
+        [data-sweep-theme="dark"] .sweep-authors tbody :is(th, td) { border-color: #344459; }
+        [data-sweep-theme="dark"] .sweep-authors tbody tr:nth-child(even) { background: #222f41; }
+        [data-sweep-theme="dark"] :is(.sweep-user-group, .sweep-bot-groups > summary) { color: #bad5f8; background: #2b4160; }
+        [data-sweep-theme="dark"] .sweep-group-bot { color: #c0ccdc; background: #384353; }
+        [data-sweep-theme="dark"] .sweep-group-temp { color: #ffbbc3; background: #4d313c; }
+        [data-sweep-theme="dark"] .sweep-group-review { color: #e2caff; background: #443555; }
+        [data-sweep-theme="dark"] .sweep-group-admin { color: #f9d594; background: #4c4030; box-shadow: none; }
+        .sweep-author-guest { background: #d8f5ff; }
+        .sweep-author-account { background: #d8fff1; }
+        [data-sweep-theme="dark"] .sweep-author-guest { background: #294863; }
+        [data-sweep-theme="dark"] .sweep-author-account { background: #284737; }
+        [data-sweep-theme="dark"] a { color: #a4c9ff !important; }
+        [data-sweep-theme="dark"] a[data-sweep-exists="true"] { color: #9be3bd !important; }
+        [data-sweep-theme="dark"] a[data-sweep-exists="false"] { color: #ffadb8 !important; }
+        [data-sweep-theme="dark"] .diff-lineno { color: #d0dced; background: #29394f; }
+        [data-sweep-theme="dark"] .sweep-diff td { color: #e6edf7; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-context { background: #1b2432; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #392933; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-addedline { background: #23382f; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline :is(.diffchange, del) {
+            color: #ffd4da; background: linear-gradient(to bottom, #5a3642 54%, #e790a1 54%,
+                #e790a1 calc(54% + 1.5px), #5a3642 calc(54% + 1.5px)); }
+        [data-sweep-theme="dark"] .sweep-diff .diff-addedline :is(.diffchange, ins) {
+            color: #d0f4e0; background: #345a46; box-shadow: inset 0 -1px #80b798; }
+        [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {
+            color: #a4c9ff; background: #2d4565; border-color: #4c6687; }
+        [data-sweep-theme="dark"] :is(.sweep-line-stage, .sweep-line-staged > .sweep-edit) {
+            color: #b2eacb; background: #2e4b3e; border-color: #527965; }
+        [data-sweep-theme="dark"] :is(.sweep-draft-actions, .sweep-draft-actions .sweep-draft-cancel, .sweep-line-editor textarea) {
+            color: #e6edf7; background: #202e42; border-color: #4c6687; }
+        [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox, .navbox, .toc, .thumbinner, pre) {
+            color: #e6edf7; background-color: #23334a; border-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox) th:not([style]) {
+            color: #e6edf7; background-color: #2d405b; border-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox) td:not([style]) {
+            color: #e6edf7; background-color: #23334a; border-color: #425974; }
     `;
     document.head.append(theme);
     document.querySelectorAll('.sweep-diff .diffchange').forEach(change => {
@@ -126,9 +190,10 @@
     const post = message => window.chrome.webview.postMessage(message);
     const authors = () => document.getElementById('authors');
     let editOptions = null;
-    let activeEditor = null;
+    const edits = new Map();
     let actions = null;
     let saving = false;
+    let reportedDraft = false;
 
     window.sweepNetScroll = keepAuthors => {
         if (keepAuthors && (authors()?.innerHTML || document.querySelector('.sweep-comments'))) return;
@@ -152,7 +217,10 @@
 
     window.sweepNetLink = (id, exists) => {
         const link = document.getElementById(id);
-        if (link) link.style.color = exists ? '#167044' : '#a82435';
+        if (link) {
+            link.dataset.sweepExists = exists;
+            link.style.color = exists ? '#167044' : '#a82435';
+        }
     };
 
     window.sweepNetEdit = options => {
@@ -160,88 +228,154 @@
         document.documentElement.classList.add('sweep-editable');
     };
 
-    const openEditors = () => [...document.querySelectorAll('.sweep-line-editor textarea')];
-    const changedEditors = () => openEditors().filter(editor => editor.value !== editor.defaultValue);
-    const updateSaveButton = () => { actions.save.disabled = saving || changedEditors().length === 0; };
-    const activateEditor = editor => {
-        if (activeEditor !== editor) {
-            activeEditor = editor;
-            editor.parentElement.append(actions.panel);
+    const lineText = line => line.editor?.value ?? line.staged ?? line.original;
+    const changedLines = () => [...edits.values()].filter(line => lineText(line) !== line.original);
+
+    const updateControls = () => {
+        const dirty = changedLines().length > 0;
+        actions.panel.hidden = !dirty && !saving && !actions.status.textContent;
+        actions.save.disabled = actions.cancel.disabled = saving || !dirty;
+        actions.minor.disabled = saving;
+        for (const line of edits.values()) {
+            if (!line.editor) continue;
+            line.editor.readOnly = saving;
+            line.stage.disabled = saving;
+            line.save.disabled = saving || lineText(line) === line.original;
         }
-        updateSaveButton();
+        if (reportedDraft !== dirty) {
+            reportedDraft = dirty;
+            post({ type: 'draft', dirty });
+        }
     };
 
-    const setEditStatus = ({ message, busy, saved }) => {
+    window.sweepNetStatus = ({ message, busy, saved }) => {
         if (!actions) return;
         saving = busy;
-        for (const editor of openEditors()) {
-            editor.readOnly = busy;
-            if (saved) editor.defaultValue = editor.value;
+        for (const id of saved ?? []) {
+            const line = edits.get(id);
+            if (!line) continue;
+            line.original = lineText(line);
+            line.source.textContent = line.original;
+            line.staged = null;
+            closeLineEditor(line);
         }
-        actions.minor.disabled = actions.cancel.disabled = busy;
         actions.status.textContent = message;
-        updateSaveButton();
+        updateControls();
     };
-    window.sweepNetStatus = setEditStatus;
 
-    const createActions = () => {
+    window.sweepNetFocusDraft = () => {
+        if (!actions || actions.panel.hidden) return;
+        actions.panel.scrollIntoView({ block: 'center' });
+        actions.save.focus({ preventScroll: true });
+    };
+
+    const editButton = (text, label, className, click) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = className;
+        button.textContent = text;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.addEventListener('click', click);
+        return button;
+    };
+
+    const applyLines = lines => {
+        if (saving || lines.length === 0) return;
+        const pieces = lines.map(line => ({ id: line.id, text: lineText(line) }));
+        saving = true;
+        actions.status.textContent = '';
+        updateControls();
+        post({ type: 'apply', pieces, minor: actions.minor.checked });
+    };
+
+    const createDraftActions = () => {
         const panel = document.createElement('div');
-        panel.className = 'sweep-line-actions';
+        panel.className = 'sweep-draft-actions';
+        panel.hidden = true;
         const minor = document.createElement('input');
         minor.type = 'checkbox';
         const note = document.createElement('label');
         note.append(minor, editOptions.minor);
-        const save = document.createElement('button');
-        save.type = 'button';
-        save.textContent = editOptions.apply;
-        save.addEventListener('click', () => {
-            const pieces = changedEditors()
-                .map(editor => ({ id: Number(editor.dataset.sweepPiece), text: editor.value }));
-            if (pieces.length && !saving) {
-                setEditStatus({ message: '', busy: true });
-                post({ type: 'apply', pieces, minor: minor.checked });
+        const save = editButton(editOptions.apply, editOptions.apply, 'sweep-draft-save', () => applyLines(changedLines()));
+        const cancel = editButton(editOptions.discard, editOptions.discard, 'sweep-draft-cancel', () => {
+            const pencil = changedLines()[0]?.pencil;
+            for (const line of edits.values()) {
+                line.staged = null;
+                closeLineEditor(line);
             }
-        });
-        const cancel = document.createElement('button');
-        cancel.type = 'button';
-        cancel.className = 'sweep-line-cancel';
-        cancel.textContent = editOptions.cancel;
-        cancel.addEventListener('click', () => {
-            const section = activeEditor.parentElement;
-            const cell = section.parentElement;
-            section.remove();
-            cell.classList.remove('sweep-line-editing');
             actions.status.textContent = '';
-            activeEditor = null;
-            const remaining = openEditors().at(-1);
-            if (remaining) activateEditor(remaining);
-            cell.querySelector('[data-sweep-edit]').focus({ preventScroll: true });
+            updateControls();
+            pencil?.focus({ preventScroll: true });
         });
         const status = document.createElement('span');
         status.className = 'sweep-line-status';
         status.setAttribute('role', 'status');
         panel.append(save, cancel, note, status);
+        document.querySelector('.sweep-diff').before(panel);
         return { panel, save, cancel, minor, status };
+    };
+
+    const closeLineEditor = line => {
+        line.editor?.parentElement.remove();
+        line.editor = null;
+        line.cell.classList.remove('sweep-line-editing');
+        line.cell.classList.toggle('sweep-line-staged', line.staged !== null);
+        line.draft.hidden = line.staged === null;
+        line.draft.textContent = line.staged ?? '';
     };
 
     const openLineEditor = pencil => {
         if (saving) return;
-        const cell = pencil.closest('td');
-        const section = document.createElement('section');
+        const id = Number(pencil.dataset.sweepEdit);
+        let line = edits.get(id);
+        if (!line) {
+            const cell = pencil.closest('td');
+            const source = cell.querySelector('.sweep-line-source');
+            const draft = document.createElement('div');
+            draft.className = 'sweep-line-draft';
+            draft.hidden = true;
+            cell.append(draft);
+            line = { id, cell, source, draft, pencil, original: source.textContent, staged: null };
+            edits.set(id, line);
+        }
+        actions ??= createDraftActions();
+        const blockHeight = (line.staged === null ? line.source : line.draft).getBoundingClientRect().height;
+        const section = document.createElement('div');
         section.className = 'sweep-line-editor';
         const editor = document.createElement('textarea');
-        editor.dataset.sweepPiece = pencil.dataset.sweepEdit;
-        editor.defaultValue = cell.querySelector('.sweep-line-source').textContent;
+        line.editor = editor;
+        editor.dataset.sweepPiece = id;
+        editor.value = line.staged ?? line.original;
+        editor.style.height = Math.ceil(blockHeight + 8) + 'px';
         editor.setAttribute('aria-label', pencil.title);
-        actions ??= createActions();
-        editor.addEventListener('input', updateSaveButton);
-        editor.addEventListener('focus', () => activateEditor(editor));
-        cell.classList.add('sweep-line-editing');
-        section.append(editor);
-        cell.append(section);
-        activateEditor(editor);
+        editor.addEventListener('input', () => {
+            actions.status.textContent = '';
+            updateControls();
+        });
+        editor.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || saving) return;
+            event.preventDefault();
+            closeLineEditor(line);
+            updateControls();
+            pencil.focus({ preventScroll: true });
+        });
+        const lineActions = document.createElement('div');
+        lineActions.className = 'sweep-line-actions';
+        line.stage = editButton('✓', editOptions.stage, 'sweep-line-stage', () => {
+            line.staged = editor.value === line.original ? null : editor.value;
+            closeLineEditor(line);
+            updateControls();
+            pencil.focus({ preventScroll: true });
+        });
+        line.save = editButton('💾', editOptions.saveLine, 'sweep-line-save', () => applyLines([line]));
+        lineActions.append(line.stage, line.save);
+        line.cell.classList.add('sweep-line-editing');
+        section.append(editor, lineActions);
+        line.cell.append(section);
+        updateControls();
         editor.focus({ preventScroll: true });
-        section.scrollIntoView({ block: 'nearest' });
+        lineActions.scrollIntoView({ block: 'nearest' });
     };
 
     document.addEventListener('click', event => {
@@ -272,7 +406,7 @@
         }
     });
 
-    const editing = target => Boolean(target.closest('textarea, input, [contenteditable], .sweep-line-actions'));
+    const editing = target => Boolean(target.closest('textarea, input, [contenteditable], .sweep-line-actions, .sweep-draft-actions'));
     document.addEventListener('focusin', event => post({ type: 'focus', editing: editing(event.target) }));
     document.addEventListener('focusout', () => post({ type: 'focus', editing: false }));
     document.addEventListener('keydown', event => {

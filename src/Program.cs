@@ -11,6 +11,7 @@ namespace sweepnet
             ApplicationConfiguration.Initialize();
             Version.single = Version.IsSingleInstance();
             Options.LoadOptions();
+            DesktopTheme.IsDark = Options.GetOptionInt(Options.DarkTheme) == 1;
             i18n.LoadLanguage(Options.GetOption("language"));
             while (true)
             {

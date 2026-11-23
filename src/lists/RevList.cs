@@ -40,7 +40,7 @@ namespace sweepnet
             bool later = row.Last.revision.revid == laterId;
             bool highContrast = SystemInformation.HighContrast;
             Color background = highContrast ? (earlier || later ? SystemColors.Highlight : SystemColors.Window)
-                : later ? DesktopTheme.Accent : earlier ? DesktopTheme.Hover : DesktopTheme.Surface;
+                : later ? DesktopTheme.AccentFill : earlier ? DesktopTheme.Hover : DesktopTheme.Surface;
             Color text = highContrast ? (earlier || later ? SystemColors.HighlightText : SystemColors.WindowText)
                 : later ? Color.White : DesktopTheme.Text;
             Color detail = highContrast || later ? text : DesktopTheme.Muted;

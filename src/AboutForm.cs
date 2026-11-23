@@ -16,6 +16,7 @@ namespace sweepnet
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(416, 292);
             BackColor = DesktopTheme.Surface;
+            DesktopTheme.ThemeTitleBar(this);
             ForeColor = DesktopTheme.Text;
 
             var content = new TableLayoutPanel

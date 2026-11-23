@@ -223,11 +223,15 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 WBcallback.UserPage("192.0.2.1") == "Special:Contributions/192.0.2.1",
                 "link account names to the current wiki and IPs or temporary accounts to contributions");
             string contributors = Tools.GetColoredListOfUsers(site,
-                new System.Collections.Hashtable { ["~2026-1"] = 1, ["192.0.2.1"] = 1, ["Example"] = 1 });
-            Check(contributors.Contains("<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, "~2026-1")) &&
-                contributors.Contains("<span style=\"background: #d8f5ff\">" + WBcallback.UserLink(site, "192.0.2.1")) &&
-                contributors.Contains("<span style=\"background: #d8fff1\">" + WBcallback.UserLink(site, "Example")),
-                "Temporary accounts and IPs use the same summary highlight");
+                new System.Collections.Hashtable { ["~2026-1"] = 10, ["192.0.2.1"] = 9, ["Example"] = 1, ["Reviewer"] = 4 });
+            Check(contributors.Contains("<span class=\"sweep-author-guest\">" + WBcallback.UserLink(site, "~2026-1")) &&
+                contributors.Contains("<span class=\"sweep-author-guest\">" + WBcallback.UserLink(site, "192.0.2.1")) &&
+                contributors.Contains("<span class=\"sweep-author-account\">" + WBcallback.UserLink(site, "Example")) &&
+                contributors.IndexOf(">Reviewer<", StringComparison.Ordinal) <
+                    contributors.IndexOf(">Example<", StringComparison.Ordinal) &&
+                contributors.IndexOf(">Example<", StringComparison.Ordinal) <
+                    contributors.IndexOf(">~2026-1<", StringComparison.Ordinal),
+                "Sort authors by edit count with IPs and temporary accounts last");
 
             page.stable = null;
             page.is_flagged = false;
@@ -494,7 +498,7 @@ internal static class Program
         {
             PrepareWindow(about);
             var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
-            Require(labels.Any(label => label.Text.StartsWith("Sweep-Net 3.0 rev ")),
+            Require(labels.Any(label => label.Text.StartsWith("Sweep-Net 3.1 rev ")),
                 "The About dialog displays the build revision");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
@@ -506,7 +510,7 @@ internal static class Program
         {
             PrepareWindow(auth);
             dpi = auth.DeviceDpi;
-            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.0", "The sign-in heading displays the release version");
+            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.1", "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
                 Field<CheckBox>(auth, "remember").Text == "Запомнить вход", "Remember option and icon on account login");
@@ -594,7 +598,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.0", "The main window displays the release version");
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1", "The main window displays the release version");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -657,9 +661,11 @@ internal static class Program
                     """ }) == "true", "The summary contains the title and size without a redundant heading");
                 await CheckEditorTableAsync(form, surface, viewer, evaluate);
                 Require(reviewPosition == review.Bounds.Location, "Editor details never move the actions");
-                int summaryGap = surface.PointToScreen(Point.Empty).Y - toolbar.PointToScreen(new Point(0, review.Bounds.Bottom)).Y +
+                int summaryGap = surface.PointToScreen(Point.Empty).Y - toolbar.PointToScreen(new Point(0, toolbar.Height - 2)).Y +
                     surface.LogicalToDeviceUnits(2);
                 Require(summaryGap >= 3 && summaryGap <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
+                await CheckThemeAsync(form, sidebar, viewer, evaluate);
+                await CheckMainDraftNavigationAsync(form, surface, viewer, evaluate);
                 await CheckRevisionModeAsync(form, site, viewer, evaluate);
                 await CheckFeedSelectionAsync(form, viewer, evaluate);
                 await CheckManualPageAsync(form);
@@ -692,8 +698,13 @@ internal static class Program
         const string title = "Line edit fixture";
         string[] lines = Enumerable.Range(1, 84).Select(number => "Line " + number).ToArray();
         lines[^1] += " https://example.invalid/" + string.Concat(Enumerable.Repeat("%D0%90", 90)) + "?x=1&y=2";
-        string replacement = "Edited start\n" + string.Join("\n", lines.Skip(1).SkipLast(1)) + "\nDeep & improved";
-        var fixture = new LineEditFixture(title, string.Join("\n", lines), replacement);
+        string[] firstSave = (string[])lines.Clone();
+        firstSave[0] = "Edited start\nExtra line";
+        string[] groupedSave = (string[])firstSave.Clone();
+        groupedSave[39] = "Edited middle";
+        groupedSave[^1] = "Deep & improved";
+        var fixture = new LineEditFixture(title, string.Join("\n", lines),
+            string.Join("\n", firstSave), string.Join("\n", groupedSave));
         using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", fixture);
         site.Discover();
         var core = new CoreOperations { mysite = site };
@@ -707,7 +718,7 @@ internal static class Program
         string html = "<tr><td class='diff-lineno' colspan='2'>Line 1:</td><td class='diff-lineno' colspan='2'>Line 1:</td></tr>" +
             string.Concat(lines.Select((line, index) =>
                 "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>" +
-                $"<td class='{(index == 0 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
+                $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
                 $"<div>{HttpUtility.HtmlEncode(line)}</div></td></tr>"));
         diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
         surface.DocumentText = "<html><head><style>div{float:left;word-wrap:break-word}</style></head><body>" +
@@ -744,12 +755,13 @@ internal static class Program
                         editor(id).value = value;
                         editor(id).dispatchEvent(new Event('input'));
                     };
-                    window.save = () => document.querySelector('.sweep-line-actions button');
-                    window.minor = () => document.querySelector('.sweep-line-actions input');
+                    window.save = () => document.querySelector('.sweep-draft-save');
+                    window.minor = () => document.querySelector('.sweep-draft-actions input');
+                    window.rowButton = (id, kind) => editor(id).parentElement.querySelector('.sweep-line-' + kind);
                     """);
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
-                        const right = pencil(2).closest('td');
+                        const right = pencil(3).closest('td');
                         const left = right.parentElement.children[1];
                         const range = document.createRange();
                         range.selectNodeContents(right.querySelector('.sweep-line-source > div'));
@@ -760,40 +772,67 @@ internal static class Program
                     })()
                     """) == "true", "Long encoded URLs wrap inside their diff column");
                 await browser.ExecuteScriptAsync("""
-                    pencil(2).scrollIntoView({block: 'end'});
-                    pencil(2).click();
+                    pencil(3).scrollIntoView({block: 'end'});
+                    window.originalHeight = pencil(3).closest('td').querySelector('.sweep-line-source').offsetHeight;
+                    pencil(3).click();
                     """);
                 string originalLine = System.Text.Json.JsonSerializer.Serialize(lines[^1]);
                 await WaitFor($$"""
-                    pencil(2).title === 'Редактировать строку' && editor(2).value === {{originalLine}} &&
-                    save().disabled && save().closest('.sweep-line-editor') === editor(2).parentElement &&
-                    save().getBoundingClientRect().bottom <= innerHeight + 1 && scrollY > innerHeight
+                    pencil(3).title === 'Редактировать строку' && editor(3).value === {{originalLine}} &&
+                    save().disabled && rowButton(3, 'save').disabled &&
+                    Math.abs(editor(3).offsetHeight - originalHeight) <= 10 &&
+                    rowButton(3, 'save').getBoundingClientRect().bottom <= innerHeight + 1 && scrollY > innerHeight
                     """);
                 await browser.ExecuteScriptAsync("""
-                    text(2, 'discard this');
-                    document.querySelector('.sweep-line-cancel').click();
+                    text(3, 'discard this');
+                    editor(3).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
                     """);
-                await WaitFor("!editor(2) && pencil(2).offsetWidth > 0");
-                accept.Start();
+                await WaitFor("!editor(3) && pencil(3).offsetWidth > 0 && save().disabled");
                 await browser.ExecuteScriptAsync("""
-                    pencil(1).click();
-                    text(1, 'Edited start');
                     pencil(2).click();
-                    text(2, 'Deep & improved');
-                    minor().checked = true;
+                    text(2, 'Edited middle');
+                    rowButton(2, 'stage').click();
+                    pencil(3).click();
+                    text(3, 'Deep & improved');
+                    rowButton(3, 'stage').click();
+                    window.scrollTo(0, document.body.scrollHeight);
                     save().click();
                     """);
-                await WaitFor("!save().disabled && editor(2).value === 'Deep & improved'", () => summaries == 1);
+                accept.Start();
+                await WaitFor("!save().disabled && pencil(3).closest('td').classList.contains('sweep-line-staged')", () => summaries == 1);
                 Require(fixture.Submissions == 0, "Cancelling the summary keeps the draft and sends no edit");
+                Require(!diffEditor.CanLeave(), "Navigation is blocked by the draft");
+                await WaitFor("document.activeElement === save() && save().getBoundingClientRect().top >= 0");
+                DesktopTheme.IsDark = true;
+                surface.ApplyTheme();
+                await WaitFor("document.documentElement.dataset.sweepTheme === 'dark' && !save().disabled");
+                DesktopTheme.IsDark = false;
+                surface.ApplyTheme();
                 summaryOutcome = DialogResult.OK;
+                await browser.ExecuteScriptAsync("""
+                    pencil(1).click();
+                    text(1, 'Edited start\nExtra line');
+                    rowButton(1, 'save').click();
+                    """);
+                await WaitFor("!editor(1) && !save().disabled", () => fixture.Submissions == 1 && article.curr_id == 102);
+                Require(!diffEditor.CanLeave(showDraft: false) && summaries == 2, "A single save leaves the other drafts intact");
+                await browser.ExecuteScriptAsync("minor().checked = true;");
                 await browser.ExecuteScriptAsync("save().click(); save().click();");
                 await WaitFor("!save().disabled && document.querySelector('.sweep-line-status').textContent.includes('Test conflict')");
-                Require(fixture.Submissions == 1 && summaries == 2, "A conflict leaves both changed lines ready to retry");
+                Require(fixture.Submissions == 2 && summaries == 3, "A conflict leaves both changed lines ready to retry");
                 await browser.ExecuteScriptAsync("save().click()");
-                await WaitFor("save().disabled && document.querySelector('.sweep-line-status').textContent.includes('успешно')");
-                Require(fixture.Submissions == 2 && summaries == 3 && localizedSummary && article.curr_id == 102,
-                    "Saving applies both lines once with the summary and minor flag through the test API");
-                Console.WriteLine("Inline editing passed in WebView2: visible controls, Russian tooltip, cancel, conflict and retry through the test API.");
+                await WaitFor("save().disabled && document.querySelector('.sweep-line-status').textContent.includes('успешно')",
+                    () => diffEditor.CanLeave(showDraft: false));
+                Require(fixture.Submissions == 3 && summaries == 4 && localizedSummary && article.curr_id == 103,
+                    "Bulk save sends both remaining lines with one summary after rebasing their line numbers");
+                await browser.ExecuteScriptAsync("""
+                    pencil(3).click();
+                    text(3, 'Discard a fresh draft');
+                    document.querySelector('.sweep-draft-cancel').click();
+                    """);
+                await WaitFor("!editor(3) && pencil(3).closest('td').textContent.includes('Deep & improved')",
+                    () => diffEditor.CanLeave(showDraft: false));
+                Console.WriteLine("Inline editing passed in WebView2: line height, local draft, single save, bulk save, conflict retry, and navigation guard.");
             }
             catch (Exception error)
             {
@@ -827,7 +866,7 @@ internal static class Program
         }
     }
 
-    private sealed class LineEditFixture(string title, string original, string replacement) : HttpMessageHandler
+    private sealed class LineEditFixture(string title, string original, string single, string grouped) : HttpMessageHandler
     {
         private int submissions;
         public int Submissions => Volatile.Read(ref submissions);
@@ -839,13 +878,18 @@ internal static class Program
             XElement response;
             if (data["action"] == "edit")
             {
-                Require(data["title"] == title && data["baserevid"] == "101" && data["text"] == replacement &&
-                    data["summary"] == "Test summary" && data["minor"] == "1",
+                bool firstEdit = submissions == 0;
+                Require(data["title"] == title && data["baserevid"] == (firstEdit ? "101" : "102") &&
+                    data["text"] == (firstEdit ? single : grouped) && data["summary"] == "Test summary" &&
+                    (data["minor"] == "1") != firstEdit,
                     $"Inline edit request mismatch: title={data["title"]}, base={data["baserevid"]}, minor={data["minor"]}, " +
-                    $"summary={data["summary"]}, text matches={data["text"] == replacement}.");
-                response = Interlocked.Increment(ref submissions) == 1
-                    ? XElement.Parse("<error code='editconflict' info='Test conflict'/>")
-                    : XElement.Parse("<edit result='Success' newrevid='102'/>");
+                    $"summary={data["summary"]}, text matches={data["text"] == (firstEdit ? single : grouped)}.");
+                response = Interlocked.Increment(ref submissions) switch
+                {
+                    1 => XElement.Parse("<edit result='Success' newrevid='102'/>"),
+                    2 => XElement.Parse("<error code='editconflict' info='Test conflict'/>"),
+                    _ => XElement.Parse("<edit result='Success' newrevid='103'/>")
+                };
             }
             else if (data["meta"] == "tokens")
                 response = XElement.Parse("<query><tokens csrftoken='test'/></query>");
@@ -853,13 +897,85 @@ internal static class Program
                 response = XElement.Parse("<query><general/></query>");
             else
             {
-                var revision = new XElement("rev", new XAttribute("revid", 101),
-                    new XElement("slots", new XElement("slot", new XAttribute("role", "main"), original)));
+                var revision = new XElement("rev", new XAttribute("revid", submissions == 0 ? 101 : 102),
+                    new XElement("slots", new XElement("slot", new XAttribute("role", "main"), submissions == 0 ? original : single)));
                 response = new XElement("query", new XElement("pages", new XElement("page", new XAttribute("title", title),
                     new XElement("revisions", revision))));
             }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new XElement("api", response).ToString()) };
         }
+    }
+
+    private static async Task CheckThemeAsync(MainForm form, Control sidebar, object viewer, MethodInfo evaluate)
+    {
+        var toggle = Field<ToolStripButton>(form, "themeToggle");
+        var progress = Field<ToolStripLabel>(form, "feedProgress");
+        var status = Field<ToolStripLabel>(form, "feedStatus");
+        Require(toggle.Owner is MenuStrip && progress.Owner == status.Owner && status.Owner == toggle.Owner &&
+            toggle.Bounds.Right > progress.Bounds.Right && !form.Controls.OfType<StatusStrip>().Any() &&
+            progress.ToolTipText.Contains("Трафик"), "Status and progress moved to the upper menu, with traffic in the tooltip");
+        if (SystemInformation.HighContrast)
+            return;
+
+        string title = await Read("document.querySelector('#sweep-title').textContent");
+        toggle.PerformClick();
+        try
+        {
+            await WaitForColor("dark", "rgb(27, 36, 50)");
+            Require(sidebar.BackColor == DesktopTheme.Surface && toggle.AccessibleName == "Включить светлую тему" &&
+                Options.GetOptionInt(Options.DarkTheme) == 1 &&
+                await Read("document.querySelector('#sweep-title').textContent") == title,
+                "Dark mode updates the workspace without replacing the open diff");
+        }
+        finally
+        {
+            toggle.PerformClick();
+        }
+        await WaitForColor("light", "rgb(255, 255, 255)");
+        Require(Options.GetOptionInt(Options.DarkTheme) == 0, "Switching back saves the light preference");
+
+        Task<string> Read(string script) => (Task<string>)evaluate.Invoke(viewer, [script]);
+
+        async Task WaitForColor(string mode, string color)
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                if (await Read($"document.documentElement.dataset.sweepTheme === '{mode}' && " +
+                    $"getComputedStyle(document.body).backgroundColor === '{color}'") == "true")
+                    return;
+                await Task.Delay(30);
+            }
+            throw new Exception($"The document did not switch to {mode}.");
+        }
+    }
+
+    private static async Task CheckMainDraftNavigationAsync(MainForm form, DiffSurface surface, object viewer, MethodInfo evaluate)
+    {
+        Task<string> Read(string script) => (Task<string>)evaluate.Invoke(viewer, [script]);
+        Require(await Read("""
+            (() => {
+                const pencil = document.querySelector('.sweep-editable [data-sweep-edit]');
+                if (!pencil) return false;
+                pencil.click();
+                const editor = document.querySelector('.sweep-line-editor textarea');
+                editor.value += ' Draft only';
+                editor.dispatchEvent(new Event('input'));
+                return true;
+            })()
+            """) == "true", "Open an inline draft in the actual workspace");
+        for (int attempt = 0; attempt < 25 && !surface.HasDraft; attempt++)
+            await Task.Delay(25);
+        Require(surface.HasDraft, "The workspace learned about the draft");
+        Element page = form.current_revision;
+        form.DoNextArticle();
+        form.DoViewClick();
+        form.Close();
+        Require(!form.IsDisposed && form.current_revision == page && Field<ToolStripButton>(form, "d_diff").Checked,
+            "Next, preview and close leave the current diff and draft in place");
+        await Read("document.querySelector('.sweep-draft-cancel').click()");
+        for (int attempt = 0; attempt < 25 && surface.HasDraft; attempt++)
+            await Task.Delay(25);
+        Require(!surface.HasDraft, "Discarding the draft unlocks workspace navigation");
     }
 
     private static void CheckCommandLayout(MainForm form, ToolStrip toolbar, Control sidebar)
@@ -894,11 +1010,9 @@ internal static class Program
         {
             using var image = new Bitmap(toolbar.Width, toolbar.Height);
             toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
-            Require(Enumerable.Range(0, image.Width).All(x => image.GetPixel(x, image.Height - 1).ToArgb() !=
-                DesktopTheme.Border.ToArgb()), "The review toolbar has no bottom border");
-            Require(image.GetPixel(0, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb() &&
-                image.GetPixel(image.Width - 1, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb(),
-                "The review controls have no shared background");
+            Require(image.GetPixel(image.Width / 2, 1).ToArgb() == DesktopTheme.Border.ToArgb() &&
+                image.GetPixel(0, 0).ToArgb() == DesktopTheme.Surface.ToArgb(),
+                "The review controls have a thin rounded outline");
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");

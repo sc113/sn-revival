@@ -153,7 +153,7 @@ namespace sweepnet
             if (fullText && page.stable == null)
                 result.Append("<div class=\"sweep-summary-mode\">")
                     .Append(HttpUtility.HtmlEncode("Wikitext of the first revision".T())).Append("</div>");
-            result.Append("<div>").Append(string.Format("{0} edits have been made by: {1}".T(),
+            result.Append("<div>").Append(string.Format("Edits — {0} · Editors — {1}".T(),
                     page.GeCountOfEdits(first, last), authors)).Append("</div>");
 
             result.Append("<div class=\"sweep-versions\">")

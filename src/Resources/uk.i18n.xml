@@ -228,6 +228,15 @@
   <phrase><orig>Enter a summary</orig><new>Введіть опис правки</new></phrase>
   <phrase><orig>Minor change?</orig><new>Незначна зміна?</new></phrase>
   <phrase><orig>Apply changes</orig><new>Зберегти сторінку</new></phrase>
+  <phrase><orig>Save all changes</orig><new>Зберегти всі зміни</new></phrase>
+  <phrase><orig>Edits — {0} · Editors — {1}</orig><new>Правок — {0} · Автори — {1}</new></phrase>
+  <phrase><orig>Switch to dark theme</orig><new>Увімкнути темну тему</new></phrase>
+  <phrase><orig>Switch to light theme</orig><new>Увімкнути світлу тему</new></phrase>
+  <phrase><orig>Reviewed / viewed pages</orig><new>Перевірено / переглянуто сторінок</new></phrase>
+  <phrase><orig>Traffic: sent {0}, received {1}</orig><new>Трафік: надіслано {0}, отримано {1}</new></phrase>
+  <phrase><orig>Discard draft</orig><new>Скасувати чернетку</new></phrase>
+  <phrase><orig>Keep this change in the draft</orig><new>Залишити зміну в чернетці</new></phrase>
+  <phrase><orig>Save only this line to the wiki</orig><new>Зберегти лише цей рядок у вікі</new></phrase>
   <phrase><orig>Edit this line</orig><new>Редагувати рядок</new></phrase>
   <phrase><orig>Cancel editing this line</orig><new>Скасувати редагування рядка</new></phrase>
   <phrase><orig>Wait.. applying changes..</orig><new>Чекайте.. завантаження змін на сервер</new></phrase>

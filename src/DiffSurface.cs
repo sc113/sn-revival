@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.ComponentModel;
+using System.Drawing;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -25,8 +26,10 @@ namespace sweepnet
         public event Action<string, string, bool> LinkCheck;
         public event Action<string> UserClicked;
         public event Action<JsonElement> EditRequested;
+        public event Action DraftChanged;
         public event Action<Keys> ShortcutPressed;
         public bool IsEditing { get; private set; }
+        public bool HasDraft { get; private set; }
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public string WikiOrigin { get; set; } = "";
 
@@ -37,6 +40,7 @@ namespace sweepnet
             {
                 document = value ?? "";
                 IsEditing = false;
+                HasDraft = false;
                 if (view.CoreWebView2 != null)
                     Render();
             }
@@ -48,7 +52,7 @@ namespace sweepnet
             using var reader = new StreamReader(source);
             script = reader.ReadToEnd();
             Controls.Add(view);
-            view.DefaultBackgroundColor = DesktopTheme.Surface;
+            ApplyTheme();
             view.Visible = false;
         }
 
@@ -83,10 +87,12 @@ namespace sweepnet
                     return;
                 }
 
+                string entry = "<script nonce=\"" + nonce + "\">" +
+                    "document.documentElement.dataset.sweepTheme='" + ThemeName + "';\n" + script + "</script>";
                 string html = document.Contains("</body>", StringComparison.OrdinalIgnoreCase)
                     ? document.Insert(document.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase),
-                        "<script nonce=\"" + nonce + "\">" + script + "</script>")
-                    : document + "<script nonce=\"" + nonce + "\">" + script + "</script>";
+                        entry)
+                    : document + entry;
                 byte[] bytes = Encoding.UTF8.GetBytes(html);
                 string origin = Uri.TryCreate(WikiOrigin, UriKind.Absolute, out Uri wiki) && wiki.Scheme == "https"
                     ? " " + wiki.GetLeftPart(UriPartial.Authority) : "";
@@ -140,6 +146,10 @@ namespace sweepnet
                 case "apply":
                     EditRequested?.Invoke(data.Clone());
                     break;
+                case "draft":
+                    HasDraft = data.GetProperty("dirty").GetBoolean();
+                    DraftChanged?.Invoke();
+                    break;
                 case "shortcut":
                     ShortcutPressed?.Invoke((Keys)data.GetProperty("key").GetInt32());
                     break;
@@ -147,6 +157,14 @@ namespace sweepnet
         }
 
         public void FocusView() => view.Focus();
+
+        private static string ThemeName => SystemInformation.HighContrast ? "light" : DesktopTheme.IsDark ? "dark" : "light";
+
+        public void ApplyTheme()
+        {
+            BackColor = view.DefaultBackgroundColor = SystemInformation.HighContrast ? SystemColors.Window : DesktopTheme.Surface;
+            Run("document.documentElement.dataset.sweepTheme = '" + ThemeName + "'");
+        }
 
         public void ScrollPage() => Run("window.scrollBy(0, Math.round(window.innerHeight * 0.9))");
 
@@ -156,11 +174,23 @@ namespace sweepnet
         public void SetAuthors(string html, bool scrollTop = false) =>
             Run("sweepNetAuthors(" + JsonSerializer.Serialize(html) + "," + (scrollTop ? "true" : "false") + ")");
 
-        public void EnableEditing(string apply, string minor, string cancel) =>
-            Run("sweepNetEdit(" + JsonSerializer.Serialize(new { apply, minor, cancel }) + ")");
+        public void EnableEditing() => Run("sweepNetEdit(" + JsonSerializer.Serialize(new
+        {
+            apply = "Save all changes".T(),
+            minor = "Minor change?".T(),
+            discard = "Discard draft".T(),
+            stage = "Keep this change in the draft".T(),
+            saveLine = "Save only this line to the wiki".T()
+        }) + ")");
 
-        public void EditStatus(string message, bool busy = false, bool saved = false) =>
+        public void EditStatus(string message, bool busy = false, int[] saved = null) =>
             Run("sweepNetStatus(" + JsonSerializer.Serialize(new { message, busy, saved }) + ")");
+
+        public void FocusDraft()
+        {
+            view.Focus();
+            Run("sweepNetFocusDraft()");
+        }
 
         public void SetLinkStatus(string id, bool exists) =>
             Run("sweepNetLink(" + JsonSerializer.Serialize(id) + "," + (exists ? "true" : "false") + ")");

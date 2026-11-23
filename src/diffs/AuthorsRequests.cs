@@ -122,7 +122,8 @@ namespace sweepnet
                 table.Append("<th scope=\"col\" class=\"").Append(style).Append("\">").Append(SafeLabel(column)).Append("</th>");
             table.Append("</tr></thead><tbody>");
 
-            foreach (AuthorsRequestResultItem item in result.items)
+            foreach (AuthorsRequestResultItem item in result.items.OrderBy(item => Tools.IsAnonymousEditor(item.user))
+                .ThenByDescending(item => item.edits).ThenBy(item => item.user, StringComparer.CurrentCultureIgnoreCase))
             {
                 string date = DateTimeOffset.TryParse(item.timestamp, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out DateTimeOffset registered)
