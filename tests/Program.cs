@@ -213,7 +213,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 !summary.Contains("data-comment-revision=\"4294967296\"") &&
                 summary.IndexOf("Latest &lt;", StringComparison.Ordinal) < summary.IndexOf("Underlying change", StringComparison.Ordinal),
                 "show each comment in the diff range, newest first and escaped");
-            Check(summary.Contains("<h1 id=\"sweep-title\">Test &amp; article</h1>") &&
+            Check(summary.Contains("<span id=\"sweep-title\">Test &amp; article</span>") &&
+                summary.Contains("<details class=\"sweep-summary\" open>") &&
+                summary.Contains("<details class=\"sweep-comments\" open>") &&
                 summary.Contains("class=\"sweep-size added\"") && summary.Contains("+25 bytes"),
                 "integrate the article title and actual comparison size into the summary");
             Check(summary.Contains("data-sweep-user=\"true\"") && summary.Contains("User%3AOther") &&
@@ -264,6 +266,7 @@ internal static class Program
         }
         i18n.LoadLanguage("en");
         SweepNetFixture.Run();
+        TestUnreviewedFeed();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, revision history, comparison, preview and diff editing.");
 
         if (args.Contains("--ui") || args.Contains("--layouts"))
@@ -296,6 +299,20 @@ internal static class Program
                 throw new Exception("Missing data or continuation for " + feed.Module);
         }
 
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var unreviewed = new UnreviewedFeed("0|6|10|14", "all", null);
+        var (firstBatch, _) = unreviewed.Read(site, 35, CancellationToken.None);
+        var (secondBatch, _) = unreviewed.Read(site, 35, CancellationToken.None);
+        Require(firstBatch.Length == 35 && secondBatch.Length > 0 &&
+            firstBatch.Concat(secondBatch).Select(item => (long)item.Attribute("pageid")).Distinct().Count() ==
+                firstBatch.Length + secondBatch.Length, "The full alphabetic feed continues across namespaces without duplicate pages");
+        Console.WriteLine($"Unreviewed pages across four namespaces: {firstBatch.Length + secondBatch.Length} in {watch.Elapsed.TotalSeconds:F1} s.");
+        var (redirectBatch, _) = new UnreviewedFeed("0|6|10|14", "redirects", null).Read(site, 15, CancellationToken.None);
+        var redirectInfo = site.Query("action=query&prop=info&pageids=" +
+            string.Join("|", redirectBatch.Select(item => (long)item.Attribute("pageid")))).Descendants("page").ToArray();
+        Require(redirectBatch.Length > 0 && redirectInfo.Length == redirectBatch.Length &&
+            redirectInfo.All(page => page.Attribute("redirect") != null), "Redirect-only feed returns only redirects");
+
         var page = new SweepNetPage(site, "C-Block");
         if (!page.LoadRevision(-1) || page.stable == null || page.curr == null)
             throw new Exception("Live history is missing stable and current revisions");
@@ -320,6 +337,45 @@ internal static class Program
 
         if (verifyUi)
             TestUi(site);
+    }
+
+    private static void TestUnreviewedFeed()
+    {
+        using var site = new MediaWikiSite("https://test.invalid/wiki/w/api.php", new UnreviewedFixture());
+        site.Discover();
+        var feed = new UnreviewedFeed("0|10", "redirects", "A name");
+        var first = feed.Read(site, 2, CancellationToken.None);
+        var second = feed.Read(site, 2, CancellationToken.None);
+        var last = feed.Read(site, 2, CancellationToken.None);
+        Require(!first.Finished && !second.Finished && last.Finished &&
+            first.Items.Concat(second.Items).Concat(last.Items).Select(row => (string)row.Attribute("title"))
+                .SequenceEqual(["A name", "Template:B", "C", "Template:D", "E"]), "Independent namespace cursors merge alphabetically");
+    }
+
+    private sealed class UnreviewedFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response;
+            if (query["meta"] == "siteinfo")
+                response = "<query><general/></query>";
+            else
+            {
+                Require(query["list"] == "unreviewedpages" && query["urfilterredir"] == "redirects" && query["urlimit"] == "2",
+                    "Namespace queries retain the redirects filter and page limit");
+                response = (query["urnamespace"], query.GetValues("urstart")?.SingleOrDefault()) switch
+                {
+                    ("0", "A_name") => "<continue urstart='E' continue='-||'/><query><unreviewedpages>" +
+                        "<p ns='0' title='A name'/><p ns='0' title='C'/></unreviewedpages></query>",
+                    ("10", "A_name") => "<query><unreviewedpages><p ns='10' title='Template:B'/>" +
+                        "<p ns='10' title='Template:D'/></unreviewedpages></query>",
+                    ("0", "E") => "<query><unreviewedpages><p ns='0' title='E'/></unreviewedpages></query>",
+                    _ => throw new Exception("Unexpected unreviewed namespace or continuation")
+                };
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
     }
 
     private static void CheckReportedEditComment(MediaWikiSite site)
@@ -539,7 +595,7 @@ internal static class Program
                     sidebar.Bottom == sidebar.Parent.ClientSize.Height &&
                     toolbar.Parent.Parent == surface.Parent && toolbar.Parent.Bottom == surface.Top &&
                     review.Width >= 37 && review.Height >= 34 &&
-                    toolbar.Items.OfType<ToolStripLabel>().Any(label => label.Text == "Проверка") &&
+                    toolbar.Items.OfType<ToolStripLabel>().Count() == 0 &&
                     !Field<ToolStrip>(form, "revs_tool_panel").Visible,
                     $"Workspace is compressed at {form.DeviceDpi} DPI: diff {surface.Size}, list {sidebar.Size}, workspace {workspace.Size}, button {review.Size}.");
                 CheckCommandLayout(form, toolbar, sidebar);
@@ -765,12 +821,14 @@ internal static class Program
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
         RequireFeedRow(settings, restart, age, size);
-        Require(toolbar.Items.Count == 6 && toolbar.Items[0] is ToolStripLabel && comparison.Owner != toolbar &&
+        Require(toolbar.Items.Count == 5 && comparison.Owner != toolbar &&
             comparison.Available && comparison.Visible, "Only the review group is centered, with the diff control separate");
         Require(versions.Height == comparison.Height && versions.Bounds.Top == comparison.Bounds.Top,
             "Versions matches the height and alignment of the adjacent buttons");
         RequireCenteredReview(toolbar);
         RequireSeparateActionRows(form, toolbar);
+        CheckToolStripIcons(toolbar);
+        CheckToolStripIcons(comparison.Owner);
         if (!SystemInformation.HighContrast)
         {
             using var image = new Bitmap(toolbar.Width, toolbar.Height);
@@ -849,6 +907,30 @@ internal static class Program
             $"The review group is centered: [{left}, {right}] in {toolbar.Parent.ClientSize.Width}.");
     }
 
+    private static void CheckToolStripIcons(ToolStrip toolbar)
+    {
+        if (SystemInformation.HighContrast)
+            return;
+        foreach (var button in toolbar.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow))
+        {
+            using var bitmap = new Bitmap(button.Width, button.Height);
+            bitmap.SetResolution(toolbar.DeviceDpi, toolbar.DeviceDpi);
+            using var graphics = Graphics.FromImage(bitmap);
+            graphics.Clear(Color.Magenta);
+            var bounds = new Rectangle(Point.Empty, bitmap.Size);
+            toolbar.Renderer.DrawItemText(new ToolStripItemTextRenderEventArgs(
+                graphics, button, button.Text, bounds, Color.Magenta, toolbar.Font, TextFormatFlags.Default));
+            Point[] pixels = (from y in Enumerable.Range(0, bitmap.Height)
+                              from x in Enumerable.Range(0, bitmap.Width)
+                              let color = bitmap.GetPixel(x, y)
+                              where Math.Abs(color.R - 255) + color.G + Math.Abs(color.B - 255) > 85
+                              select new Point(x, y)).ToArray();
+            Require(pixels.Length > 4 && Math.Abs(pixels.Min(p => p.X) + pixels.Max(p => p.X) + 1 - bitmap.Width) <= 4 &&
+                Math.Abs(pixels.Min(p => p.Y) + pixels.Max(p => p.Y) + 1 - bitmap.Height) <= 4,
+                $"{button.Name} has centered ink within {bitmap.Size} at {toolbar.DeviceDpi} DPI.");
+        }
+    }
+
     private static void CheckCompactLayout(MainForm form, ToolStrip toolbar, Control sidebar)
     {
         form.WindowState = FormWindowState.Normal;
@@ -865,6 +947,8 @@ internal static class Program
         form.PerformLayout();
         RequireCenteredReview(toolbar);
         RequireSeparateActionRows(form, toolbar);
+        CheckToolStripIcons(toolbar);
+        CheckToolStripIcons(Field<ToolStrip>(form, "viewTools"));
 
         var visibility = Field<ToolStripButton>(form, "feedVisibility");
         var ageVisibility = Field<CheckBox>(form, "feedAgeVisibility");
@@ -922,9 +1006,10 @@ internal static class Program
                     document.querySelector('.sweep-summary .sweep-user-link') &&
                     document.querySelector('.sweep-authors tbody a[data-sweep-user]') &&
                     getComputedStyle(document.querySelector('.sweep-authors thead th')).fontWeight === '700' &&
+                    getComputedStyle(document.querySelector('.sweep-author-name')).whiteSpace === 'nowrap' &&
                     ['count', 'date', 'block'].every(column => ['th', 'td'].every(tag => {
                         const cell = document.querySelector('.sweep-authors ' + tag + '.sweep-author-' + column);
-                        return cell && getComputedStyle(cell).textAlign === 'center';
+                        return cell && getComputedStyle(cell).textAlign === (column === 'block' ? 'center' : 'right');
                     })))
                 """ });
             if (table == "true")
@@ -934,6 +1019,32 @@ internal static class Program
                 using var graphics = Graphics.FromImage(bitmap);
                 toolbar.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, toggle));
                 Require(bitmap.GetPixel(3, 3).A == 255, "Active button uses solid fill");
+                var roleFixture = new AuthorsRequestResult
+                {
+                    page = form.current_revision.page,
+                    items = [new AuthorsRequestResultItem { user = "Example long user name", groups = ["user", "bot", "autoreview", "engineer"] }]
+                };
+                string html = System.Text.Json.JsonSerializer.Serialize(AuthorsRequests.MakeUpTable(roleFixture));
+                await (Task<string>)evaluate.Invoke(viewer, new object[] { "sweepNetAuthors(" + html + ", false)" });
+                string folded = await (Task<string>)evaluate.Invoke(viewer, new object[] { """
+                    (() => {
+                        const root = document.querySelector('.sweep-summary');
+                        const authors = root.querySelector('.sweep-authors');
+                        const comments = root.querySelector('.sweep-comments');
+                        const colors = new Set([...authors.querySelectorAll('.sweep-user-group')]
+                            .map(badge => getComputedStyle(badge).backgroundColor));
+                        const toggle = details => details.querySelector(':scope > summary').click();
+                        if (comments) toggle(comments);
+                        if (!authors.open || !root.open || comments?.open) return false;
+                        toggle(authors);
+                        if (authors.open || !root.open) return false;
+                        toggle(root);
+                        if (root.open) return false;
+                        toggle(root);
+                        return root.open && !authors.open && !comments?.open && colors.size === 4;
+                    })()
+                    """ });
+                Require(folded == "true", "Summary and subsections fold independently and all four role colors render");
                 toggle.PerformClick();
                 return;
             }
@@ -985,6 +1096,7 @@ internal static class Program
         Require(toolbarButton.Checked && !leftPanel.Panel1Collapsed && list.Items.Count == 3 &&
             form.curr2a.revision == earlier && form.curr2b.revision == latest &&
             !Field<ToolStripButton>(form, "p_next").Enabled, "Show all unreviewed changes on opening history");
+        CheckToolStripIcons(group.Owner);
 
         var preview = Field<ToolStripButton>(form, "d_view");
         var compare = Field<ToolStripButton>(form, "d_diff");

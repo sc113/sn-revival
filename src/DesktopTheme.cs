@@ -87,7 +87,7 @@ namespace sweepnet
                     graphics.DrawLines(pen, new PointF[] { new(3.5f, 13.5f), new(3.5f, 10.5f), new(6.5f, 10.5f) });
                     break;
                 case FeedIcon.Play:
-                    graphics.FillPolygon(brush, new PointF[] { new(4.5f, 2.5f), new(13, 8), new(4.5f, 13.5f) });
+                    graphics.FillPolygon(brush, new PointF[] { new(3.75f, 2.5f), new(12.25f, 8), new(3.75f, 13.5f) });
                     break;
                 case FeedIcon.Pause:
                     graphics.FillRectangle(brush, 5, 3, 2, 10);
@@ -156,6 +156,10 @@ namespace sweepnet
 
         private sealed class GlyphRenderer(bool isReviewStrip) : ToolStripProfessionalRenderer(new ToolColors())
         {
+            private const TextFormatFlags GlyphFormat = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                TextFormatFlags.SingleLine;
+            private readonly Dictionary<(string Symbol, int Dpi), Rectangle> glyphBounds = new();
+
             protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
             {
                 base.OnRenderToolStripBackground(e);
@@ -231,9 +235,43 @@ namespace sweepnet
                     e.Item is ToolStripButton { Checked: true })
                     symbol = "−";
                 Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
-                TextRenderer.DrawText(e.Graphics, symbol, char.IsSurrogatePair(symbol, 0) ? EmojiFont : SymbolFont,
-                    new Rectangle(Point.Empty, e.Item.Size), color,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                Font font = char.IsSurrogatePair(symbol, 0) ? EmojiFont : SymbolFont;
+                var key = (symbol, e.ToolStrip.DeviceDpi);
+                if (!glyphBounds.TryGetValue(key, out Rectangle ink))
+                {
+                    ink = MeasureGlyph(e.Graphics, symbol, font);
+                    glyphBounds.Add(key, ink);
+                }
+                var origin = new Point((e.Item.Width - ink.Width) / 2 - ink.Left, (e.Item.Height - ink.Height) / 2 - ink.Top);
+                TextRenderer.DrawText(e.Graphics, symbol, font, origin, color, GlyphFormat);
+            }
+
+            private static Rectangle MeasureGlyph(Graphics graphics, string symbol, Font font)
+            {
+                int size = Math.Max(40, (int)Math.Ceiling(font.SizeInPoints * graphics.DpiX / 72) * 3);
+                using var bitmap = new Bitmap(size, size);
+                bitmap.SetResolution(graphics.DpiX, graphics.DpiY);
+                using (Graphics sample = Graphics.FromImage(bitmap))
+                {
+                    sample.Clear(Color.White);
+                    TextRenderer.DrawText(sample, symbol, font, new Point(4, 4), Color.Black, GlyphFormat);
+                }
+
+                int left = size, right = -1, top = size, bottom = -1;
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    Color pixel = bitmap.GetPixel(x, y);
+                    if (pixel.R + pixel.G + pixel.B > 720)
+                        continue;
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                    top = Math.Min(top, y);
+                    bottom = Math.Max(bottom, y);
+                }
+                return right >= left
+                    ? Rectangle.FromLTRB(left - 4, top - 4, right - 3, bottom - 3)
+                    : new Rectangle(Point.Empty, TextRenderer.MeasureText(graphics, symbol, font, Size.Empty, GlyphFormat));
             }
         }
 

@@ -104,17 +104,19 @@ namespace sweepnet
 
         public static string MakeUpTable(AuthorsRequestResult result)
         {
+            var table = new StringBuilder("<details class=\"sweep-authors\" open><summary class=\"sweep-fold\">")
+                .Append(SafeLabel("Editor details")).Append("</summary>");
             if (result?.items == null || result.error)
-                return "<p class=\"sweep-authors-note\">" + SafeLabel("Could not load editor details.") + "</p>";
+                return table.Append("<p class=\"sweep-authors-note\">").Append(SafeLabel("Could not load editor details."))
+                    .Append("</p></details>").ToString();
             if (result.items.Count == 0)
-                return "<p class=\"sweep-authors-note\">" + SafeLabel("No registered editors to display.") + "</p>";
+                return table.Append("<p class=\"sweep-authors-note\">").Append(SafeLabel("No registered editors to display."))
+                    .Append("</p></details>").ToString();
 
-            var table = new StringBuilder("<section class=\"sweep-authors\"><h2>")
-                .Append(SafeLabel("Editor details"))
-                .Append("</h2><div class=\"sweep-authors-grid\"><table><thead><tr>");
+            table.Append("<div class=\"sweep-authors-grid\"><table><thead><tr>");
             foreach (var (column, style) in new[]
             {
-                ("User", ""), ("Edit count", "sweep-author-count"), ("Registered", "sweep-author-date"),
+                ("User", "sweep-author-name"), ("Edit count", "sweep-author-count"), ("Registered", "sweep-author-date"),
                 ("User groups", ""), ("Block status", "sweep-author-block")
             })
                 table.Append("<th scope=\"col\" class=\"").Append(style).Append("\">").Append(SafeLabel(column)).Append("</th>");
@@ -125,24 +127,33 @@ namespace sweepnet
                 string date = DateTimeOffset.TryParse(item.timestamp, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out DateTimeOffset registered)
                     ? registered.UtcDateTime.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "—";
-                table.Append("<tr><th scope=\"row\">").Append(WBcallback.UserLink(result.page.Site, item.user))
+                table.Append("<tr><th scope=\"row\" class=\"sweep-author-name\">").Append(WBcallback.UserLink(result.page.Site, item.user))
                     .Append("</th><td class=\"sweep-author-count\">").Append(item.edits.ToString("N0", CultureInfo.CurrentCulture))
                     .Append("</td><td class=\"sweep-author-date\">").Append(date)
                     .Append("</td><td><span class=\"sweep-user-groups\">");
                 if (item.groups.Count == 0)
                     table.Append("<span class=\"sweep-author-empty\">—</span>");
                 foreach (string group in item.groups)
-                    table.Append("<span class=\"sweep-user-group\">")
+                    table.Append("<span class=\"sweep-user-group").Append(GroupStyle(group)).Append("\">")
                         .Append(SafeLabel(GroupLabel(group))).Append("</span>");
                 table.Append("</span></td><td class=\"sweep-author-block\"><span class=\"")
                     .Append(item.banned ? "sweep-user-blocked" : "sweep-user-clear").Append("\">")
                     .Append(SafeLabel(item.banned ? "Blocked" : "Clear of blocks"))
                     .Append("</span></td></tr>");
             }
-            return table.Append("</tbody></table></div></section>").ToString();
+            return table.Append("</tbody></table></div></details>").ToString();
         }
 
         private static string SafeLabel(string text) => Tools.HtmlEncode(text.T());
+
+        private static string GroupStyle(string group) => group switch
+        {
+            "bot" or "flood" => " sweep-group-bot",
+            "editor" or "patroller" or "autoreview" or "autopatrolled" or "reviewer" or "rollbacker" => " sweep-group-review",
+            "sysop" or "bureaucrat" or "engineer" or "interface-admin" or "checkuser" or "oversight" or "steward" =>
+                " sweep-group-admin",
+            _ => ""
+        };
 
         private static string GroupLabel(string group) => group switch
         {
@@ -151,6 +162,8 @@ namespace sweepnet
             "autoreview" or "autopatrolled" => "Autopatrolled",
             "bot" => "Bot",
             "bureaucrat" => "Bureaucrat",
+            "engineer" => "Engineer",
+            "interface-admin" => "Interface administrator",
             "rollbacker" => "Rollbacker",
             "temp" => "Temporary account",
             "uploader" => "File uploader",

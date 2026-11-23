@@ -25,6 +25,7 @@ namespace sweepnet
         private CancellationTokenSource feedCancellation;
         private string continuation;
         private string feedQuery;
+        private UnreviewedFeed unreviewedFeed;
         private bool feedFinished;
         public volatile bool updating;
         public DiffCache dc;
@@ -240,6 +241,7 @@ namespace sweepnet
         {
             continuation = null;
             feedQuery = null;
+            unreviewedFeed = null;
             feedFinished = false;
             updating = false;
             events.Clear();
@@ -287,10 +289,9 @@ namespace sweepnet
                         backgr, fin, thr);
                     return true;
                 case WorkMode.UnreviewedArticles:
-                    UpdateFeed("unreviewedpages", "p", _ => "&urnamespace=" + ns + "&urfilterlevel=0&urfilterredir=" +
-                        redir + "&urlimit=" + count_p + (StreamConfig.GetSubmode_2() == 1
-                        ? "&urstart=" + MediaWikiSite.Encode(StreamConfig.GetStart_2().Trim().Replace(' ', '_')) : ""),
-                        backgr, fin, thr);
+                    var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
+                        StreamConfig.GetSubmode_2() == 1 ? StreamConfig.GetStart_2() : null);
+                    UpdateFeed(token => feed.Read(mysite, count_p, token), backgr, fin, thr);
                     return true;
                 case WorkMode.Contribution:
                     UpdateFeed("usercontribs", "item", _ => "&ucuser=" + MediaWikiSite.Encode(StreamConfig.GetUser()) +
@@ -353,7 +354,41 @@ namespace sweepnet
             return value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         }
 
-        private void UpdateFeed(string module, string itemName, Func<CancellationToken, string> query, bool background, bool finish, bool threaded)
+        private void UpdateFeed(string module, string itemName, Func<CancellationToken, string> query,
+            bool background, bool finish, bool threaded)
+        {
+            UpdateFeed(token =>
+            {
+                string baseQuery = feedQuery ?? query(token);
+                string parameters = baseQuery;
+                if (module == "oldreviewedpages" && continuation != null)
+                {
+                    // FlaggedRevs sends orstart in its continuation parameters.
+                    int from = parameters.IndexOf("&orstart=", StringComparison.Ordinal);
+                    if (from >= 0)
+                    {
+                        int next = parameters.IndexOf('&', from + 1);
+                        parameters = next < 0 ? parameters[..from] : parameters.Remove(from, next - from);
+                    }
+                }
+                XElement response = mysite.Query("action=query&list=" + module + parameters + continuation, token);
+                XElement items = response.Element("query")?.Element(module);
+                if (items == null)
+                    throw new InvalidOperationException("MediaWiki did not return the requested list.");
+                lock (list.list)
+                {
+                    token.ThrowIfCancellationRequested();
+                    feedQuery = baseQuery;
+                    string next = MediaWikiSite.ContinueWith(response);
+                    bool finished = next == null || next == continuation;
+                    continuation = next;
+                    return (items.Elements(itemName).ToArray(), finished);
+                }
+            }, background, finish, threaded);
+        }
+
+        private void UpdateFeed(Func<CancellationToken, (XElement[] Items, bool Finished)> read,
+            bool background, bool finish, bool threaded)
         {
             updating = true;
             var cancellation = new CancellationTokenSource();
@@ -362,39 +397,17 @@ namespace sweepnet
             {
                 try
                 {
-                    string baseQuery = feedQuery ?? query(cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
                     var added = new List<Element>();
                     while (!feedFinished && added.Count == 0)
                     {
-                        string parameters = baseQuery;
-                        if (continuation != null)
-                        {
-                            // FlaggedRevs uses its start parameters as continuation fields.
-                            string start = module == "oldreviewedpages" ? "&orstart=" : "&urstart=";
-                            int from = module == "usercontribs" ? -1 : parameters.IndexOf(start, StringComparison.Ordinal);
-                            if (from >= 0)
-                            {
-                                int next = parameters.IndexOf('&', from + 1);
-                                parameters = next < 0 ? parameters.Substring(0, from) : parameters.Remove(from, next - from);
-                            }
-                        }
-
-                        XElement response = mysite.Query("action=query&list=" + module + parameters + continuation, cancellation.Token);
-                        cancellation.Token.ThrowIfCancellationRequested();
-                        XElement items = response.Element("query")?.Element(module);
-                        if (items == null)
-                            throw new InvalidOperationException("MediaWiki did not return the requested list.");
-
-                        string nextContinuation = MediaWikiSite.ContinueWith(response);
+                        var (items, finished) = read(cancellation.Token);
                         lock (list.list)
                         {
                             cancellation.Token.ThrowIfCancellationRequested();
-                            feedQuery = baseQuery;
-                            feedFinished = nextContinuation == null || nextContinuation == continuation;
-                            continuation = nextContinuation;
+                            feedFinished = finished;
 
-                            foreach (XElement item in items.Elements(itemName))
+                            foreach (XElement item in items)
                             {
                                 string title = (string)item.Attribute("title");
                                 long revision = (long?)item.Attribute("revid") ?? 0;
@@ -434,6 +447,11 @@ namespace sweepnet
                     }
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                catch (OperationCanceledException)
+                {
+                    if (!cancellation.IsCancellationRequested)
+                        NewEvent("feed-error:" + "The wiki took too long to load the feed. Restart the feed to try again.".T());
+                }
                 catch (Exception error)
                 {
                     if (!cancellation.IsCancellationRequested)

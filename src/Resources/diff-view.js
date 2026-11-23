@@ -5,27 +5,35 @@
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
         .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
             background: #eff5ff; border: 1px solid #cfdef1; border-left: 4px solid #245bae; border-radius: 6px; }
-        .sweep-page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-            gap: 8px 12px; margin-bottom: 10px; }
-        .sweep-page-heading h1 { flex: 1 1 12em; min-width: 0; margin: 0; color: #183b76;
+        .sweep-fold { display: flex; align-items: center; gap: 10px; list-style: none; padding: 3px 5px;
+            cursor: pointer; color: #183b76; font-weight: 700; border-radius: 4px; }
+        .sweep-fold::-webkit-details-marker { display: none; }
+        .sweep-fold::before { content: ""; flex: 0 0 auto; width: .4em; height: .4em; margin: 0 .2em;
+            border: solid #4871a4; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+        details[open] > .sweep-fold::before { transform: translateY(-.1em) rotate(45deg); }
+        .sweep-fold:hover { background: #e3edfc; }
+        .sweep-fold:focus-visible { outline: 2px solid #245bae; outline-offset: 1px; }
+        .sweep-summary[open] > .sweep-page-heading { margin-bottom: 7px; }
+        .sweep-page-heading h1 { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
+            gap: 5px 12px; flex: 1; min-width: 0; margin: 0; color: #183b76;
             font-size: 1.3em; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+        .sweep-page-heading h1 > span:first-child { min-width: 0; }
         .sweep-size { border-radius: 6px; padding: 3px 9px; background: #e1ebf9; color: #245185;
-            white-space: nowrap; font-size: .88em; font-weight: 700; font-variant-numeric: tabular-nums; }
+            white-space: nowrap; font-size: .7em; font-weight: 700; font-variant-numeric: tabular-nums; }
         .sweep-size.added { background: #def2e8; color: #17603e; }
         .sweep-size.removed { background: #f7e3e8; color: #8f2d43; }
         .sweep-summary a.sweep-user-link { color: #174d91; text-decoration: underline; text-underline-offset: .14em; }
         .sweep-summary-mode { color: #4c5c6f; font-weight: 600; }
         .sweep-summary div { float: none; }
         .sweep-versions { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 7px; font-size: .92em; }
-        .sweep-comments { margin-top: 12px; padding-top: 8px; border-top: 1px solid #cfdef1; }
+        .sweep-comments { margin-top: 12px; padding-top: 5px; border-top: 1px solid #cfdef1; }
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
         .sweep-comment + .sweep-comment { margin-top: 4px; }
         #authors:empty { display: none; }
-        .sweep-authors { margin-top: 16px; }
-        .sweep-authors h2 { color: #183b76; font-size: 1em; margin: 0 0 8px; }
-        .sweep-authors-grid { overflow-x: auto; background: #fff; border: 1px solid #cfdef1; border-radius: 7px; }
-        .sweep-authors table { width: 100%; min-width: 485px; table-layout: auto; border-collapse: collapse;
+        .sweep-authors { margin-top: 12px; }
+        .sweep-authors-grid { margin-top: 5px; overflow-x: auto; background: #fff; border: 1px solid #cfdef1; border-radius: 7px; }
+        .sweep-authors table { width: 100%; table-layout: auto; border-collapse: collapse;
             color: #243851; font-size: .88em; padding: 0; }
         .sweep-authors :is(th, td) { padding: 8px 10px; height: auto; text-align: left; vertical-align: middle; }
         .sweep-authors thead th { background: #e4eefb; color: #183b76; font-weight: 700; }
@@ -33,12 +41,17 @@
         .sweep-authors tbody th { font-weight: 650; }
         .sweep-authors tbody tr:nth-child(even) { background: #f6f9fe; }
         .sweep-author-count, .sweep-author-date { font-variant-numeric: tabular-nums; }
-        .sweep-authors :is(.sweep-author-count, .sweep-author-date, .sweep-author-block) {
-            text-align: center; white-space: nowrap; }
+        .sweep-authors :is(.sweep-author-name, .sweep-author-count, .sweep-author-date, .sweep-author-block) {
+            width: 1%; white-space: nowrap; }
+        .sweep-authors :is(.sweep-author-count, .sweep-author-date) { text-align: right; }
+        .sweep-authors .sweep-author-block { text-align: center; }
         .sweep-user-groups { display: flex; flex-wrap: wrap; gap: 4px; }
         .sweep-user-group, .sweep-user-blocked, .sweep-user-clear { border-radius: 5px; padding: 2px 6px;
             font-weight: 600; white-space: nowrap; }
-        .sweep-user-group { color: #234f8d; background: #e5effb; }
+        .sweep-user-group { color: #234f8d; background: #e5effb; font-size: .9em; }
+        .sweep-group-bot { color: #48576a; background: #edf0f4; }
+        .sweep-group-review { color: #633b92; background: #efe6fa; }
+        .sweep-group-admin { color: #734a13; background: #f9edd9; box-shadow: inset 0 0 0 1px #e8d6b4; }
         .sweep-user-blocked { color: #8a263a; background: #fcebed; }
         .sweep-user-clear { color: #1d6544; background: #e7f5ed; }
         .sweep-author-empty, .sweep-authors-note { color: #4c5c6f; }
@@ -66,8 +79,9 @@
         .diff-marker .sweep-move:hover, .diff-marker .sweep-move:focus-visible { outline: 2px solid #245bae; }
         .sweep-move-target > td { box-shadow: inset 0 0 0 2px #477ac5; }
         .sweep-edit { display: none; font: inherit; cursor: pointer; }
-        .sweep-editable .sweep-edit { display: inline-block; float: right; margin-left: 8px;
-            border-radius: 5px; padding: 2px 8px; color: #245bae; background: #fff;
+        .sweep-editable .sweep-edit { display: inline-grid; place-items: center; float: right; margin-left: 8px;
+            width: 2em; height: 1.65em; font: 1em/1 "Segoe UI Symbol", sans-serif;
+            border-radius: 5px; padding: 0; color: #245bae; background: #fff;
             border: 1px solid #cfdae8; text-decoration: none; opacity: .45; }
         td:hover .sweep-edit, .sweep-edit:focus { opacity: 1; }
         .sweep-editable .sweep-line-editing > :is(.sweep-edit, .sweep-line-source) { display: none; }
@@ -114,7 +128,13 @@
     };
 
     window.sweepNetAuthors = (content, scrollTop) => {
-        if (authors()) authors().innerHTML = content;
+        const container = authors();
+        if (container) {
+            const wasOpen = container.querySelector('details')?.open;
+            container.innerHTML = content;
+            const details = container.querySelector('details');
+            if (details && wasOpen !== undefined) details.open = wasOpen;
+        }
         if (scrollTop) window.scrollTo(0, 0);
     };
 

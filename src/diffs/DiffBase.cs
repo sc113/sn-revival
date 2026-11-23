@@ -127,13 +127,13 @@ namespace sweepnet
         }
         internal static string PageMessage(string title, string message) =>
             "<html><body>" + SummaryHeading(title, null) + "<p>" +
-            HttpUtility.HtmlEncode(message) + "</p></section></body></html>";
+            HttpUtility.HtmlEncode(message) + "</p></details></body></html>";
 
         private static StringBuilder SummaryHeading(string title, int? size, bool isDelta = true)
         {
-            var html = new StringBuilder("<section class=\"sweep-summary\" aria-labelledby=\"sweep-title\">")
-                .Append("<header class=\"sweep-page-heading\"><h1 id=\"sweep-title\">")
-                .Append(HttpUtility.HtmlEncode(title.Replace('_', ' '))).Append("</h1>");
+            var html = new StringBuilder("<details class=\"sweep-summary\" open>")
+                .Append("<summary class=\"sweep-fold sweep-page-heading\"><h1><span id=\"sweep-title\">")
+                .Append(HttpUtility.HtmlEncode(title.Replace('_', ' '))).Append("</span>");
             if (size is int bytes)
             {
                 string badgeStyle = isDelta && bytes > 0 ? " added" : isDelta && bytes < 0 ? " removed" : "";
@@ -143,7 +143,7 @@ namespace sweepnet
                     .Append("\">").Append(HttpUtility.HtmlEncode(string.Format("{0} bytes".T(), formatted)))
                     .Append("</span>");
             }
-            return html.Append("</header>");
+            return html.Append("</h1></summary>");
         }
 
         private static string PageSummary(SweepNetPage page, long first, long last, int sizeDelta, bool fullText = false)
@@ -161,7 +161,7 @@ namespace sweepnet
                 .Append(VersionTime("Current revision", page.curr))
                 .Append("</div>");
             AppendEditComments(result, page, first, last);
-            return result.Append("<div id=\"authors\"></div></section>").ToString();
+            return result.Append("<div id=\"authors\"></div></details>").ToString();
         }
 
         private static string RevisionSummary(SweepNetPage page, string title, WikiRevision from, WikiRevision to)
@@ -174,7 +174,7 @@ namespace sweepnet
                 result.Append(RevisionDetails(page.Site, "Later revision", to));
             result.Append("</div>");
             AppendEditComments(result, page, to == null ? from.revid : from.revid + 1, to?.revid ?? from.revid);
-            return result.Append("<div id=\"authors\"></div></section>").ToString();
+            return result.Append("<div id=\"authors\"></div></details>").ToString();
         }
 
         private static void AppendEditComments(StringBuilder html, SweepNetPage page, long first, long last)
@@ -185,9 +185,9 @@ namespace sweepnet
             if (comments.Length == 0)
                 return;
 
-            html.Append("<div class=\"sweep-comments\"><strong>")
+            html.Append("<details class=\"sweep-comments\" open><summary class=\"sweep-fold\">")
                 .Append(HttpUtility.HtmlEncode((comments.Length == 1 ? "Summary" : "Edit summaries").T()))
-                .Append("</strong><ul>");
+                .Append("</summary><ul>");
             foreach (var (revision, comment) in comments)
             {
                 html.Append("<li class=\"sweep-comment\" data-comment-revision=\"").Append(revision.revid).Append("\">");
@@ -195,7 +195,7 @@ namespace sweepnet
                     html.Append("<strong>").Append(WBcallback.UserLink(page.Site, revision.user)).Append("</strong> ");
                 html.Append(HttpUtility.HtmlEncode(comment)).Append("</li>");
             }
-            html.Append("</ul></div>");
+            html.Append("</ul></details>");
         }
 
         private static string EditComment(string comment)

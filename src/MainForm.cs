@@ -49,7 +49,6 @@ namespace sweepnet
         bool started = false;
         private volatile bool closing;
         private readonly GlobalMouseHandler mouseHandler = new();
-        private ToolStripLabel reviewCaption;
         private ToolStrip viewTools;
         private ToolStripLabel articleCaption;
         private ToolStripLabel infoCaption;
@@ -336,9 +335,8 @@ namespace sweepnet
         private void ConfigureToolbar()
         {
             pages_tool_panel.Items.Clear();
-            reviewCaption = CreateGroupLabel("Review tools");
-            reviewCaption.ForeColor = Color.FromArgb(24, 59, 118);
-            pages_tool_panel.Items.AddRange([reviewCaption, back_article_button, review_button,
+            pages_tool_panel.AccessibleName = T("Review tools");
+            pages_tool_panel.Items.AddRange([back_article_button, review_button,
                 next_article_button, cancel_button, reject_button]);
             pages_tool_panel.CanOverflow = false;
             pages_tool_panel.Padding = new Padding(5, 0, 5, 0);
@@ -448,7 +446,6 @@ namespace sweepnet
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
             int ideal = pages_tool_panel.LogicalToDeviceUnits(41);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
-            reviewCaption.Available = width >= overhead + ideal * buttons.Length + CommandWidth(reviewCaption);
             int buttonWidth = Math.Min(ideal, Math.Max(1, (width - overhead) / buttons.Length));
             foreach (var button in buttons)
                 button.Width = buttonWidth;

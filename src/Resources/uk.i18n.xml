@@ -311,6 +311,7 @@
   <phrase><orig>Resume feed</orig><new>Продовжити потік</new></phrase>
   <phrase><orig>Pause feed</orig><new>Призупинити потік</new></phrase>
   <phrase><orig>Refresh feed</orig><new>Оновити потік</new></phrase>
+  <phrase><orig>The wiki took too long to load the feed. Restart the feed to try again.</orig><new>Вікі не відповіла вчасно. Щоб повторити запит, перезапустіть потік.</new></phrase>
   <phrase><orig>Toggle page list</orig><new>Показати або приховати список сторінок</new></phrase>
   <phrase><orig>Desktop tool for reviewing edits in MediaWiki (FlaggedRevs).</orig><new>Програма для патрулювання редагувань MediaWiki з розширенням FlaggedRevs.</new></phrase>
   <phrase><orig>Source code on GitHub</orig><new>Початковий код на GitHub</new></phrase>
@@ -401,6 +402,8 @@
   <phrase><orig>Edit count</orig><new>Редагувань</new></phrase>
   <phrase><orig>Registered</orig><new>Зареєстровано</new></phrase>
   <phrase><orig>User groups</orig><new>Групи</new></phrase>
+  <phrase><orig>Engineer</orig><new>Інженер</new></phrase>
+  <phrase><orig>Interface administrator</orig><new>Адміністратор інтерфейсу</new></phrase>
   <phrase><orig>Block status</orig><new>Блокування</new></phrase>
   <phrase><orig>Blocked</orig><new>Заблоковано</new></phrase>
   <phrase><orig>Clear of blocks</orig><new>Немає</new></phrase>
