@@ -1,0 +1,176 @@
+using System;
+using System.IO;
+using System.ComponentModel;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace sweepnet
+{
+    internal sealed class DiffSurface : Panel
+    {
+        private const string Host = "https://sweepnet.invalid/";
+        private readonly WebView2 view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
+        private readonly string script;
+        private string document = "";
+        private string address = "";
+        private string ready = "";
+        private string nonce = "";
+        private bool started;
+
+        public event EventHandler DocumentReady;
+        public event Action<string, string, bool> LinkCheck;
+        public event Action<JsonElement> EditRequested;
+        public event Action<Keys> ShortcutPressed;
+        public bool IsEditing { get; private set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string WikiOrigin { get; set; } = "";
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public string DocumentText
+        {
+            set
+            {
+                document = value ?? "";
+                IsEditing = false;
+                if (view.CoreWebView2 != null)
+                    Render();
+            }
+        }
+
+        public DiffSurface()
+        {
+            using var source = typeof(DiffSurface).Assembly.GetManifestResourceStream("sweepnet.diff-view.js");
+            using var reader = new StreamReader(source);
+            script = reader.ReadToEnd();
+            Controls.Add(view);
+            view.DefaultBackgroundColor = DesktopTheme.Surface;
+            view.Visible = false;
+        }
+
+        public async Task InitializeAsync()
+        {
+            if (started)
+                return;
+            started = true;
+            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Sweep-Net", "WebView2");
+            CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
+            await view.EnsureCoreWebView2Async(environment);
+
+            var browser = view.CoreWebView2;
+            browser.Settings.AreDefaultContextMenusEnabled = false;
+            browser.Settings.AreDevToolsEnabled = false;
+            browser.Settings.AreHostObjectsAllowed = false;
+            browser.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            browser.Settings.IsGeneralAutofillEnabled = false;
+            browser.Settings.IsPasswordAutosaveEnabled = false;
+            browser.NavigationStarting += (_, e) => e.Cancel = !string.Equals(e.Uri, address, StringComparison.Ordinal);
+            browser.FrameNavigationStarting += (_, e) => e.Cancel = true;
+            browser.NewWindowRequested += (_, e) => e.Handled = true;
+            browser.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+            browser.DownloadStarting += (_, e) => e.Cancel = true;
+            browser.AddWebResourceRequestedFilter(Host + "*", CoreWebView2WebResourceContext.Document);
+            browser.WebResourceRequested += (_, e) =>
+            {
+                if (e.Request.Uri != address)
+                {
+                    e.Response = environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+                    return;
+                }
+
+                string html = document.Contains("</body>", StringComparison.OrdinalIgnoreCase)
+                    ? document.Insert(document.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase),
+                        "<script nonce=\"" + nonce + "\">" + script + "</script>")
+                    : document + "<script nonce=\"" + nonce + "\">" + script + "</script>";
+                byte[] bytes = Encoding.UTF8.GetBytes(html);
+                string origin = Uri.TryCreate(WikiOrigin, UriKind.Absolute, out Uri wiki) && wiki.Scheme == "https"
+                    ? " " + wiki.GetLeftPart(UriPartial.Authority) : "";
+                e.Response = environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
+                    "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n" +
+                    "Content-Security-Policy: default-src 'none'; script-src 'nonce-" + nonce +
+                    "'; style-src 'unsafe-inline'; img-src data: https://upload.wikimedia.org" + origin +
+                    "; frame-ancestors 'none'; form-action 'none'\r\n");
+            };
+            browser.NavigationCompleted += (_, e) =>
+            {
+                if (!e.IsSuccess || !string.Equals(view.Source?.AbsoluteUri, address, StringComparison.Ordinal))
+                    return;
+                ready = address;
+                DocumentReady?.Invoke(this, EventArgs.Empty);
+            };
+            browser.WebMessageReceived += OnMessage;
+            view.Visible = true;
+            Render();
+        }
+
+        private void Render()
+        {
+            ready = "";
+            nonce = Guid.NewGuid().ToString("N");
+            address = Host + nonce;
+            view.CoreWebView2.Navigate(address);
+        }
+
+        private void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            if (!string.Equals(e.Source, ready, StringComparison.Ordinal) || ready.Length == 0)
+                return;
+            using JsonDocument payload = JsonDocument.Parse(e.WebMessageAsJson);
+            JsonElement data = payload.RootElement;
+            if (!data.TryGetProperty("type", out JsonElement type))
+                return;
+            switch (type.GetString())
+            {
+                case "link":
+                    LinkCheck?.Invoke(data.GetProperty("id").GetString(), data.GetProperty("title").GetString(),
+                        data.TryGetProperty("open", out JsonElement open) && open.GetBoolean());
+                    break;
+                case "focus":
+                    IsEditing = data.GetProperty("editing").GetBoolean();
+                    break;
+                case "apply":
+                    EditRequested?.Invoke(data.Clone());
+                    break;
+                case "shortcut":
+                    ShortcutPressed?.Invoke((Keys)data.GetProperty("key").GetInt32());
+                    break;
+            }
+        }
+
+        public void FocusView() => view.Focus();
+
+        public void ScrollPage() => Run("window.scrollBy(0, Math.round(window.innerHeight * 0.9))");
+
+        public void ScrollToDifference(bool keepAuthors = false) =>
+            Run("sweepNetScroll(" + (keepAuthors ? "true" : "false") + ")");
+
+        public void SetAuthors(string html, bool scrollTop = false) =>
+            Run("sweepNetAuthors(" + JsonSerializer.Serialize(html) + "," + (scrollTop ? "true" : "false") + ")");
+
+        public void EnableEditing(string apply, string minor) =>
+            Run("sweepNetEdit(" + JsonSerializer.Serialize(apply) + "," + JsonSerializer.Serialize(minor) + ")");
+
+        public void EditStatus(string message) => Run("sweepNetStatus(" + JsonSerializer.Serialize(message) + ")");
+
+        public void SetLinkStatus(string id, bool exists) =>
+            Run("sweepNetLink(" + JsonSerializer.Serialize(id) + "," + (exists ? "true" : "false") + ")");
+
+        private async void Run(string command)
+        {
+            if (ready.Length == 0 || view.CoreWebView2 == null || IsDisposed)
+                return;
+            try
+            {
+                await view.ExecuteScriptAsync("if (location.href === " + JsonSerializer.Serialize(ready) + ") { " + command + "; }");
+            }
+            catch (Exception error)
+            {
+                Logging.AddLog(error.Message);
+            }
+        }
+    }
+}

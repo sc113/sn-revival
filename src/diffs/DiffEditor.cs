@@ -1,0 +1,165 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Web;
+using System.Windows.Forms;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace sweepnet
+{
+
+    public class DiffPiece
+    {
+        public int starting { get; set; }
+        public string text { get; set; }
+    }
+
+    public class DiffEditor
+    {
+        private readonly CoreOperations core;
+        private DiffSurface view;
+        private List<DiffPiece> pieces;
+        private Element element;
+        private bool applying;
+
+        public DiffEditor(CoreOperations core)
+        {
+            this.core = core;
+        }
+
+        internal void Initialize(List<DiffPiece> pieces, Element element, DiffSurface view)
+        {
+            this.pieces = pieces;
+            this.element = element;
+            this.view = view;
+        }
+
+        internal void OnDocumentReady()
+        {
+            if (pieces?.Count > 0)
+                view.EnableEditing("Apply changes".T(), "Minor change?".T());
+        }
+
+        public void Stop()
+        {
+            pieces = null;
+            element = null;
+        }
+
+        internal async void Apply(JsonElement request)
+        {
+            if (applying || pieces == null || element == null)
+                return;
+            Element target = element;
+            var pending = new Dictionary<int, string>();
+            foreach (JsonElement change in request.GetProperty("pieces").EnumerateArray())
+            {
+                int id = change.GetProperty("id").GetInt32() - 1;
+                if (id < 0 || id >= pieces.Count)
+                    return;
+                pending[id] = change.GetProperty("text").GetString();
+            }
+            if (pending.Count == 0)
+                return;
+
+            using var form = new TextInputForm("Enter a summary".T(), "([[Project:Sweep-Net|Sweep-Net]]): ");
+            form.ShowDialog(view.FindForm());
+            if (!form.successfully || target != element || pieces == null)
+                return;
+
+            List<DiffPiece> currentPieces = pieces;
+            long expected = target.curr_id;
+            bool minor = request.GetProperty("minor").GetBoolean();
+            string summary = form.text;
+            applying = true;
+            view.EditStatus("Wait.. applying changes..".T());
+            try
+            {
+                long edited = await Task.Run(() =>
+                {
+                    var edit = core.PageCreate(target.page.title);
+                    edit.Load();
+                    if (edit.Revision.Id != expected)
+                        throw new InvalidOperationException("The page has changed. Reload the diff and try again.".T());
+
+                    string[] lines = edit.Revision.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                    foreach (var change in pending)
+                    {
+                        DiffPiece piece = currentPieces[change.Key];
+                        int index = piece.starting - 1;
+                        if (index < 0 || index >= lines.Length || lines[index] != piece.text)
+                            throw new InvalidOperationException("The page has changed. Reload the diff and try again.".T());
+                        lines[index] = change.Value;
+                    }
+                    return edit.Save(string.Join("\n", lines), summary, minor);
+                });
+                if (edited > 0)
+                {
+                    target.curr_id = edited;
+                    core.UpdateDiff(target);
+                }
+                if (target == element)
+                    view.EditStatus("The changes have been successfully applied! You can now review the page.".T());
+            }
+            catch (Exception error)
+            {
+                if (!view.IsDisposed)
+                    view.EditStatus(error.Message);
+            }
+            finally
+            {
+                applying = false;
+            }
+        }
+
+        private static readonly Regex DiffRows = new Regex(@"<tr\b[^>]*>[\s\S]*?</tr>", RegexOptions.Compiled);
+        private static readonly Regex DiffCells = new Regex("<td\\b(?<attrs>[^>]*)>(?<body>[\\s\\S]*?)</td>", RegexOptions.Compiled);
+        private static readonly Regex LineNumber = new Regex(@"\d+", RegexOptions.Compiled);
+
+        public static List<DiffPiece> SplitIntoPieces(ref string data)
+        {
+            var pieces = new List<DiffPiece>();
+            int line = 0;
+            bool hasControls = false;
+            data = DiffRows.Replace(data, row =>
+            {
+                MatchCollection cells = DiffCells.Matches(row.Value);
+                if (cells.Count == 0)
+                    return row.Value;
+
+                Match cell = cells[cells.Count - 1];
+                string attributes = cell.Groups["attrs"].Value;
+                string body = cell.Groups["body"].Value;
+                if (attributes.Contains("diff-lineno"))
+                {
+                    if (!int.TryParse(LineNumber.Match(body).Value, NumberStyles.None, CultureInfo.InvariantCulture, out line))
+                        line = 0;
+                    if (!hasControls)
+                    {
+                        hasControls = true;
+                        return row.Value.Insert(cell.Index + cell.Length - 5, "<span id=\"for_buttons\"></span>");
+                    }
+                }
+                else if (line > 0 && (attributes.Contains("diff-addedline") ||
+                    (attributes.Contains("diff-context") && !attributes.Contains("diff-side-deleted"))))
+                {
+                    int currentLine = line++;
+                    if (!attributes.Contains("diff-addedline"))
+                        return row.Value;
+
+                    string content = HttpUtility.HtmlDecode(Tools.StripHtmlTags(body));
+                    pieces.Add(new DiffPiece { starting = currentLine, text = content });
+                    int id = pieces.Count;
+                    string button = "<button type=\"button\" class=\"sweep-edit\" data-sweep-edit=\"" + id +
+                        "\" title=\"" + HttpUtility.HtmlAttributeEncode("Edit".T()) + "\" aria-label=\"" +
+                        HttpUtility.HtmlAttributeEncode("Edit".T()) + "\">✎</button>";
+                    return row.Value.Insert(cell.Groups["body"].Index, button);
+                }
+                return row.Value;
+            });
+            return pieces;
+        }
+    }
+}

@@ -1,0 +1,181 @@
+(() => {
+    const theme = document.createElement('style');
+    theme.textContent = `
+        body { margin: 0; padding: 24px; color: #182333; background: #fff;
+               font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+        .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
+            background: #eff5ff; border: 1px solid #cfdef1; border-left: 4px solid #245bae; border-radius: 6px; }
+        .sweep-summary-title { display: block; margin-bottom: 5px; color: #183b76; font-size: 1.06em; }
+        .sweep-summary div { float: none; }
+        .sweep-versions { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 7px; font-size: .92em; }
+        #authors:empty { display: none; }
+        .sweep-authors { margin-top: 16px; }
+        .sweep-authors h2 { color: #183b76; font-size: 1em; margin: 0 0 8px; }
+        .sweep-authors-grid { overflow-x: auto; background: #fff; border: 1px solid #cfdef1; border-radius: 7px; }
+        .sweep-authors table { width: 100%; min-width: 485px; table-layout: auto; border-collapse: collapse;
+            color: #243851; font-size: .88em; padding: 0; }
+        .sweep-authors :is(th, td) { padding: 8px 10px; height: auto; text-align: left; vertical-align: middle; }
+        .sweep-authors thead th { background: #e4eefb; color: #183b76; font-weight: 700; }
+        .sweep-authors tbody :is(th, td) { border-top: 1px solid #e3eaf4; }
+        .sweep-authors tbody th { font-weight: 650; }
+        .sweep-authors tbody tr:nth-child(even) { background: #f6f9fe; }
+        .sweep-author-count, .sweep-author-date { font-variant-numeric: tabular-nums; }
+        .sweep-authors td.sweep-author-count { text-align: right; }
+        .sweep-user-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+        .sweep-user-group, .sweep-user-blocked, .sweep-user-clear { border-radius: 5px; padding: 2px 6px;
+            font-weight: 600; white-space: nowrap; }
+        .sweep-user-group { color: #234f8d; background: #e5effb; }
+        .sweep-user-blocked { color: #8a263a; background: #fcebed; }
+        .sweep-user-clear { color: #1d6544; background: #e7f5ed; }
+        .sweep-author-empty, .sweep-authors-note { color: #4c5c6f; }
+        .sweep-diff { width: 100%; border-collapse: separate; border-spacing: 0 2px; }
+        .sweep-marker { width: 2.05em; }
+        .sweep-preview { display: block; overflow-wrap: anywhere; }
+        .diff-lineno { color: #4c5c6f; font-weight: 600; background: #f2f6fb; padding: 8px 10px; }
+        .diff-addedline, .diff-deletedline, .diff-context { padding: 5px 10px; overflow-wrap: anywhere; }
+        td > div { float: none; }
+        .diff-marker::before { content: attr(data-marker); }
+        .sweep-diff .diff-deletedline { background: #fcebed; }
+        .sweep-diff .diff-addedline { background: #e7f5ed; }
+        .sweep-diff .diff-deletedline .diffchange, .sweep-diff .diff-deletedline del {
+            color: #7e2335; text-decoration: none; border-radius: 2px;
+            background: linear-gradient(to bottom, #f7c9d0 54%, #aa3149 54%, #aa3149 calc(54% + 1.5px), #f7c9d0 calc(54% + 1.5px));
+            -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        .sweep-diff .diff-addedline .diffchange, .sweep-diff .diff-addedline ins {
+            color: #135134; background: #bde8cc; text-decoration: none;
+            border-radius: 2px; box-shadow: inset 0 -1px #2f8056; }
+        .sweep-diff .sweep-whitespace::after { content: "␠"; font-size: .8em; opacity: .85; }
+        .diff-marker:has(.sweep-move)::before { content: none; }
+        .diff-marker .sweep-move { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em;
+            color: #245bae; background: #e5efff; border-radius: 4px; font: 700 15px/1 "Segoe UI Symbol", sans-serif;
+            text-decoration: none; border: none; cursor: pointer; padding: 0; }
+        .diff-marker .sweep-move:hover, .diff-marker .sweep-move:focus-visible { outline: 2px solid #245bae; }
+        .sweep-move-target > td { box-shadow: inset 0 0 0 2px #477ac5; }
+        .sweep-edit { display: none; font: inherit; cursor: pointer; }
+        .sweep-editable .sweep-edit { display: inline-block; float: right; margin-left: 8px;
+            border-radius: 5px; padding: 2px 8px; color: #245bae; background: #fff;
+            border: 1px solid #cfdae8; text-decoration: none; opacity: .45; }
+        td:hover .sweep-edit, .sweep-edit:focus { opacity: 1; }
+        .sweep-line-editing > div { display: none; }
+        .sweep-line-editing textarea { width: 100%; box-sizing: border-box; min-height: 72px;
+            padding: 7px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px; }
+        #for_buttons > span { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+        #for_buttons button { background: #245bae; color: #fff; border: 0; padding: 6px 12px;
+            border-radius: 5px; font: inherit; cursor: pointer; }
+    `;
+    document.head.append(theme);
+    document.querySelectorAll('.sweep-diff .diffchange').forEach(change => {
+        if (/^[\s\u00a0]+$/.test(change.textContent)) change.classList.add('sweep-whitespace');
+    });
+    document.querySelectorAll('.diff-marker a[href^="#"]').forEach(link => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sweep-move';
+        button.dataset.sweepMove = link.getAttribute('href');
+        button.title = link.title;
+        button.setAttribute('aria-label', link.title);
+        button.textContent = link.classList.contains('mw-diff-movedpara-left') ? '↪' : '↩';
+        link.replaceWith(button);
+    });
+    const post = message => window.chrome.webview.postMessage(message);
+    const authors = () => document.getElementById('authors');
+    let editOptions = null;
+    let controls = null;
+    let status = null;
+
+    window.sweepNetScroll = keepAuthors => {
+        if (keepAuthors && authors()?.innerHTML) return;
+        const changed = document.getElementById('first_difference');
+        if (changed && (!keepAuthors || changed.getBoundingClientRect().top > window.innerHeight * .75)) {
+            changed.scrollIntoView();
+            window.scrollBy(0, -35);
+        }
+    };
+
+    window.sweepNetAuthors = (content, scrollTop) => {
+        if (authors()) authors().innerHTML = content;
+        if (scrollTop) window.scrollTo(0, 0);
+    };
+
+    window.sweepNetLink = (id, exists) => {
+        const link = document.getElementById(id);
+        if (link) link.style.color = exists ? '#167044' : '#a82435';
+    };
+
+    window.sweepNetEdit = (applyText, minorText) => {
+        editOptions = { applyText, minorText };
+        document.documentElement.classList.add('sweep-editable');
+    };
+
+    window.sweepNetStatus = message => { if (status) status.textContent = message; };
+
+    const showControls = () => {
+        if (controls) return;
+        const destination = document.getElementById('for_buttons');
+        if (!destination) return;
+        controls = document.createElement('span');
+        const minor = document.createElement('input');
+        minor.type = 'checkbox';
+        const note = document.createElement('label');
+        note.append(minor, editOptions.minorText);
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.textContent = editOptions.applyText;
+        save.addEventListener('click', () => {
+            const pieces = [...document.querySelectorAll('textarea[data-sweep-piece]')]
+                .map(editor => ({ id: Number(editor.dataset.sweepPiece), text: editor.value }));
+            if (pieces.length) post({ type: 'apply', pieces, minor: minor.checked });
+        });
+        status = document.createElement('span');
+        status.setAttribute('role', 'status');
+        controls.append(note, save, status);
+        destination.append(controls);
+    };
+
+    document.addEventListener('click', event => {
+        const link = event.target.closest('a, button[data-sweep-edit], button[data-sweep-move]');
+        if (!link) return;
+        event.preventDefault();
+        if (link.dataset.sweepLink && link.id) {
+            post({ type: 'link', id: link.id, title: link.textContent.trim(), open: event.ctrlKey || event.metaKey });
+        } else if (link.dataset.sweepEdit && editOptions) {
+            const cell = link.closest('td');
+            if (cell.querySelector('textarea')) return;
+            const editor = document.createElement('textarea');
+            editor.dataset.sweepPiece = link.dataset.sweepEdit;
+            const original = cell.cloneNode(true);
+            original.querySelector('[data-sweep-edit]')?.remove();
+            editor.value = original.querySelector('div')?.textContent ?? original.textContent;
+            link.after(editor);
+            cell.classList.add('sweep-line-editing');
+            showControls();
+            editor.focus();
+        } else {
+            const hash = link.dataset.sweepMove || link.getAttribute('href');
+            if (hash?.startsWith('#') && hash.length > 1) {
+                let name = hash.slice(1);
+                try { name = decodeURIComponent(name); } catch {}
+                const destination = document.getElementById(name) || document.getElementsByName(name)[0];
+                if (destination) {
+                    const row = destination.closest('tr') || destination;
+                    row.scrollIntoView({ block: 'center' });
+                    const previous = document.querySelector('.sweep-move-target');
+                    previous?.classList.remove('sweep-move-target');
+                    row.classList.add('sweep-move-target');
+                    window.setTimeout(() => row.classList.remove('sweep-move-target'), 1800);
+                }
+            }
+        }
+    });
+
+    const editing = target => Boolean(target.closest('textarea, input, [contenteditable]'));
+    document.addEventListener('focusin', event => post({ type: 'focus', editing: editing(event.target) }));
+    document.addEventListener('focusout', () => post({ type: 'focus', editing: false }));
+    document.addEventListener('keydown', event => {
+        if (editing(event.target)) return;
+        const key = event.keyCode | (event.shiftKey ? 0x10000 : 0) |
+            (event.ctrlKey ? 0x20000 : 0) | (event.altKey ? 0x40000 : 0);
+        if (event.code === 'Space') event.preventDefault();
+        post({ type: 'shortcut', key });
+    });
+})();

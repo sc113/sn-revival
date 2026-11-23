@@ -1,0 +1,655 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Xml.Linq;
+using System.Xml;
+using System.Web;
+using System.Diagnostics;
+using System.Net;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+
+
+namespace sweepnet
+{
+    public class CoreOperations
+    {
+        public MediaWikiSite mysite;
+        public ConcurrentStack<string> events = new ConcurrentStack<string>();
+        public ElementSet list;
+        private CancellationTokenSource feedCancellation;
+        private string continuation;
+        private string feedQuery;
+        private bool feedFinished;
+        public volatile bool updating;
+        public DiffCache dc;
+        public RevCache rrc;
+
+        public String tmp_dir = "";
+
+        public int wc=0, pc=0, rc=0;// для статистики
+
+        public MyStack<Element> skipped = new MyStack<Element>();
+
+        public int count_p = 35;
+
+        public String domain = "";
+
+        public CoreOperations()
+        {
+            list = new ElementSet();
+            dc = new DiffCache(this);
+            rrc = new RevCache(this);
+        }
+
+        public int GetCountOfAlailableData()
+        {
+            return list.Count;
+        }
+
+        public Element GetRevision()
+        {
+            Element revision = null;
+            lock (list.list)
+            {
+                list.Check();
+                if (list.Count > 0)
+                {
+                    revision = list[0];
+                    list.Remove2(0);
+                }
+            }
+
+            int mode = StreamConfig.GetMode();
+            if (revision == null)
+            {
+                if (mode == 3)
+                    NewEvent("nodata_fin");
+                else if (mode != 0)
+                    Update(false, true);
+                return null;
+            }
+
+            if (list.Count < count_p / 4 && list.Count > 0 && (mode == 1 || mode == 2 || mode == 4))
+                Update(true, false, true);
+
+            lock (skipped)
+                RememberRevision(revision);
+            return revision;
+        }
+
+        private void RememberRevision(Element revision)
+        {
+            skipped.items.RemoveAll(item => item.title == revision.title);
+            skipped.Push(revision);
+            wc++;
+        }
+
+        public Element GoBack()
+        {
+            lock (list.list)
+            lock (skipped)
+                return TakePreviousRevision();
+        }
+
+        private Element TakePreviousRevision()
+        {
+            if (skipped.Count < 2) { return null; }
+
+            try
+            {
+                bool w = false;
+                for (int a = skipped.Count-2; a >= 0; a--)
+                {
+                    if (skipped.items[a].skipped == false) { w = true; break; }
+                }
+                if (w == false) { return null; }
+
+                Element rev2=null;
+                Element rev=null;
+
+                for (int a = skipped.Count - 1; a >= 0; a--)
+                {
+                    rev2 = skipped.Pop();
+                    rev = skipped.Pop();
+                    list.Insert(0, rev2);
+                    skipped.Push(rev);
+
+                    if (rev.skipped == false) { break; }
+                }
+
+                if (rev == null || rev2 == null) { return null; }
+
+                //TElement rev2 = skipped.Pop();
+               // TElement rev = skipped.Pop();
+                //list.Insert(0, rev2);
+
+               // skipped.Push(rev);
+
+                this.dc.AddRev_first(rev2, false);
+                this.dc.AddRev_first(rev, true);
+
+                return rev;
+            }
+            catch (Exception e) { MessageBox.Show(e.Message); }
+            return null;
+        }
+
+        public Element OpenRevision(double id)
+        {
+            lock (list.list)
+            {
+                lock (skipped)
+                {
+                    Element revision = list.list.Find(item => item.rand == id) ??
+                        skipped.items.Find(item => item.rand == id);
+                    if (revision == null || revision.delete_me || revision.skip_me)
+                        return null;
+
+                    list.list.Remove(revision);
+                    RememberRevision(revision);
+                    return revision;
+                }
+            }
+        }
+
+        public bool CanBack()
+        {
+            if (skipped.Count < 2) { return false; }
+            else { return true; }
+        }
+
+        public void Connect(string address, string user, string password, Func<string, string> askForCode = null, bool remember = false)
+        {
+            var site = new MediaWikiSite(address);
+            try
+            {
+                site.Discover();
+                site.Login(user, password, askForCode, remember);
+                if (!site.CanReview())
+                    throw new InvalidOperationException("The session lacks the review right. Check the bot password grants and your wiki rights.".T());
+
+                mysite = site;
+                domain = site.SiteRoot;
+            }
+            catch
+            {
+                site.Dispose();
+                throw;
+            }
+        }
+
+        internal bool TryRestore(string address, WikiSession saved)
+        {
+            var site = new MediaWikiSite(address);
+            try
+            {
+                site.Discover();
+                if (!site.RestoreSession(saved))
+                    return false;
+                mysite = site;
+                domain = site.SiteRoot;
+                return true;
+            }
+            finally
+            {
+                if (mysite != site)
+                    site.Dispose();
+            }
+        }
+
+        public void CancelFeed()
+        {
+            CancellationTokenSource active = Interlocked.Exchange(ref feedCancellation, null);
+            if (active != null)
+            {
+                active.Cancel();
+                updating = false;
+            }
+        }
+
+        public void Clear()
+        {
+            continuation = null;
+            feedQuery = null;
+            feedFinished = false;
+            updating = false;
+            events.Clear();
+            lock (list.list)
+                list.ClearAll();
+            skipped.items.Clear();
+        }
+
+        public void NewEvent(String v)
+        {
+            events.Push(v);
+        }
+
+        public String GetEvent()
+        {
+            list.Check(); //заодно
+            string value;
+            return events.TryPop(out value) ? value : null;
+        }
+
+        public bool CheckElement(Element el)
+        {
+
+            return true;
+        }
+
+        public bool Update(bool backgr = false, bool fin = false, bool thr = true)
+        {
+            if (updating)
+                return false;
+
+            string ns = MediaWikiSite.Encode(StreamConfig.GetNamespaces());
+            string redir = StreamConfig.GetParamRedir();
+            string direction = StreamConfig.GetDirection();
+            switch (StreamConfig.GetWMode())
+            {
+                case WorkMode.RecentChanges:
+                    UpdateFromRecentChanges(ns);
+                    return true;
+                case WorkMode.List:
+                    AddFromList(StreamConfig.list);
+                    return true;
+                case WorkMode.DatedArticles:
+                    UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
+                        backgr, fin, thr);
+                    return true;
+                case WorkMode.UnreviewedArticles:
+                    UpdateFeed("unreviewedpages", "p", _ => "&urnamespace=" + ns + "&urfilterlevel=0&urfilterredir=" +
+                        redir + "&urlimit=" + count_p + (StreamConfig.GetSubmode_2() == 1
+                        ? "&urstart=" + MediaWikiSite.Encode(StreamConfig.GetStart_2().Trim().Replace(' ', '_')) : ""),
+                        backgr, fin, thr);
+                    return true;
+                case WorkMode.Contribution:
+                    UpdateFeed("usercontribs", "item", _ => "&ucuser=" + MediaWikiSite.Encode(StreamConfig.GetUser()) +
+                        "&ucnamespace=" + ns + "&ucdir=" + (direction == "auto" ? "older" : direction) +
+                        "&ucprop=ids|title&uclimit=" + count_p + (StreamConfig.GetSubmode_4() == 1
+                        ? "&ucstart=" + FormatDate(StreamConfig.GetDateFromMode4()) : ""),
+                        backgr, fin, thr);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private string BuildPendingQuery(string ns, string redir, string direction, CancellationToken cancellation)
+        {
+            string filters = "&ornamespace=" + ns + "&ormaxsize=" + StreamConfig.GetParamMax() + "&orfilterredir=" + redir;
+            int mode = StreamConfig.GetSubmode_1();
+            if (mode == 0)
+                direction = "older";
+            else if (mode == 1)
+                direction = "newer";
+
+            string options = "";
+            if (mode == 2 || mode == 4)
+            {
+                DateTime date = StreamConfig.GetDateFromMode1();
+                if (direction == "auto" || mode == 4)
+                {
+                    DateTime? min = PendingBoundary(filters, "newer", cancellation);
+                    DateTime? max = PendingBoundary(filters, "older", cancellation);
+                    if (min.HasValue && max.HasValue && min.Value <= max.Value)
+                    {
+                        if (mode == 4)
+                            date = Tools.GetRandomDate(min.Value, max.Value);
+                        if (direction == "auto")
+                            direction = (date - min.Value) <= (max.Value - date) ? "newer" : "older";
+                    }
+                }
+                options = "&orstart=" + FormatDate(date);
+            }
+            if (mode == 3)
+                options = "&orfilterwatched=watched";
+            if (mode == 5)
+                options = "&orcategory=" + MediaWikiSite.Encode(StreamConfig.GetParamCategory().Trim().Replace(' ', '_'));
+
+            return filters + "&orlimit=" + count_p + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
+        }
+
+        private DateTime? PendingBoundary(string filters, string direction, CancellationToken cancellation)
+        {
+            string timestamp = (string)mysite.Query("action=query&list=oldreviewedpages&orlimit=1&ordir=" + direction + filters, cancellation)
+                .Element("query")?.Element("oldreviewedpages")?.Element("p")?.Attribute("pending_since");
+            DateTime value;
+            return DateTime.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out value)
+                ? (DateTime?)value : null;
+        }
+
+        private static string FormatDate(DateTime value)
+        {
+            return value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        }
+
+        private void UpdateFeed(string module, string itemName, Func<CancellationToken, string> query, bool background, bool finish, bool threaded)
+        {
+            updating = true;
+            var cancellation = new CancellationTokenSource();
+            feedCancellation = cancellation;
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    string baseQuery = feedQuery ?? query(cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    int added = 0;
+                    while (!feedFinished && added == 0)
+                    {
+                        string parameters = baseQuery;
+                        if (continuation != null)
+                        {
+                            // FlaggedRevs uses its start parameters as continuation fields.
+                            string start = module == "oldreviewedpages" ? "&orstart=" : "&urstart=";
+                            int from = module == "usercontribs" ? -1 : parameters.IndexOf(start, StringComparison.Ordinal);
+                            if (from >= 0)
+                            {
+                                int next = parameters.IndexOf('&', from + 1);
+                                parameters = next < 0 ? parameters.Substring(0, from) : parameters.Remove(from, next - from);
+                            }
+                        }
+
+                        XElement response = mysite.Query("action=query&list=" + module + parameters + continuation, cancellation.Token);
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        XElement items = response.Element("query")?.Element(module);
+                        if (items == null)
+                            throw new InvalidOperationException("MediaWiki did not return the requested list.");
+
+                        string nextContinuation = MediaWikiSite.ContinueWith(response);
+                        lock (list.list)
+                        {
+                            cancellation.Token.ThrowIfCancellationRequested();
+                            feedQuery = baseQuery;
+                            feedFinished = nextContinuation == null || nextContinuation == continuation;
+                            continuation = nextContinuation;
+
+                            foreach (XElement item in items.Elements(itemName))
+                            {
+                                string title = (string)item.Attribute("title");
+                                long revision = (long?)item.Attribute("revid") ?? 0;
+                                if (revision < 1 || string.IsNullOrWhiteSpace(title) ||
+                                    list.waslist_revid.Contains(revision) ||
+                                    list.list.Any(entry => entry.title == title) ||
+                                    skipped.items.ToArray().Any(entry => entry != null && entry.title == title))
+                                    continue;
+
+                                var element = new Element
+                                {
+                                    title = title,
+                                    ns = (int)item.Attribute("ns"),
+                                    curr_id = revision,
+                                    stable_id = (long?)item.Attribute("stable_revid") ?? -1,
+                                    diff_size = (int?)item.Attribute("diff_size") ?? -1,
+                                    check = true
+                                };
+                                element.FinishStart(mysite);
+                                list.Add(element);
+                                dc.AddRev_last(element, false);
+                                added++;
+                            }
+                        }
+                    }
+
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    if (added > 0)
+                    {
+                        dc.RunThread();
+                        NewEvent("endupdating");
+                    }
+                    else if (!background || finish)
+                    {
+                        NewEvent(finish ? "nodata_fin" : "nodata");
+                    }
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                catch (Exception error)
+                {
+                    if (!cancellation.IsCancellationRequested)
+                        NewEvent("feed-error:" + error.Message);
+                }
+                finally
+                {
+                    if (Interlocked.CompareExchange(ref feedCancellation, null, cancellation) == cancellation)
+                        updating = false;
+                }
+            }) { IsBackground = true };
+            worker.Start();
+            if (!threaded)
+                worker.Join();
+        }
+
+        public void AddFromList(List<String> pages)
+        {
+            foreach (String s in pages)
+            {
+                String j = s.Trim();
+                if (j.Equals("")) { continue; }
+                Element tr = new Element();
+                tr.title=j;
+                tr.check = true;
+                tr.FinishStart(mysite);
+                list.Add(tr);
+                dc.AddRev_last(tr, false);
+            }
+            dc.RunThread();
+            events.Push("endupdating");
+        }
+
+        private void UpdateFromRecentChanges(string ns)
+        {
+            updating = true;
+            var cancellation = new CancellationTokenSource();
+            feedCancellation = cancellation;
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    XElement items = mysite.Query("action=query&list=recentchanges&rctype=edit|new&rcnamespace=" + ns +
+                        "&rcprop=title|ids&rclimit=" + Options.GetOption("recent_count"), cancellation.Token)
+                        .Element("query")?.Element("recentchanges");
+                    if (items == null)
+                        throw new InvalidOperationException("MediaWiki did not return the requested list.");
+
+                    List<XElement> revisions = items.Elements("rc").Where(item => (long?)item.Attribute("revid") > 0).ToList();
+                    var recentIds = revisions.Select(item => (long)item.Attribute("revid")).ToHashSet();
+                    lock (list.list)
+                    {
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        var displayed = skipped.items.ToArray().Where(item => item != null).Select(item => item.curr_id).ToHashSet();
+                        foreach (Element outdated in list.list.Where(item => !recentIds.Contains(item.curr_id)).ToArray())
+                        {
+                            list.list.Remove(outdated);
+                            dc.Skip(outdated);
+                        }
+                        foreach (XElement revision in revisions.AsEnumerable().Reverse())
+                        {
+                            string title = (string)revision.Attribute("title");
+                            long id = (long)revision.Attribute("revid");
+                            if (string.IsNullOrWhiteSpace(title) || displayed.Contains(id))
+                                continue;
+                            Element existing = list.list.Find(item => item.title == title);
+                            if (existing != null)
+                            {
+                                if (existing.curr_id >= id)
+                                    continue;
+                                dc.Skip(existing);
+                                list.list.Remove(existing);
+                            }
+                            var element = new Element { title = title, curr_id = id, ns = (int)revision.Attribute("ns"), check = true };
+                            element.FinishStart(mysite);
+                            list.Insert(0, element);
+                            dc.AddRev_first(element, false);
+                        }
+                    }
+
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    dc.RunThread();
+                    NewEvent("endupdating");
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                catch (Exception error)
+                {
+                    if (!cancellation.IsCancellationRequested)
+                        NewEvent("feed-error:" + error.Message);
+                }
+                finally
+                {
+                    if (Interlocked.CompareExchange(ref feedCancellation, null, cancellation) == cancellation)
+                        updating = false;
+                }
+            });
+        }
+
+        public SweepNetPage SweepNetPageCreate(String title)
+        {
+            return new SweepNetPage(mysite, title);
+        }
+
+        public WikiPageEditor PageCreate(String title)
+        {
+            return new WikiPageEditor(mysite, title);
+        }
+
+        public void UpdateDiff(Element el)
+        {
+            dc.AddRev_first(el, true, true);
+        }
+
+        /* Запустить патрулирование в фоне */
+
+        public void Review(long rev)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                Review_(rev);
+            }));
+
+            myThread.Start();
+        }
+
+        public void ReviewL(List<long> list)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                for (int a = 0; a < list.Count; a++) { Review_(list[a]); }
+            }));
+
+            myThread.Start();
+        }
+
+        /* Запустить снятие отметки со статьи в фоне */
+
+        public void Unreview(long rev)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                Review_(rev, 1);
+            }));
+
+            myThread.Start();
+        }
+
+        public void UnreviewL(List<long> list)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                for (int a = 0; a < list.Count; a++) { Review_(list[a],1); }
+            }));
+
+            myThread.Start();
+        }
+
+        public void Review_(long revision, int cancel = 0)
+        {
+            Element element = skipped.items.ToArray().FirstOrDefault(entry => entry != null && entry.curr_id == revision);
+            string title = element?.title ?? MediaWikiSite.Number(revision);
+            try
+            {
+                string summary = SiteManagerClass.review_summaries[SiteManagerClass.current] as string;
+                if (string.IsNullOrEmpty(summary))
+                    summary = Options.GetOption("rw_comm");
+                if (string.IsNullOrEmpty(summary))
+                    summary = string.Format(i18n.GetXmlEntry("REVIEW_SUMMARY"), Version.GetName(), Version.GetVersion());
+
+                mysite.Review(revision, cancel != 0, summary);
+                if (element != null)
+                    element.reviewed = cancel == 0;
+                if (cancel == 0)
+                {
+                    Interlocked.Increment(ref pc);
+                    NewEvent("reviewed");
+                    NewEvent("reviewed" + revision);
+                }
+                else
+                {
+                    Interlocked.Decrement(ref pc);
+                    NewEvent("unreviewed" + revision);
+                }
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(error.Message);
+                NewEvent("notreviewed_" + title);
+            }
+        }
+
+        public void Revert_(long current, long stable, string summary)
+        {
+            WikiPageRevision currentRevision = mysite.ReadRevision("revids=" + MediaWikiSite.Number(current));
+            long newRevision = mysite.Edit(currentRevision.Title, current, summary, false,
+                "&undo=" + MediaWikiSite.Number(current) + "&undoafter=" + MediaWikiSite.Number(stable));
+            Interlocked.Increment(ref rc);
+            Review_(newRevision > 0 ? newRevision : current);
+
+            foreach (Element entry in skipped.items.ToArray())
+            {
+                if (entry != null && entry.curr_id == current)
+                    entry.rejected = true;
+            }
+            NewEvent("reverted");
+        }
+
+        public void Revert(long curr, long stab)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                try
+                {
+                    string summary = "";
+                    if (SiteManagerClass.rollback_summaries.ContainsKey(SiteManagerClass.current) && !(SiteManagerClass.rollback_summaries[SiteManagerClass.current].ToString().Equals("")))
+                    {
+                        summary = SiteManagerClass.rollback_summaries[SiteManagerClass.current].ToString();
+                    }
+                    else
+                    {
+                        summary = (Options.GetOption("rj_comm").Equals("") ? i18n.GetXmlEntry("ROLLBACK_SUMMARY") : Options.GetOption("rj_comm"));
+                    }
+                    Revert_(curr, stab, summary.Replace("{0}", stab + ""));
+                }
+                catch (Exception e) { MessageBox.Show(e.Message); }
+            }));
+
+            myThread.Start();
+        }
+
+        public void Cancel(long curr, long stab, String comm)
+        {
+            Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
+            {
+                try { Revert_(curr, stab, comm); }
+                catch (Exception error) { MessageBox.Show(error.Message); }
+            }));
+
+            myThread.Start();
+        }
+
+    }
+}

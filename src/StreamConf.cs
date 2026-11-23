@@ -1,0 +1,395 @@
+using System;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace sweepnet
+{
+    public sealed class StreamConf : Form
+    {
+        private readonly TabControl modes = new() { Dock = DockStyle.Fill };
+        private readonly ComboBox pending = Choice();
+        private readonly ComboBox unreviewed = Choice();
+        private readonly ComboBox contribution = Choice();
+        private readonly ComboBox direction = Choice();
+        private readonly TextBox pendingDate = new();
+        private readonly TextBox category = new();
+        private readonly TextBox startPage = new();
+        private readonly TextBox contributor = new();
+        private readonly TextBox contributionDate = new();
+        private readonly TextBox pages = new() { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical };
+        private readonly CheckBox[] namespaces = new[]
+        {
+            Check("Main namespace"), Check("Files"), Check("Templates"), Check("Categories")
+        };
+        private static readonly string[] NamespaceIds = { "0", "6", "10", "14" };
+        private readonly CheckBox articles = Check("Regular pages");
+        private readonly CheckBox redirects = Check("Redirects");
+        private readonly CheckBox unreviewedPages = Check("Unreviewed pages");
+        private readonly CheckBox pendingDiffs = Check("Changes to reviewed pages");
+        private readonly TextBox maxDiff = new();
+        private readonly Label error = new() { AutoSize = true, ForeColor = DesktopTheme.Error, Dock = DockStyle.Fill };
+
+        private readonly TableLayoutPanel pendingDateField;
+        private readonly TableLayoutPanel categoryField;
+        private readonly TableLayoutPanel startPageField;
+        private readonly TableLayoutPanel contributionDateField;
+        private readonly TableLayoutPanel pageTypes;
+        private readonly TableLayoutPanel reviewTypes;
+        private readonly TableLayoutPanel sortDirection;
+
+        public StreamConf()
+        {
+            SuspendLayout();
+            Text = "Stream configuration".T();
+            StartPosition = FormStartPosition.CenterParent;
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(842, 526);
+            MinimumSize = new Size(710, 460);
+            BackColor = DesktopTheme.Background;
+            ForeColor = DesktopTheme.Text;
+
+            var shell = Column(DockStyle.Fill);
+            shell.Padding = new Padding(16);
+            shell.AutoSize = false;
+            shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Controls.Add(shell);
+
+            var content = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 236));
+            shell.Controls.Add(content, 0, 0);
+            modes.Padding = new Point(8, 5);
+            modes.Multiline = true;
+            modes.Margin = new Padding(0, 0, 12, 0);
+            content.Controls.Add(modes, 0, 0);
+
+            TabPage recentTab = NewTab("Fresh");
+            var recentBody = Column(DockStyle.Top);
+            recentTab.Controls.Add(recentBody);
+            recentBody.Controls.Add(Heading("Recent edits"));
+            recentBody.Controls.Add(Hint("Follow new edits as they appear. Pause or refresh the feed from the main window."));
+
+            TabPage pendingTab = NewTab("Re-review");
+            var pendingBody = Column(DockStyle.Top);
+            pendingTab.Controls.Add(pendingBody);
+            pendingBody.Controls.Add(Heading("Pending review"));
+            pendingBody.Controls.Add(Hint("These pages have a reviewed version and newer changes waiting for review."));
+            AddChoices(pending, "Newest first", "Oldest first", "Starting from a date (UTC)", "From your watchlist",
+                "Starting from a random position", "From a category");
+            pendingBody.Controls.Add(Field("Source", pending));
+            pendingDate.PlaceholderText = "23.11.2026 14:30";
+            pendingDateField = Field("Date and time (UTC)", pendingDate);
+            pendingBody.Controls.Add(pendingDateField);
+            categoryField = Field("Category name", category, "Enter the name without the category prefix.");
+            pendingBody.Controls.Add(categoryField);
+
+            TabPage newTab = NewTab("Never reviewed");
+            var newBody = Column(DockStyle.Top);
+            newTab.Controls.Add(newBody);
+            newBody.Controls.Add(Heading("Unreviewed pages"));
+            newBody.Controls.Add(Hint("These pages have no reviewed version yet."));
+            AddChoices(unreviewed, "Alphabetically", "Starting from a page");
+            newBody.Controls.Add(Field("Start of the list", unreviewed));
+            startPageField = Field("Page title", startPage);
+            newBody.Controls.Add(startPageField);
+
+            TabPage listTab = NewTab("List");
+            var listBody = Column(DockStyle.Fill);
+            listBody.AutoSize = false;
+            listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            listBody.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            listTab.Controls.Add(listBody);
+            listBody.Controls.Add(Heading("Page list"), 0, 0);
+            listBody.Controls.Add(Hint("Enter a list of pages you want to work with (page per line)."), 0, 1);
+            pages.Dock = DockStyle.Fill;
+            pages.Margin = new Padding(0, 0, 0, 10);
+            pages.AccessibleName = "Page list".T();
+            listBody.Controls.Add(pages, 0, 2);
+            var fileButtons = ButtonRow(FlowDirection.LeftToRight);
+            var open = ActionButton("Open text file");
+            var export = ActionButton("Save as text file");
+            open.Click += (_, _) => OpenList();
+            export.Click += (_, _) => SaveList();
+            fileButtons.Controls.Add(open);
+            fileButtons.Controls.Add(export);
+            listBody.Controls.Add(fileButtons, 0, 3);
+
+            TabPage userTab = NewTab("Contributions");
+            var userBody = Column(DockStyle.Top);
+            userTab.Controls.Add(userBody);
+            userBody.Controls.Add(Heading("User's contributions"));
+            userBody.Controls.Add(Hint("Review pages that the selected user has edited."));
+            userBody.Controls.Add(Field("Wiki username", contributor, "Enter the name without the user prefix."));
+            AddChoices(contribution, "Full contribution", "Starting from a date (UTC)");
+            userBody.Controls.Add(Field("Period", contribution));
+            contributionDate.PlaceholderText = pendingDate.PlaceholderText;
+            contributionDateField = Field("Date and time (UTC)", contributionDate);
+            userBody.Controls.Add(contributionDateField);
+
+            var filterScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = DesktopTheme.Surface, Margin = Padding.Empty };
+            content.Controls.Add(filterScroll, 1, 0);
+            var filters = Column(DockStyle.Top);
+            filters.Padding = new Padding(14);
+            filterScroll.Controls.Add(filters);
+            filters.Controls.Add(Heading("Filters"));
+            var namespaceGroup = Column(DockStyle.Top);
+            namespaceGroup.Margin = new Padding(0, 0, 0, 14);
+            namespaceGroup.Controls.Add(Label("Namespaces"));
+            var namespaceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Top, Margin = Padding.Empty };
+            namespaceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            namespaceGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            for (int i = 0; i < namespaces.Length; i++)
+                namespaceGrid.Controls.Add(namespaces[i], i % 2, i / 2);
+            namespaceGroup.Controls.Add(namespaceGrid);
+            filters.Controls.Add(namespaceGroup);
+
+            pageTypes = Group("Page types", articles, redirects);
+            filters.Controls.Add(pageTypes);
+            maxDiff.PlaceholderText = "0";
+            filters.Controls.Add(Field("Maximum diff size (bytes)", maxDiff, "0 means no limit."));
+            reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
+            filters.Controls.Add(reviewTypes);
+            AddChoices(direction, "Older", "Newer", "Auto");
+            sortDirection = Field("Direction", direction);
+            filters.Controls.Add(sortDirection);
+
+            error.Margin = new Padding(0, 8, 0, 0);
+            error.Visible = false;
+            shell.Controls.Add(error, 0, 1);
+            var buttons = ButtonRow(FlowDirection.RightToLeft);
+            buttons.Margin = new Padding(0, 14, 0, 0);
+            var apply = ActionButton("Start feed", primary: true);
+            var close = ActionButton("Close");
+            close.DialogResult = DialogResult.Cancel;
+            apply.Click += (_, _) => Apply();
+            buttons.Controls.Add(apply);
+            buttons.Controls.Add(close);
+            shell.Controls.Add(buttons, 0, 2);
+            CancelButton = close;
+
+            LoadConfig();
+            modes.SelectedIndexChanged += (_, _) => UpdateFields();
+            pending.SelectedIndexChanged += (_, _) => UpdateFields();
+            unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
+            contribution.SelectedIndexChanged += (_, _) => UpdateFields();
+            UpdateFields();
+            ResumeLayout(performLayout: true);
+        }
+
+        private WorkMode Mode => (WorkMode)modes.SelectedIndex;
+
+        private static ComboBox Choice() => new() { DropDownStyle = ComboBoxStyle.DropDownList };
+
+        private static CheckBox Check(string text) => new() { AutoSize = true, Text = text.T(), Margin = new Padding(0, 2, 4, 3) };
+
+        private static Label Label(string text) => new()
+        {
+            Text = text.T(), AutoSize = true, MaximumSize = new Size(488, 0), Margin = new Padding(0, 0, 0, 4)
+        };
+
+        private static Label Heading(string text)
+        {
+            Label label = Label(text);
+            label.Font = new Font("Segoe UI", 13, FontStyle.Bold);
+            label.Margin = new Padding(0, 0, 0, 10);
+            return label;
+        }
+
+        private static Label Hint(string text)
+        {
+            Label label = Label(text);
+            label.ForeColor = DesktopTheme.Muted;
+            label.Margin = new Padding(0, 0, 0, 14);
+            return label;
+        }
+
+        private static TableLayoutPanel Column(DockStyle dock)
+        {
+            var panel = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1, Dock = dock, Margin = Padding.Empty };
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return panel;
+        }
+
+        private static TableLayoutPanel Field(string title, Control input, string hint = null)
+        {
+            var field = Group(title, input);
+            input.Dock = DockStyle.Top;
+            input.Margin = new Padding(0, 0, 0, 1);
+            input.AccessibleName = title.T();
+            if (hint != null)
+            {
+                Label help = Hint(hint);
+                help.Margin = new Padding(0, 5, 0, 0);
+                field.Controls.Add(help);
+            }
+            return field;
+        }
+
+        private static TableLayoutPanel Group(string title, params Control[] inputs)
+        {
+            var group = Column(DockStyle.Top);
+            group.Margin = new Padding(0, 0, 0, 14);
+            group.Controls.Add(Label(title));
+            foreach (Control input in inputs)
+                group.Controls.Add(input);
+            return group;
+        }
+
+        private TabPage NewTab(string title)
+        {
+            var page = new TabPage(title.T()) { Padding = new Padding(18), BackColor = DesktopTheme.Surface, AutoScroll = true };
+            modes.TabPages.Add(page);
+            return page;
+        }
+
+        private static FlowLayoutPanel ButtonRow(FlowDirection flow) => new()
+        {
+            AutoSize = true, Dock = DockStyle.Fill, FlowDirection = flow, WrapContents = false, Margin = Padding.Empty
+        };
+
+        private static Button ActionButton(string text, bool primary = false)
+        {
+            var button = new Button { Text = text.T(), AutoSize = true, MinimumSize = new Size(96, 36),
+                Padding = new Padding(14, 0, 14, 0), Margin = new Padding(0, 0, 8, 0) };
+            DesktopTheme.StyleButton(button, primary);
+            return button;
+        }
+
+        private static void AddChoices(ComboBox box, params string[] values) => box.Items.AddRange(values.Select(v => v.T()).ToArray());
+
+        private void LoadConfig()
+        {
+            modes.SelectedIndex = Math.Clamp(StreamConfig.GetMode(), 0, modes.TabCount - 1);
+            string[] savedNamespaces = StreamConfig.GetNamespaces().Split('|');
+            for (int i = 0; i < namespaces.Length; i++)
+                namespaces[i].Checked = savedNamespaces.Contains(NamespaceIds[i]);
+            articles.Checked = StreamConfig.GetOptionInt("art") == 1;
+            redirects.Checked = StreamConfig.GetOptionInt("redir") == 1;
+            maxDiff.Text = StreamConfig.GetOption("max_diff");
+            direction.SelectedIndex = StreamConfig.GetDirection() switch { "newer" => 1, "auto" when StreamConfig.GetOption("dir") != "" => 2, _ => 0 };
+            bool fixedReviewMode = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
+            unreviewedPages.Checked = fixedReviewMode || StreamConfig.IsArticlesEnabled();
+            pendingDiffs.Checked = fixedReviewMode || StreamConfig.IsDiffsEnabled();
+            pending.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_1(), 0, pending.Items.Count - 1);
+            pendingDate.Text = StreamConfig.GetStart_1();
+            category.Text = StreamConfig.GetParamCategory();
+            unreviewed.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_2(), 0, unreviewed.Items.Count - 1);
+            startPage.Text = StreamConfig.GetStart_2();
+            pages.Lines = StreamConfig.list.ToArray();
+            contribution.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_4(), 0, contribution.Items.Count - 1);
+            contributor.Text = StreamConfig.GetUser();
+            contributionDate.Text = StreamConfig.GetStart_4();
+        }
+
+        private void UpdateFields()
+        {
+            pendingDateField.Visible = pending.SelectedIndex == 2;
+            categoryField.Visible = pending.SelectedIndex == 5;
+            startPageField.Visible = unreviewed.SelectedIndex == 1;
+            contributionDateField.Visible = contribution.SelectedIndex == 1;
+
+            pageTypes.Visible = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
+            reviewTypes.Visible = Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles);
+            sortDirection.Visible = Mode == WorkMode.Contribution ||
+                (Mode == WorkMode.DatedArticles && pending.SelectedIndex is 2 or 3 or 5);
+            error.Visible = false;
+        }
+
+        private void Apply()
+        {
+            string[] desiredNamespaces = NamespaceIds.Where((_, i) => namespaces[i].Checked).ToArray();
+            string[] pageTitles = pages.Lines.Select(line => line.Trim()).Where(line => line.Length > 0).ToArray();
+            if (desiredNamespaces.Length == 0) { ShowError("Choose at least one namespace!"); return; }
+            if (Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles && !articles.Checked && !redirects.Checked)
+            { ShowError("Choose at least one page type!"); return; }
+            if (!int.TryParse(maxDiff.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int diffLimit) ||
+                diffLimit > 256 * 1024 * 1024)
+            { ShowError("Check the diff size!", maxDiff); return; }
+            if (Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles) && !unreviewedPages.Checked && !pendingDiffs.Checked)
+            { ShowError("Choose what you want to work with!"); return; }
+
+            switch (Mode)
+            {
+                case WorkMode.DatedArticles:
+                    if (pending.SelectedIndex == 2 && !StreamConfig.IsValidDate(pendingDate.Text))
+                    { ShowError("Incorrect date!", pendingDate); return; }
+                    if (pending.SelectedIndex == 5 && InvalidName(category.Text))
+                    { ShowError("Incorrect category!", category); return; }
+                    StreamConfig.SetOption("smode_1", pending.SelectedIndex);
+                    StreamConfig.SetOption("start_1", pendingDate.Text.Trim());
+                    StreamConfig.SetOption("category", category.Text.Trim());
+                    break;
+                case WorkMode.UnreviewedArticles:
+                    if (unreviewed.SelectedIndex == 1 && InvalidName(startPage.Text))
+                    { ShowError("Incorrect page name!", startPage); return; }
+                    StreamConfig.SetOption("smode_2", unreviewed.SelectedIndex);
+                    StreamConfig.SetOption("start_2", startPage.Text.Trim());
+                    break;
+                case WorkMode.List:
+                    if (pageTitles.Length == 0) { ShowError("The list is empty!", pages); return; }
+                    StreamConfig.list.Clear();
+                    StreamConfig.list.AddRange(pageTitles);
+                    break;
+                case WorkMode.Contribution:
+                    if (InvalidName(contributor.Text)) { ShowError("Incorrect user!", contributor); return; }
+                    if (contribution.SelectedIndex == 1 && !StreamConfig.IsValidDate(contributionDate.Text))
+                    { ShowError("Incorrect date!", contributionDate); return; }
+                    StreamConfig.SetOption("smode_4", contribution.SelectedIndex);
+                    StreamConfig.SetOption("user", contributor.Text.Trim());
+                    StreamConfig.SetOption("user_time", contributionDate.Text.Trim());
+                    break;
+            }
+
+            StreamConfig.SetOption("mode", modes.SelectedIndex);
+            StreamConfig.SetOption("ns", string.Join("|", desiredNamespaces));
+            StreamConfig.SetOption("art", articles.Checked ? 1 : 0);
+            StreamConfig.SetOption("redir", redirects.Checked ? 1 : 0);
+            StreamConfig.SetOption("max_diff", diffLimit);
+            StreamConfig.SetOption("dir", direction.SelectedIndex);
+            StreamConfig.SetOption("show_articles", Mode == WorkMode.UnreviewedArticles ||
+                (Mode != WorkMode.DatedArticles && unreviewedPages.Checked) ? 1 : 0);
+            StreamConfig.SetOption("show_diffs", Mode == WorkMode.DatedArticles ||
+                (Mode != WorkMode.UnreviewedArticles && pendingDiffs.Checked) ? 1 : 0);
+            StreamConfig.SaveOptions();
+            DialogResult = DialogResult.OK;
+        }
+
+        private static bool InvalidName(string text) => string.IsNullOrWhiteSpace(text) || text.Contains('|');
+
+        private void ShowError(string text, Control input = null)
+        {
+            error.Text = text.T();
+            error.Visible = true;
+            input?.Focus();
+        }
+
+        private void OpenList()
+        {
+            using var file = new OpenFileDialog { Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*".T() };
+            if (file.ShowDialog(this) != DialogResult.OK)
+                return;
+            try { pages.Text = File.ReadAllText(file.FileName); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            { ShowError(exception.Message); }
+        }
+
+        private void SaveList()
+        {
+            using var file = new SaveFileDialog { Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*".T(), DefaultExt = "txt" };
+            if (file.ShowDialog(this) != DialogResult.OK)
+                return;
+            try { File.WriteAllText(file.FileName, pages.Text); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            { ShowError(exception.Message); }
+        }
+    }
+}
