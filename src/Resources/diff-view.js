@@ -153,11 +153,11 @@
         [data-sweep-theme="dark"] .diff-lineno { color: #d0dced; background: #29394f; }
         [data-sweep-theme="dark"] .sweep-diff td { color: #e6edf7; }
         [data-sweep-theme="dark"] .sweep-diff .diff-context { background: #1b2432; }
-        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #392933; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #382630; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline { background: #23382f; }
         [data-sweep-theme="dark"] .sweep-diff .diff-deletedline :is(.diffchange, del) {
-            color: #ffd4da; background: linear-gradient(to bottom, #5a3642 54%, #e790a1 54%,
-                #e790a1 calc(54% + 1.5px), #5a3642 calc(54% + 1.5px)); }
+            color: #ffe4e9; background: linear-gradient(to bottom, #793d50 54%, #ffadb8 54%,
+                #ffadb8 calc(54% + 1.5px), #793d50 calc(54% + 1.5px)); }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline :is(.diffchange, ins) {
             color: #d0f4e0; background: #345a46; box-shadow: inset 0 -1px #80b798; }
         [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {

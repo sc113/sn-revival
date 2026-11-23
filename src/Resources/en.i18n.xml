@@ -20,7 +20,7 @@
 
   <entry>
     <name>ROLLBACK_SUMMARY</name>
-    <value>Reverting edits and returning to {0}</value>
+    <value>Restoring revision {0} via {1}</value>
   </entry>
   <entry>
     <name>REVIEW_SUMMARY</name>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
@@ -35,6 +36,19 @@ namespace sweepnet
         }
 
         internal void UpdateRowHeight() => ItemHeight = Math.Max(Font.Height + 6, LogicalToDeviceUnits(25));
+
+        internal void RefreshNativeTheme()
+        {
+            if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                return;
+
+            // Windows chooses the scrollbar theme when it creates the list window.
+            int top = TopIndex;
+            RecreateHandle();
+            if (top > 0)
+                TopIndex = top;
+            RefreshHover();
+        }
 
         internal void ShowEditDetails(bool ages, bool sizes)
         {
@@ -220,8 +234,11 @@ namespace sweepnet
                 foreground = selected || hovered ? SystemColors.HighlightText : SystemColors.WindowText;
             }
 
-            using var fill = new SolidBrush(background);
+            bool dark = DesktopTheme.IsDark && !SystemInformation.HighContrast;
+            using var fill = new SolidBrush(dark ? DesktopTheme.Surface : background);
             e.Graphics.FillRectangle(fill, e.Bounds);
+            if (dark && (selected || hovered))
+                PaintDarkRow(e.Graphics, e.Bounds, selected);
 
             int padding = LogicalToDeviceUnits(9);
             int badgeSize = LogicalToDeviceUnits(19);
@@ -235,7 +252,7 @@ namespace sweepnet
             {
                 using var tint = new SolidBrush(Color.FromArgb(26, color));
                 e.Graphics.FillEllipse(tint, icon);
-                if (selected)
+                if (selected && !dark)
                 {
                     using var rail = new SolidBrush(DesktopTheme.Accent);
                     e.Graphics.FillRectangle(rail, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
@@ -272,6 +289,25 @@ namespace sweepnet
             }
             TextRenderer.DrawText(e.Graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
             e.DrawFocusRectangle();
+        }
+
+        private void PaintDarkRow(Graphics graphics, Rectangle row, bool selected)
+        {
+            var bounds = Rectangle.Inflate(row, -LogicalToDeviceUnits(3), -1);
+            if (bounds.Width < 8 || bounds.Height < 8)
+                return;
+            Color accent = DesktopTheme.Accent;
+            Color top = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .24f : .10f);
+            Color bottom = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .15f : .06f);
+            Color border = DesktopTheme.Mix(DesktopTheme.Surface, accent, selected ? .39f : .15f);
+            var corner = new Size(5, 5);
+            GraphicsState state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
+            graphics.FillRoundedRectangle(fill, bounds, corner);
+            using var line = new Pen(border);
+            graphics.DrawRoundedRectangle(line, bounds, corner);
+            graphics.Restore(state);
         }
 
         private void DrawSize(Graphics graphics, FeedRow item, Rectangle bounds, Color foreground, TextFormatFlags flags)

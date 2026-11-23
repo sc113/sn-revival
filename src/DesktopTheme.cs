@@ -7,12 +7,13 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
-    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size }
+    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit }
 
     internal sealed class FeedOptionButton : CheckBox
     {
         private readonly FeedIcon icon;
         private bool hovered;
+        private bool pressed;
 
         internal FeedOptionButton(FeedIcon icon)
         {
@@ -48,14 +49,36 @@ namespace sweepnet
             Invalidate();
         }
 
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            pressed = e.Button == MouseButtons.Left;
+            base.OnMouseDown(e);
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            pressed = false;
+            base.OnMouseCaptureChanged(e);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             bool active = Enabled && Checked && !SystemInformation.HighContrast;
-            if (active)
+            if (DesktopTheme.IsDark && !SystemInformation.HighContrast)
+            {
+                using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
+                e.Graphics.FillRectangle(backdrop, ClientRectangle);
+                DesktopTheme.DrawGlassButton(e.Graphics, ClientRectangle, DesktopTheme.Accent, Enabled,
+                    active, hovered, hovered && pressed);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4));
+            }
+            else if (active)
             {
                 Rectangle interior = Rectangle.Inflate(ClientRectangle, -1, -1);
-                using var background = new SolidBrush(hovered ? DesktopTheme.AccentHover : DesktopTheme.AccentFill);
+                using var background = new SolidBrush(hovered && pressed ? DesktopTheme.Mix(DesktopTheme.AccentHover, Color.Black, .2f)
+                    : hovered ? DesktopTheme.AccentHover : DesktopTheme.AccentFill);
                 e.Graphics.FillRectangle(background, interior);
                 if (Focused && ShowFocusCues)
                     ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(interior, -2, -2), Color.White, background.Color);
@@ -68,6 +91,12 @@ namespace sweepnet
     internal static class DesktopTheme
     {
         internal static bool IsDark { get; set; }
+        internal static void SetDarkMode(bool enabled)
+        {
+            IsDark = enabled && !SystemInformation.HighContrast;
+            Application.SetColorMode(IsDark ? SystemColorMode.Dark : SystemColorMode.Classic);
+        }
+
         public static Color Background => Tone(0xf2f6fb, 0x151c27);
         public static Color Surface => Tone(0xffffff, 0x1b2432);
         public static Color Text => Tone(0x182333, 0xe6edf7);
@@ -80,6 +109,7 @@ namespace sweepnet
         public static Color Error => Tone(0xa82435, 0xffa7b4);
         internal static Color Success => Tone(0x147047, 0x97dbb7);
         internal static Color Warning => Tone(0x975013, 0xf4c080);
+        internal static Color FeedControls => Tone(0xffffff, 0x232f40);
 
         private static Color Tone(int light, int dark) => Color.FromArgb(unchecked((int)0xff000000) | (IsDark ? dark : light));
 
@@ -115,7 +145,6 @@ namespace sweepnet
             ["reject_button"] = "×",
             ["open_page_button"] = "↗",
             ["pro_mode"] = "⧉",
-            ["show_user_info_button"] = "👥",
             ["d_diff"] = "±",
             ["d_view"] = "▤",
             ["edit_page_button"] = "✎",
@@ -123,7 +152,6 @@ namespace sweepnet
             ["button_show_in_browser"] = "🌐",
             ["diff_button"] = "⇄",
             ["show_history_in_browser"] = "◷",
-            ["edit_inside_wikipedia"] = "✍",
             ["p_back"] = "←",
             ["p_review"] = "✓",
             ["p_next"] = "→",
@@ -132,7 +160,7 @@ namespace sweepnet
 
         private static readonly Font SymbolFont = new("Segoe UI Symbol", 15f);
         private static readonly Font EmojiFont = new("Segoe UI Emoji", 14f);
-        private const string SidebarButton = "toggle_feed_sidebar";
+        internal const string SidebarButton = "toggle_feed_sidebar";
         internal const string ThemeButton = "toggle_theme";
 
         internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color)
@@ -185,6 +213,75 @@ namespace sweepnet
                     graphics.DrawLine(pen, 4.75f, 5.75f, 4.75f, 10.25f);
                     graphics.DrawLine(pen, 9, 8, 13.5f, 8);
                     break;
+                case FeedIcon.Participants:
+                    graphics.DrawEllipse(pen, 3.25f, 3, 4, 4);
+                    graphics.DrawArc(pen, 1.5f, 8.5f, 7.5f, 6, 180, 180);
+                    graphics.DrawLine(pen, 10, 4.5f, 14.5f, 4.5f);
+                    graphics.DrawLine(pen, 10, 8, 14.5f, 8);
+                    graphics.DrawLine(pen, 10.5f, 11.5f, 13, 11.5f);
+                    break;
+                case FeedIcon.BrowserEdit:
+                    graphics.DrawLines(pen, new PointF[] { new(7, 13), new(1.5f, 13), new(1.5f, 3), new(14.5f, 3), new(14.5f, 6) });
+                    graphics.DrawLine(pen, 1.5f, 6, 14.5f, 6);
+                    graphics.DrawLines(pen, new PointF[] { new(9, 11.5f), new(12.5f, 8), new(14.5f, 10),
+                        new(11, 13.5f), new(8.5f, 14), new(9, 11.5f) });
+                    break;
+            }
+            graphics.Restore(state);
+        }
+
+        internal static Color Mix(Color background, Color tint, float amount) => Color.FromArgb(
+            (int)(background.R + (tint.R - background.R) * amount),
+            (int)(background.G + (tint.G - background.G) * amount),
+            (int)(background.B + (tint.B - background.B) * amount));
+
+        internal static void DrawGlassButton(Graphics graphics, Rectangle area, Color color,
+            bool enabled, bool active, bool hover, bool pressed)
+        {
+            var bounds = Rectangle.Inflate(area, -2, -2);
+            if (bounds.Width < 8 || bounds.Height < 8)
+                return;
+            var corner = new Size(5, 5);
+            Color top, bottom, edge;
+            if (!enabled)
+            {
+                top = Mix(Surface, color, .06f);
+                bottom = Mix(Surface, color, .035f);
+                edge = Mix(Surface, color, .14f);
+            }
+            else if (active && !IsDark)
+            {
+                top = pressed ? Mix(color, Color.Black, .23f) : hover ? Mix(color, Color.Black, .12f) : Mix(color, Color.White, .13f);
+                bottom = Mix(color, Color.Black, pressed ? .38f : hover ? .25f : .12f);
+                edge = Mix(color, Color.Black, .25f);
+            }
+            else
+            {
+                Color baseColor = IsDark ? Surface : Color.White;
+                float tint = pressed ? .40f : hover ? (active ? .09f : .24f) : .12f;
+                float strength = tint + (active ? .18f : IsDark ? .06f : 0);
+                top = Mix(baseColor, color, IsDark ? strength + .08f : strength * .75f);
+                bottom = Mix(baseColor, color, IsDark ? strength * .76f : strength);
+                edge = Mix(baseColor, color, IsDark ? Math.Min(.80f, strength + .23f) : strength + .13f);
+            }
+
+            GraphicsState state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            if (enabled && !pressed)
+            {
+                using var shadow = new SolidBrush(Color.FromArgb(IsDark ? 85 : 28, Color.Black));
+                var below = bounds;
+                below.Offset(0, 1);
+                graphics.FillRoundedRectangle(shadow, below, corner);
+            }
+            using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
+            graphics.FillRoundedRectangle(fill, bounds, corner);
+            using var outline = new Pen(edge);
+            graphics.DrawRoundedRectangle(outline, bounds, corner);
+            if (enabled && !pressed)
+            {
+                using var sheen = new Pen(Color.FromArgb(IsDark ? 27 : 145, Color.White));
+                graphics.DrawLine(sheen, bounds.Left + 5, bounds.Top + 1, bounds.Right - 5, bounds.Top + 1);
             }
             graphics.Restore(state);
         }
@@ -195,6 +292,7 @@ namespace sweepnet
             button.FlatAppearance.BorderColor = Border;
             button.FlatAppearance.BorderSize = primary ? 0 : 1;
             button.FlatAppearance.MouseOverBackColor = primary ? AccentHover : Hover;
+            button.FlatAppearance.MouseDownBackColor = primary ? Mix(AccentHover, Color.Black, .2f) : Mix(Hover, Accent, .22f);
             button.ForeColor = primary ? Color.White : Text;
             button.BackColor = primary ? AccentFill : Surface;
             button.UseVisualStyleBackColor = false;
@@ -259,7 +357,15 @@ namespace sweepnet
                 root.Invalidate();
         }
 
-        private static bool HasGlyph(string name) => Symbols.ContainsKey(name) || name is SidebarButton or ThemeButton;
+        private static FeedIcon? ToolbarIcon(string name) => name switch
+        {
+            SidebarButton => FeedIcon.Sidebar,
+            "show_user_info_button" => FeedIcon.Participants,
+            "edit_inside_wikipedia" => FeedIcon.BrowserEdit,
+            _ => null
+        };
+
+        private static bool HasGlyph(string name) => Symbols.ContainsKey(name) || name == ThemeButton || ToolbarIcon(name) != null;
 
         private sealed class GlyphRenderer(bool isReviewStrip) : ToolStripProfessionalRenderer(new ToolColors())
         {
@@ -270,20 +376,7 @@ namespace sweepnet
             protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
             {
                 if (!isReviewStrip)
-                {
                     base.OnRenderToolStripBorder(e);
-                    return;
-                }
-
-                Rectangle frame = Rectangle.Inflate(e.ToolStrip.ClientRectangle, -1, -1);
-                if (frame.Width <= 2 || frame.Height <= 2)
-                    return;
-                int radius = Math.Min(e.ToolStrip.LogicalToDeviceUnits(6), Math.Min(frame.Width, frame.Height) / 2);
-                using var line = new Pen(Border);
-                GraphicsState state = e.Graphics.Save();
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                e.Graphics.DrawRoundedRectangle(line, frame, new Size(radius, radius));
-                e.Graphics.Restore(state);
             }
 
             private static Color ActionColor(string name) => name switch
@@ -304,30 +397,19 @@ namespace sweepnet
                     return;
                 }
 
-                var bounds = Rectangle.Inflate(new Rectangle(Point.Empty, e.Item.Size), -1, -1);
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
-                bool active = IsActive(e.Item);
-                bool highlighted = e.Item.Enabled && (e.Item.Selected || e.Item.Pressed);
-                int tint = !e.Item.Enabled ? 10 : highlighted ? 42 : 23;
-                Color fill = active ? (IsDark ? Color.FromArgb(color.R / 3, color.G / 3, color.B / 3) : color)
-                    : Color.FromArgb(tint, color);
-                using var brush = new SolidBrush(fill);
-                e.Graphics.FillRectangle(brush, bounds);
-                if (highlighted)
-                {
-                    using var outline = new Pen(Color.FromArgb(90, color));
-                    e.Graphics.DrawRectangle(outline, bounds);
-                }
+                DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
+                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };
 
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
             {
-                if (e.Item.Name == SidebarButton && !e.Item.IsOnOverflow)
+                Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
+                if (ToolbarIcon(e.Item.Name) is { } icon && !e.Item.IsOnOverflow)
                 {
-                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), FeedIcon.Sidebar,
-                        IsActive(e.Item) ? Color.White : Accent);
+                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), icon, color);
                     return;
                 }
                 string symbol = e.Item.Name == ThemeButton ? (IsDark ? "☀" : "☾") : Symbols.GetValueOrDefault(e.Item.Name);
@@ -339,7 +421,6 @@ namespace sweepnet
                 if ((e.Item.Name == "review_button" || e.Item.Name == "p_review") &&
                     e.Item is ToolStripButton { Checked: true })
                     symbol = "−";
-                Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 Font font = char.IsSurrogatePair(symbol, 0) ? EmojiFont : SymbolFont;
                 var key = (symbol, e.ToolStrip.DeviceDpi);
                 if (!glyphBounds.TryGetValue(key, out Rectangle ink))

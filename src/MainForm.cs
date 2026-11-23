@@ -307,8 +307,6 @@ namespace sweepnet
             DesktopTheme.Apply(this, reviewStrip: pages_tool_panel);
             foreach (var button in pages_tool_panel.Items.OfType<ToolStripButton>())
                 button.Margin = new Padding(1, 1, 1, 0);
-            themeToggle.Size = LogicalToDeviceUnits(new Size(32, 25));
-            themeToggle.Margin = new Padding(2, 0, 0, 0);
             FitViewToolbar();
             ApplyWorkspaceColors();
             DeactivateAll();
@@ -345,14 +343,14 @@ namespace sweepnet
         {
             if (!SystemInformation.HighContrast)
             {
-                feedCard.BackColor = DesktopTheme.Surface;
-                control_box.BackColor = DesktopTheme.Surface;
+                panel6.BackColor = DesktopTheme.Surface;
+                feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
                 panel5.BackColor = DesktopTheme.Surface;
             }
             diff_browser.ApplyTheme();
-            themeToggle.Text = T(DesktopTheme.IsDark ? "Switch to light theme" : "Switch to dark theme");
-            themeToggle.ToolTipText = themeToggle.AccessibleName = themeToggle.Text;
+            themeToggle.Text = DesktopTheme.IsDark ? "☀" : "☾";
+            themeToggle.ToolTipText = themeToggle.AccessibleName = T(DesktopTheme.IsDark ? "Switch to light theme" : "Switch to dark theme");
         }
 
         private void ConfigureToolbar()
@@ -368,7 +366,8 @@ namespace sweepnet
             {
                 GripStyle = ToolStripGripStyle.Hidden,
                 LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow,
-                Dock = DockStyle.Top
+                Dock = DockStyle.Top,
+                ShowItemToolTips = true
             };
             pro_mode.Text = T("Revisions");
             articleCaption = CreateGroupLabel("Overview");
@@ -392,7 +391,8 @@ namespace sweepnet
             };
             themeToggle.Click += (_, _) =>
             {
-                DesktopTheme.IsDark = !DesktopTheme.IsDark;
+                DesktopTheme.SetDarkMode(!DesktopTheme.IsDark);
+                listbox.RefreshNativeTheme();
                 Options.SetOption(Options.DarkTheme, DesktopTheme.IsDark ? 1 : 0);
                 Options.SaveOptions();
                 DesktopTheme.Apply(this, reviewStrip: pages_tool_panel, recolor: true);
@@ -402,17 +402,17 @@ namespace sweepnet
             account.Click += (_, _) => ChangeAccount();
             feedProgress = new ToolStripLabel("0 / 0") { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 8, 1) };
             feedStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            main_menu.Items.AddRange([themeToggle, account, feedProgress, feedStatus]);
+            main_menu.Items.AddRange([account, feedProgress, feedStatus]);
             feedVisibility = new ToolStripButton(T("Page list"))
             {
-                Name = "toggle_feed_sidebar",
+                Name = DesktopTheme.SidebarButton,
                 Alignment = ToolStripItemAlignment.Right,
                 Overflow = ToolStripItemOverflow.Never,
                 ToolTipText = T("Toggle page list"),
                 Checked = true
             };
             feedVisibility.Click += (_, _) => SwitchListbox(!list_visible);
-            viewTools.Items.Add(feedVisibility);
+            viewTools.Items.AddRange([feedVisibility, themeToggle]);
         }
 
         private ToolStripLabel CreateGroupLabel(string title) => new(T(title))
@@ -427,12 +427,22 @@ namespace sweepnet
 
         private void FitViewToolbar()
         {
-            int width = viewTools.Items.Cast<ToolStripItem>().Sum(CommandWidth) + viewTools.Padding.Horizontal + 4;
-            bool showCaptions = width <= viewTools.ClientSize.Width;
-            if (articleCaption.Available == showCaptions)
+            if (viewTools.ClientSize.Width <= 0)
                 return;
 
+            var buttons = viewTools.Items.OfType<ToolStripButton>().ToArray();
+            int normalWidth = viewTools.LogicalToDeviceUnits(41);
+            int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
+                viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth);
+            int available = viewTools.ClientSize.Width - overhead;
+            bool showCaptions = available >= buttons.Length * normalWidth +
+                CommandWidth(articleCaption) + CommandWidth(infoCaption) + CommandWidth(browserCaption);
+            int buttonWidth = Math.Clamp(available / buttons.Length, 1, normalWidth);
             viewTools.SuspendLayout();
+            if (!SystemInformation.HighContrast)
+                foreach (ToolStripButton button in buttons)
+                    if (button.Width != buttonWidth)
+                        button.Width = buttonWidth;
             articleCaption.Available = infoCaption.Available = browserCaption.Available = showCaptions;
             viewTools.ResumeLayout(performLayout: true);
         }
@@ -524,6 +534,9 @@ namespace sweepnet
             main_panel.BringToFront();
             main_panel.Padding = new Padding(12, 0, 12, 0);
             MinimumSize = new Size(720, 430);
+            FormBorderStyle = FormBorderStyle.Sizable;
+            SizeGripStyle = SizeGripStyle.Show;
+            Resize += (_, _) => UpdateResizeGrip();
             splitContainer1.BringToFront();
             splitContainer1.FixedPanel = FixedPanel.Panel1;
             splitContainer1.Panel1Collapsed = true;
@@ -556,9 +569,21 @@ namespace sweepnet
             revbox.AccessibleDescription = revisionHelp.Text;
             splitContainer1.Panel1MinSize = splitContainer1.LogicalToDeviceUnits(170);
 
-            DpiChanged += (_, _) => UpdateListRowHeights();
+            DpiChanged += (_, _) =>
+            {
+                UpdateResizeGrip();
+                UpdateListRowHeights();
+            };
             Shown += (_, _) => UpdateListRowHeights();
+            UpdateResizeGrip();
             ResumeLayout(performLayout: true);
+        }
+
+        private void UpdateResizeGrip()
+        {
+            var padding = WindowState == FormWindowState.Normal ? new Padding(0, 0, 0, LogicalToDeviceUnits(16)) : Padding.Empty;
+            if (Padding != padding)
+                Padding = padding;
         }
 
         private void ConfigureFeedControls()
@@ -577,8 +602,18 @@ namespace sweepnet
             feedCard.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             feedCard.Paint += (_, e) =>
             {
-                using var border = new Pen(SystemInformation.HighContrast ? SystemColors.WindowText : DesktopTheme.Border);
-                e.Graphics.DrawRectangle(border, 0, 0, feedCard.Width - 1, feedCard.Height - 1);
+                if (DesktopTheme.IsDark)
+                {
+                    using var highlight = new Pen(DesktopTheme.Mix(DesktopTheme.FeedControls, DesktopTheme.Accent, .18f));
+                    using var shadow = new Pen(DesktopTheme.Mix(DesktopTheme.Surface, Color.Black, .35f));
+                    e.Graphics.DrawLine(highlight, 0, 0, feedCard.Width, 0);
+                    e.Graphics.DrawLine(shadow, 0, feedCard.Height - 1, feedCard.Width, feedCard.Height - 1);
+                }
+                else
+                {
+                    using var border = new Pen(SystemInformation.HighContrast ? SystemColors.WindowText : DesktopTheme.Border);
+                    e.Graphics.DrawRectangle(border, 0, 0, feedCard.Width - 1, feedCard.Height - 1);
+                }
             };
 
             feedSettings = new Button { Text = "⚙", UseVisualStyleBackColor = true };
@@ -646,8 +681,23 @@ namespace sweepnet
 
         private static void PaintFeedSymbol(Button button, FeedIcon icon)
         {
-            button.Paint += (_, e) => DesktopTheme.DrawFeedIcon(e.Graphics, button.ClientRectangle, icon,
-                !button.Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : DesktopTheme.Accent);
+            button.Paint += (_, e) =>
+            {
+                bool highContrast = SystemInformation.HighContrast;
+                if (DesktopTheme.IsDark && !highContrast)
+                {
+                    bool hover = button.ClientRectangle.Contains(button.PointToClient(MousePosition));
+                    bool pressed = hover && button.Capture && MouseButtons.HasFlag(MouseButtons.Left);
+                    using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
+                    e.Graphics.FillRectangle(backdrop, button.ClientRectangle);
+                    DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle, DesktopTheme.Accent, button.Enabled,
+                        active: false, hover, pressed);
+                    if (button.Focused && button.TabStop)
+                        ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(button.ClientRectangle, -4, -4));
+                }
+                DesktopTheme.DrawFeedIcon(e.Graphics, button.ClientRectangle, icon,
+                    !button.Enabled ? SystemColors.GrayText : highContrast ? SystemColors.ControlText : DesktopTheme.Accent);
+            };
         }
 
         private void AddSidebarHeading(Panel pane, string title, ContentAlignment alignment = ContentAlignment.MiddleLeft)

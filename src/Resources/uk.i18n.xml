@@ -6,7 +6,7 @@
   <entry><name>LANGUAGE_2</name><value>Ukrainian language</value></entry>
   <entry><name>LANGUAGE_3</name><value>Ukrainian</value></entry>
   
-  <entry><name>ROLLBACK_SUMMARY</name><value>Відкіт редагувань і повернення до версії {0}</value></entry>
+  <entry><name>ROLLBACK_SUMMARY</name><value>Повернення через {1} до версії {0}</value></entry>
   <entry><name>REVIEW_SUMMARY</name><value>[[Project:{0}|{0}]] {1}</value></entry>
   
   <!-- COMMON PHRASES-->
@@ -86,7 +86,7 @@
   <phrase><orig>(via {0})</orig><new>(через {0})</new></phrase>
   <phrase><orig>No earlier revision to restore.</orig><new>Немає ранішої версії, яку можна відновити.</new></phrase>
   <phrase><orig>Undid revision {0} by {1}:</orig><new>Скасування правки {0} користувача {1}:</new></phrase>
-  <phrase><orig>Restoring revision {0}:</orig><new>Повернення до версії {0}:</new></phrase>
+  <phrase><orig>Optional reason</orig><new>Причина скасування (необов’язково)</new></phrase>
   
   <!-- EDITOR FORM-->
   <phrase><orig>Editor</orig><new>Редактор</new></phrase>

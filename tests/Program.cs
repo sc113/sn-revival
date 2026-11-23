@@ -623,7 +623,8 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1", "The main window displays the release version");
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 1",
+            "The main window displays the release version and About uses the reset revision counter");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -739,7 +740,8 @@ internal static class Program
             submit.Stop();
             TextBox field = Field<TextBox>(dialog, "textBox1");
             multilineLayout = field.Multiline && field.WordWrap && field.Height >= dialog.LogicalToDeviceUnits(100) &&
-                field.Text.Contains("91") && dialog.ClientSize.Width >= dialog.LogicalToDeviceUnits(520);
+                field.Text.Length == 0 && field.AccessibleName == "Возвращение через Sweep-Net к версии 91" &&
+                ((Button)dialog.AcceptButton).Enabled && dialog.ClientSize.Width >= dialog.LogicalToDeviceUnits(520);
             dimensions = $"DPI {dialog.DeviceDpi}, client {dialog.ClientSize}, field {field.Size}, initial '{field.Text}'";
             field.Text = "Проверка комментария\r\nи ссылки";
             dialog.DialogResult = DialogResult.OK;
@@ -748,7 +750,7 @@ internal static class Program
         form.DoCancelInArticle();
         bool received = fixture.Summary.Task.Wait(TimeSpan.FromSeconds(5));
         Require(received && multilineLayout &&
-            fixture.Summary.Task.Result == "Проверка комментария и ссылки (через [[Project:Sweep-Net|Sweep-Net]])",
+            fixture.Summary.Task.Result == "Возвращение через [[Project:Sweep-Net|Sweep-Net]] к версии 91: Проверка комментария и ссылки",
             $"The undo dialog sends the typed summary plus the linked attribution. Layout: {dimensions}. " +
             $"Summary: {(received ? fixture.Summary.Task.Result : "(no request)")}");
         Require(fixture.Reviewed.Task.Wait(TimeSpan.FromSeconds(5)) && fixture.Reviewed.Task.Result,
@@ -816,7 +818,8 @@ internal static class Program
         var diffEditor = new DiffEditor(core);
         string html = "<tr><td class='diff-lineno' colspan='2'>Line 1:</td><td class='diff-lineno' colspan='2'>Line 1:</td></tr>" +
             string.Concat(lines.Select((line, index) =>
-                "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>" +
+                (index == 0 ? "<tr><td></td><td class='diff-deletedline'><div>Other <del>side</del></div></td><td></td>"
+                    : "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>") +
                 $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
                 $"<div>{HttpUtility.HtmlEncode(line)}</div></td></tr>"));
         diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
@@ -905,6 +908,14 @@ internal static class Program
                 DesktopTheme.IsDark = true;
                 surface.ApplyTheme();
                 await WaitFor("document.documentElement.dataset.sweepTheme === 'dark' && !save().disabled");
+                Require(await browser.ExecuteScriptAsync("""
+                    (() => {
+                        const row = document.querySelector('.diff-deletedline');
+                        return getComputedStyle(row).backgroundColor === 'rgb(56, 38, 48)' &&
+                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(121, 61, 80)') &&
+                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)');
+                    })()
+                    """) == "true", "Dark deletions have distinct row, word highlight and strike colors");
                 DesktopTheme.IsDark = false;
                 surface.ApplyTheme();
                 summaryOutcome = DialogResult.OK;
@@ -1010,21 +1021,52 @@ internal static class Program
         var toggle = Field<ToolStripButton>(form, "themeToggle");
         var progress = Field<ToolStripLabel>(form, "feedProgress");
         var status = Field<ToolStripLabel>(form, "feedStatus");
-        Require(toggle.Owner is MenuStrip && progress.Owner == status.Owner && status.Owner == toggle.Owner &&
-            toggle.Bounds.Right > progress.Bounds.Right && !form.Controls.OfType<StatusStrip>().Any() &&
+        var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
+        Require(progress.Owner is MenuStrip && progress.Owner == status.Owner &&
+            !form.Controls.OfType<StatusStrip>().Any() &&
             progress.ToolTipText.Contains("Трафик"), "Status and progress moved to the upper menu, with traffic in the tooltip");
+        Require(toggle.Owner == sidebarButton.Owner && toggle.Visible && sidebarButton.Visible &&
+            sidebarButton.Bounds.Left - toggle.Bounds.Right is >= 0 and <= 5,
+            $"The theme toggle is immediately to the left of the page list icon: {toggle.Bounds}, {sidebarButton.Bounds}.");
         if (SystemInformation.HighContrast)
             return;
 
+        using var probeHost = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(260, 185) };
+        using var scrollProbe = new FeedListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+        probeHost.Controls.Add(scrollProbe);
+        scrollProbe.SetRows(Enumerable.Range(1, 30).Select(index =>
+            new FeedRow(new Element { title = "Страница " + index }, new FeedState(), DateTimeOffset.UtcNow)).ToArray());
+        probeHost.Show(form);
+        scrollProbe.SelectedIndex = 12;
+        scrollProbe.TopIndex = 10;
         string title = await Read("document.querySelector('#sweep-title').textContent");
         toggle.PerformClick();
         try
         {
             await WaitForColor("dark", "rgb(27, 36, 50)");
-            Require(sidebar.BackColor == DesktopTheme.Surface && toggle.AccessibleName == "Включить светлую тему" &&
+            Require(sidebar.BackColor == DesktopTheme.Surface &&
+                Field<TableLayoutPanel>(form, "feedCard").BackColor == DesktopTheme.FeedControls &&
+                toggle.AccessibleName == "Включить светлую тему" &&
                 Options.GetOptionInt(Options.DarkTheme) == 1 &&
                 await Read("document.querySelector('#sweep-title').textContent") == title,
                 "Dark mode updates the workspace without replacing the open diff");
+            using var preview = new Bitmap(scrollProbe.Width, scrollProbe.Height);
+            DesktopTheme.Apply(probeHost, recolor: true);
+            scrollProbe.RefreshNativeTheme();
+            Require(scrollProbe.SelectedIndex == 12 && scrollProbe.TopIndex == 10, "Restyling the list preserves selection and scroll position");
+            scrollProbe.DrawToBitmap(preview, new Rectangle(Point.Empty, scrollProbe.Size));
+            Rectangle selected = scrollProbe.GetItemRectangle(scrollProbe.SelectedIndex);
+            int sample = selected.Width - scrollProbe.LogicalToDeviceUnits(18);
+            Require(preview.GetPixel(sample, selected.Y + 4) != preview.GetPixel(sample, selected.Y + selected.Height - 5) &&
+                preview.GetPixel(sample, selected.Y + selected.Height / 2) != DesktopTheme.Surface,
+                "The selected dark feed row has a subtle gradient and stands apart from its background");
+            int scrollWidth = scrollProbe.Width - scrollProbe.ClientSize.Width;
+            Require(scrollWidth > 0, "The test list has a native scroll bar");
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                Color track = preview.GetPixel(scrollProbe.Width - scrollWidth / 2, preview.Height * 3 / 4);
+                Require(track.A == 255 && track.GetBrightness() < .65f, $"The native feed scroll bar uses the dark palette ({track}).");
+            }
         }
         finally
         {
@@ -1109,9 +1151,10 @@ internal static class Program
         {
             using var image = new Bitmap(toolbar.Width, toolbar.Height);
             toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
-            Require(image.GetPixel(image.Width / 2, 1).ToArgb() == DesktopTheme.Border.ToArgb() &&
-                image.GetPixel(0, 0).ToArgb() == DesktopTheme.Surface.ToArgb(),
-                "The review controls have a thin rounded outline");
+            Require(image.GetPixel(1, image.Height / 2).ToArgb() == DesktopTheme.Surface.ToArgb() &&
+                image.GetPixel(image.Width / 2, 0).ToArgb() == DesktopTheme.Surface.ToArgb(),
+                "The review row has no shared frame");
+            CheckButtonFeedback(toolbar);
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");
@@ -1206,6 +1249,46 @@ internal static class Program
         }
     }
 
+    private sealed class PressableToolButton : ToolStripButton
+    {
+        internal bool TestHover;
+        internal bool TestPress;
+        public override bool Selected => TestHover;
+        public override bool Pressed => TestPress;
+    }
+
+    private static void CheckButtonFeedback(ToolStrip toolbar)
+    {
+        bool wasDark = DesktopTheme.IsDark;
+        using var button = new PressableToolButton { Name = "reject_button", Size = toolbar.Items[0].Size, AutoSize = false };
+        using var image = new Bitmap(button.Width, button.Height);
+        using var graphics = Graphics.FromImage(image);
+        try
+        {
+            foreach (bool dark in new[] { false, true })
+            {
+                DesktopTheme.IsDark = dark;
+                button.TestHover = button.TestPress = false;
+                Color rest = Render();
+                Require(rest != image.GetPixel(image.Width / 2, image.Height - 5), "Glass fill has subtle depth");
+                button.TestHover = true;
+                Color hover = Render();
+                button.TestPress = true;
+                Color pressed = Render();
+                Require(rest != hover && hover != pressed && rest != pressed,
+                    $"Hover and press use separate colors in the {(dark ? "dark" : "light")} theme.");
+            }
+        }
+        finally { DesktopTheme.IsDark = wasDark; }
+
+        Color Render()
+        {
+            graphics.Clear(DesktopTheme.Surface);
+            toolbar.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, button));
+            return image.GetPixel(image.Width / 2, 6);
+        }
+    }
+
     private static void CheckCompactLayout(MainForm form, ToolStrip toolbar, Control sidebar)
     {
         form.WindowState = FormWindowState.Normal;
@@ -1220,6 +1303,7 @@ internal static class Program
 
         form.Size = form.MinimumSize;
         form.PerformLayout();
+        CheckResizeGrip(form);
         RequireCenteredReview(toolbar);
         RequireSeparateActionRows(form, toolbar);
         CheckToolStripIcons(toolbar);
@@ -1284,7 +1368,7 @@ internal static class Program
     {
         var top = Field<ToolStrip>(form, "viewTools");
         var visibleButtons = top.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow)
-            .Select(button => button.Name).Where(name => name != "toggle_feed_sidebar");
+            .Select(button => button.Name).Where(name => name is not (DesktopTheme.SidebarButton or DesktopTheme.ThemeButton));
         string[] expected = ["d_diff", "d_view", "open_page_button", "edit_page_button",
             "show_user_info_button", "pro_mode", "button_show_in_browser", "button_show_stable_version_in_browser", "diff_button",
             "show_history_in_browser", "edit_inside_wikipedia"];
@@ -1294,6 +1378,18 @@ internal static class Program
             $"Top: {top.RectangleToScreen(top.ClientRectangle)}, review: {review.PointToScreen(Point.Empty)}. " +
             $"Items: {string.Join(", ", top.Items.Cast<ToolStripItem>().Select(item =>
                 $"{item.Name}/{item.Width}/{item.Available}/{item.Visible}/{item.IsOnOverflow}"))}");
+    }
+
+    private static void CheckResizeGrip(MainForm form)
+    {
+        int bottom = Field<Control>(form, "main_panel").Bottom;
+        Require(form.Padding.Bottom >= form.LogicalToDeviceUnits(16) && bottom < form.ClientSize.Height,
+            "The workspace leaves the lower resize corner accessible");
+        Point corner = form.PointToScreen(new Point(form.ClientSize.Width - 4, form.ClientSize.Height - 4));
+        var hitTest = Message.Create(form.Handle, 0x84, IntPtr.Zero, new IntPtr((corner.X & 0xffff) | (corner.Y << 16)));
+        object[] args = [hitTest];
+        typeof(Form).GetMethod("WndProc", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(form, args);
+        Require(((Message)args[0]).Result.ToInt32() == 17, "Windows recognizes the lower-right resize grip");
     }
 
     private static async Task CheckEditorTableAsync(MainForm form, DiffSurface surface, object viewer, MethodInfo evaluate)
@@ -1320,7 +1416,7 @@ internal static class Program
                 using var bitmap = new Bitmap(toggle.Width, toggle.Height);
                 using var graphics = Graphics.FromImage(bitmap);
                 toolbar.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, toggle));
-                Require(bitmap.GetPixel(3, 3).A == 255, "Active button uses solid fill");
+                Require(bitmap.GetPixel(bitmap.Width / 2, 6).A == 255, "Active button uses a solid glass fill");
                 var roleFixture = new AuthorsRequestResult
                 {
                     page = form.current_revision.page,

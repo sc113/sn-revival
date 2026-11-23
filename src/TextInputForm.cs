@@ -13,7 +13,8 @@ namespace sweepnet
         {
         }
 
-        private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder, bool multiline = false)
+        private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder,
+            bool multiline = false, bool allowEmpty = false)
         {
             InitializeComponent();
             Icon = AppIdentity.Icon;
@@ -58,8 +59,9 @@ namespace sweepnet
 
             button1.Text = action;
             button1.DialogResult = DialogResult.OK;
-            button1.Enabled = prompt == null || !string.IsNullOrWhiteSpace(defaultText);
-            if (prompt != null)
+            bool required = prompt != null && !allowEmpty;
+            button1.Enabled = !required || !string.IsNullOrWhiteSpace(defaultText);
+            if (required)
                 textBox1.TextChanged += (_, _) => button1.Enabled = !string.IsNullOrWhiteSpace(textBox1.Text);
 
             var cancel = new Button { Text = "Cancel".T(), DialogResult = DialogResult.Cancel };
@@ -102,7 +104,8 @@ namespace sweepnet
         internal static TextInputForm ForEditSummary(string defaultText) =>
             new("Enter a summary".T(), defaultText, "Summary".T(), "Apply changes".T(), "", multiline: true);
 
-        internal static TextInputForm ForUndo(long baseRevision) => new("Undo the edit".T(),
-            string.Format("Restoring revision {0}:".T(), baseRevision) + " ", "Summary".T(), "Undo the edit".T(), "", multiline: true);
+        internal static TextInputForm ForUndo(long baseRevision) => new("Undo the edit".T(), "",
+            CoreOperations.FormatUndoSummary(baseRevision, link: false), "Undo the edit".T(),
+            "Optional reason".T(), multiline: true, allowEmpty: true);
     }
 }

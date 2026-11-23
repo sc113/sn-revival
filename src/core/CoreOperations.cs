@@ -717,14 +717,23 @@ namespace sweepnet
             NewEvent("reverted");
         }
 
+        private const string SweepNetLink = "[[Project:Sweep-Net|Sweep-Net]]";
+
+        internal static string FormatUndoSummary(long revision, string reason = "", bool link = true)
+        {
+            string format = i18n.GetXmlEntry("ROLLBACK_SUMMARY");
+            string title = string.Format(format.Length > 0 ? format : "Restoring revision {0} via {1}", MediaWikiSite.Number(revision),
+                link ? SweepNetLink : "Sweep-Net");
+            return string.IsNullOrWhiteSpace(reason) ? title : title + ": " + reason;
+        }
+
         private static string UndoSummary(string summary)
         {
             if (summary.Contains("[[Project:Sweep-Net", StringComparison.OrdinalIgnoreCase) ||
                 summary.Contains("Википедия:Sweep-Net", StringComparison.OrdinalIgnoreCase))
                 return summary;
 
-            const string appLink = "[[Project:Sweep-Net|Sweep-Net]]";
-            return (summary + " " + string.Format("(via {0})".T(), appLink)).TrimStart();
+            return (summary + " " + string.Format("(via {0})".T(), SweepNetLink)).TrimStart();
         }
 
         public void Revert(long curr, long stab)
@@ -733,16 +742,12 @@ namespace sweepnet
             {
                 try
                 {
-                    string summary = "";
-                    if (SiteManagerClass.rollback_summaries.ContainsKey(SiteManagerClass.current) && !(SiteManagerClass.rollback_summaries[SiteManagerClass.current].ToString().Equals("")))
-                    {
-                        summary = SiteManagerClass.rollback_summaries[SiteManagerClass.current].ToString();
-                    }
-                    else
-                    {
-                        summary = (Options.GetOption("rj_comm").Equals("") ? i18n.GetXmlEntry("ROLLBACK_SUMMARY") : Options.GetOption("rj_comm"));
-                    }
-                    Revert_(curr, stab, summary.Replace("{0}", stab + ""));
+                    string summary = Options.GetOption("rj_comm");
+                    if (SiteManagerClass.rollback_summaries[SiteManagerClass.current] is string projectSummary &&
+                        !string.IsNullOrWhiteSpace(projectSummary))
+                        summary = projectSummary;
+                    Revert_(curr, stab, string.IsNullOrWhiteSpace(summary) ? FormatUndoSummary(stab)
+                        : summary.Replace("{0}", MediaWikiSite.Number(stab)));
                 }
                 catch (Exception e) { MessageBox.Show(e.Message); }
             }));
@@ -754,7 +759,7 @@ namespace sweepnet
         {
             Thread myThread = new System.Threading.Thread(new System.Threading.ThreadStart(delegate()
             {
-                try { Revert_(curr, stab, comm); }
+                try { Revert_(curr, stab, FormatUndoSummary(stab, comm)); }
                 catch (Exception error) { MessageBox.Show(error.Message); }
             }));
 
