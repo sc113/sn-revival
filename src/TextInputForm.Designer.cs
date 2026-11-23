@@ -10,7 +10,7 @@ namespace sweepnet
         private void InitializeComponent()
         {
             textBox1 = new TextBox();
-            button1 = new Button();
+            button1 = new DialogButton();
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;

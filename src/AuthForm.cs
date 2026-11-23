@@ -25,10 +25,10 @@ namespace sweepnet
         private readonly ComboBox project = Choice();
         private readonly ComboBox language = Choice();
         private readonly ComboBox method = Choice();
-        private readonly Button projects = new() { Text = "+" };
-        private readonly Button signIn = new();
+        private readonly Button projects = new DialogButton { Text = "+" };
+        private readonly Button signIn = new DialogButton();
         private readonly LinkLabel botHelp = new();
-        private readonly CheckBox remember = new() { AutoSize = true };
+        private readonly CheckBox remember = new DialogCheckBox { AutoSize = true };
         private bool busy;
 
         public CoreOperations Connection { get; private set; }
@@ -110,6 +110,8 @@ namespace sweepnet
             notice.ForeColor = DesktopTheme.Muted;
             notice.TextAlign = ContentAlignment.MiddleLeft;
             password.Margin = username.Margin = botName.Margin = new Padding(0, 2, 0, 0);
+            foreach (var field in new[] { username, password, botName })
+                DesktopTheme.StyleInput(field);
             botHelp.LinkColor = DesktopTheme.Accent;
 
             method.SelectedIndexChanged += (_, _) => ShowMethod();
@@ -156,7 +158,7 @@ namespace sweepnet
             ResumeLayout(performLayout: true);
         }
 
-        private static ComboBox Choice() => new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private static ComboBox Choice() => new DialogChoice();
 
         private void Add(Control control, int height)
         {
@@ -476,7 +478,7 @@ namespace sweepnet
                 UseSystemPasswordChar = true,
                 AccessibleName = "Verification code".T()
             };
-            var confirm = new Button
+            var confirm = new DialogButton
             {
                 Text = "Continue".T(),
                 Anchor = AnchorStyles.Right,
@@ -486,7 +488,7 @@ namespace sweepnet
                 Margin = Padding.Empty,
                 DialogResult = DialogResult.OK
             };
-            var cancel = new Button
+            var cancel = new DialogButton
             {
                 Text = "Cancel".T(), AutoSize = true, MinimumSize = new Size(96, 36),
                 Padding = new Padding(12, 0, 12, 0), Margin = new Padding(0, 0, 8, 0),
@@ -520,10 +522,16 @@ namespace sweepnet
 
         private void SetInputsEnabled(bool enabled)
         {
-            foreach (Control control in new Control[] { project, projects, language, method, username, password, botName,
-                remember, botHelp, signIn })
+            foreach (Control control in new Control[] { project, projects, language, method, remember, botHelp, signIn })
                 control.Enabled = enabled;
-            signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
+            foreach (var field in new[] { username, password, botName })
+            {
+                field.ReadOnly = !enabled;
+                field.TabStop = enabled;
+                DesktopTheme.StyleInput(field, readOnly: !enabled);
+            }
+            if (!DesktopTheme.IsDark && !SystemInformation.HighContrast)
+                signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
         }
 
         private void SetNotice(string text, bool error = false)

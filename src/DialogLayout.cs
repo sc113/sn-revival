@@ -1,0 +1,187 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace sweepnet
+{
+    internal sealed class DialogTabs : TabControl
+    {
+        internal DialogTabs()
+        {
+            Dock = DockStyle.Fill;
+            Padding = new Point(11, 8);
+            Multiline = true;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            bool contrast = SystemInformation.HighContrast;
+            using var background = new SolidBrush(contrast ? SystemColors.Control : DesktopTheme.Background);
+            e.Graphics.FillRectangle(background, e.ClipRectangle);
+            for (int index = 0; index < TabCount; index++)
+            {
+                var bounds = Rectangle.Inflate(GetTabRect(index), -2, -2);
+                bool selected = index == SelectedIndex;
+                Color fill = selected ? (contrast ? SystemColors.Highlight : DesktopTheme.Hover) : background.Color;
+                Color text = contrast ? (selected ? SystemColors.HighlightText : SystemColors.ControlText)
+                    : selected ? DesktopTheme.Text : DesktopTheme.Muted;
+                using var brush = new SolidBrush(fill);
+                e.Graphics.FillRectangle(brush, bounds);
+                if (selected)
+                {
+                    using var mark = new SolidBrush(contrast ? text : DesktopTheme.Accent);
+                    int height = LogicalToDeviceUnits(2);
+                    e.Graphics.FillRectangle(mark, bounds.Left, bounds.Bottom - height, bounds.Width, height);
+                }
+                TextRenderer.DrawText(e.Graphics, TabPages[index].Text, Font, bounds, text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                if (selected && Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(bounds, -3, -3), text, fill);
+            }
+        }
+
+        protected override void OnSelectedIndexChanged(EventArgs e)
+        {
+            base.OnSelectedIndexChanged(e);
+            Invalidate();
+        }
+    }
+
+    internal sealed class DialogChoice : ComboBox
+    {
+        internal DialogChoice()
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList;
+            if (!DesktopTheme.IsDark || SystemInformation.HighContrast)
+                return;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            DrawMode = DrawMode.OwnerDrawFixed;
+            BackColor = DesktopTheme.Field;
+            ForeColor = DesktopTheme.Text;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var bounds = ClientRectangle;
+            Color text = Enabled ? DesktopTheme.Text : DesktopTheme.Muted;
+            using var fill = new SolidBrush(Enabled ? DesktopTheme.Field : DesktopTheme.InactiveField);
+            using var border = new Pen(Enabled && (Focused || DroppedDown) ? DesktopTheme.Accent : DesktopTheme.Border);
+            e.Graphics.FillRectangle(fill, bounds);
+            e.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
+            int arrowWidth = LogicalToDeviceUnits(23);
+            DrawText(e.Graphics, Text, Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right - arrowWidth, bounds.Bottom), text);
+            int x = bounds.Right - arrowWidth / 2;
+            int y = bounds.Height / 2;
+            using var arrow = new Pen(text, 1.25f);
+            e.Graphics.DrawLines(arrow, [new Point(x - 4, y - 2), new Point(x, y + 2), new Point(x + 4, y - 2)]);
+        }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using var fill = new SolidBrush(selected ? DesktopTheme.Hover : DesktopTheme.Field);
+            e.Graphics.FillRectangle(fill, e.Bounds);
+            if (e.Index >= 0)
+                DrawText(e.Graphics, GetItemText(Items[e.Index]), e.Bounds, DesktopTheme.Text);
+            e.DrawFocusRectangle();
+        }
+
+        private void DrawText(Graphics graphics, string text, Rectangle bounds, Color color) =>
+            TextRenderer.DrawText(graphics, text, Font, Rectangle.Inflate(bounds, -LogicalToDeviceUnits(5), 0), color,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+        protected override void OnSelectedIndexChanged(EventArgs e) { base.OnSelectedIndexChanged(e); Invalidate(); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    }
+
+    internal sealed class DialogButton : Button
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                base.OnPaint(e);
+                return;
+            }
+
+            bool hover = Enabled && ClientRectangle.Contains(PointToClient(MousePosition));
+            bool pressed = hover && Capture && (MouseButtons & MouseButtons.Left) != 0;
+            Color background = !Enabled ? DesktopTheme.InactiveField : pressed ? FlatAppearance.MouseDownBackColor
+                : hover ? FlatAppearance.MouseOverBackColor : BackColor;
+            Color text = Enabled ? ForeColor : DesktopTheme.Muted;
+            using var backdrop = new SolidBrush(Parent?.BackColor ?? DesktopTheme.Background);
+            e.Graphics.FillRectangle(backdrop, ClientRectangle);
+            using var fill = new SolidBrush(background);
+            using var border = new Pen(Focused && ShowFocusCues ? DesktopTheme.Accent : DesktopTheme.Border);
+            var area = new Rectangle(0, 0, Width - 1, Height - 1);
+            int radius = LogicalToDeviceUnits(6);
+            GraphicsState state = e.Graphics.Save();
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            e.Graphics.FillRoundedRectangle(fill, area, new Size(radius, radius));
+            e.Graphics.DrawRoundedRectangle(border, area, new Size(radius, radius));
+            e.Graphics.Restore(state);
+            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    internal sealed class DialogCheckBox : CheckBox
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Enabled || !DesktopTheme.IsDark || SystemInformation.HighContrast)
+            {
+                base.OnPaint(e);
+                return;
+            }
+
+            int size = LogicalToDeviceUnits(12);
+            var box = new Rectangle(1, (Height - size) / 2, size, size);
+            using var fill = new SolidBrush(Checked ? DesktopTheme.AccentFill : DesktopTheme.InactiveField);
+            using var line = new Pen(Checked ? DesktopTheme.Muted : DesktopTheme.Border);
+            e.Graphics.FillRectangle(fill, box);
+            e.Graphics.DrawRectangle(line, box);
+            if (Checked)
+                e.Graphics.DrawLines(line, [new Point(box.X + size / 4, box.Y + size / 2),
+                    new Point(box.X + size / 2, box.Y + size * 3 / 4), new Point(box.X + size * 3 / 4, box.Y + size / 4)]);
+            TextRenderer.DrawText(e.Graphics, Text, Font,
+                Rectangle.FromLTRB(box.Right + LogicalToDeviceUnits(6), 0, Width, Height), DesktopTheme.Muted,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    internal static class DialogLayout
+    {
+        internal static TableLayoutPanel Column(DockStyle dock)
+        {
+            var column = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1, Dock = dock, Margin = Padding.Empty };
+            column.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            return column;
+        }
+
+        internal static TabPage Page(string title) => new(title.T())
+        {
+            UseVisualStyleBackColor = false, BackColor = SystemInformation.HighContrast ? SystemColors.Window : DesktopTheme.Surface,
+            Padding = new Padding(22, 19, 22, 19), AutoScroll = true
+        };
+
+        internal static Label Heading(string title) => new()
+        {
+            Text = title.T(), Font = new Font("Segoe UI", 12, FontStyle.Bold), AutoSize = true,
+            Margin = new Padding(0, 0, 0, 12)
+        };
+
+        internal static Button Action(string title, bool primary = false)
+        {
+            var button = new DialogButton { Text = title.T(), AutoSize = true, MinimumSize = new Size(94, 37),
+                Padding = new Padding(12, 0, 12, 0), Margin = new Padding(0, 0, 8, 0) };
+            DesktopTheme.StyleButton(button, primary);
+            return button;
+        }
+    }
+}

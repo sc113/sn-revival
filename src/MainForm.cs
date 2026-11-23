@@ -67,7 +67,7 @@ namespace sweepnet
         private CheckBox feedAgeVisibility;
         private CheckBox feedSizeVisibility;
         private TableLayoutPanel feedCard;
-        private static readonly Size FeedButtonSize = new(34, 34);
+        private static readonly Size FeedButtonSize = new(42, 42);
         internal bool ChangeAccountRequested { get; private set; }
 
         bool running = false;
@@ -392,7 +392,6 @@ namespace sweepnet
             themeToggle.Click += (_, _) =>
             {
                 DesktopTheme.SetDarkMode(!DesktopTheme.IsDark);
-                listbox.RefreshNativeTheme();
                 Options.SetOption(Options.DarkTheme, DesktopTheme.IsDark ? 1 : 0);
                 Options.SaveOptions();
                 DesktopTheme.Apply(this, reviewStrip: pages_tool_panel, recolor: true);
@@ -495,7 +494,9 @@ namespace sweepnet
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
             int ideal = pages_tool_panel.LogicalToDeviceUnits(41);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
-            int buttonWidth = Math.Min(ideal, Math.Max(1, (width - overhead) / buttons.Length));
+            if (width <= overhead)
+                return;
+            int buttonWidth = Math.Clamp((width - overhead) / buttons.Length, 1, ideal);
             foreach (var button in buttons)
                 button.Width = buttonWidth;
         }
@@ -533,7 +534,6 @@ namespace sweepnet
             main_panel.Dock = DockStyle.Fill;
             main_panel.BringToFront();
             main_panel.Padding = new Padding(12, 0, 12, 0);
-            MinimumSize = new Size(720, 430);
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Show;
             Resize += (_, _) => UpdateResizeGrip();
@@ -567,8 +567,6 @@ namespace sweepnet
             AddSidebarHeading(panel3, "Revisions");
             revbox.AccessibleName = T("Revisions");
             revbox.AccessibleDescription = revisionHelp.Text;
-            splitContainer1.Panel1MinSize = splitContainer1.LogicalToDeviceUnits(170);
-
             DpiChanged += (_, _) =>
             {
                 UpdateResizeGrip();
@@ -658,9 +656,22 @@ namespace sweepnet
 
         private void UpdateFeedMinimumWidth()
         {
+            Size size = LogicalToDeviceUnits(FeedButtonSize);
+            foreach (Control button in control_box.Controls)
+                if (button is ButtonBase && button.Size != size)
+                    button.Size = size;
             Control[] controls = [feedSettings, feedRestart, reload, pause, feedAgeVisibility, feedSizeVisibility];
-            splitContainer2.Panel2MinSize = feedCard.Padding.Horizontal +
-                controls.Sum(control => control.Width + control.Margin.Horizontal);
+            int feedWidth = feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal);
+            int diffWidth = LogicalToDeviceUnits(192);
+            MinimumSize = LogicalToDeviceUnits(new Size(720, 430));
+            splitContainer1.Panel1MinSize = LogicalToDeviceUnits(170);
+            int workspaceWidth = diffWidth + (list_visible ? feedWidth + splitContainer2.SplitterWidth : 0);
+            splitContainer1.Panel2MinSize = workspaceWidth;
+            splitContainer2.Panel1MinSize = diffWidth;
+            int feedLimit = splitContainer2.ClientSize.Width - feedWidth - splitContainer2.SplitterWidth;
+            if (!splitContainer2.Panel2Collapsed && feedLimit >= diffWidth && splitContainer2.SplitterDistance > feedLimit)
+                splitContainer2.SplitterDistance = feedLimit;
+            splitContainer2.Panel2MinSize = feedWidth;
         }
 
         private CheckBox CreateFeedOption(FeedIcon icon, string option)
@@ -684,7 +695,7 @@ namespace sweepnet
             button.Paint += (_, e) =>
             {
                 bool highContrast = SystemInformation.HighContrast;
-                if (DesktopTheme.IsDark && !highContrast)
+                if (!highContrast)
                 {
                     bool hover = button.ClientRectangle.Contains(button.PointToClient(MousePosition));
                     bool pressed = hover && button.Capture && MouseButtons.HasFlag(MouseButtons.Left);
@@ -1139,6 +1150,7 @@ namespace sweepnet
         {
             list_visible = s;
             splitContainer2.Panel2Collapsed = !s;
+            UpdateFeedMinimumWidth();
             listbox.Visible = s;
             feedVisibility.Checked = s;
             if (s)

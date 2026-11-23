@@ -122,6 +122,8 @@
   <phrase><orig>Settings</orig><new>Налаштування програми</new></phrase>
   <phrase><orig>Common</orig><new>Загальні</new></phrase>
   <phrase><orig>Detailed</orig><new>Детальні</new></phrase>
+  <phrase><orig>Review summary (optional)</orig><new>Опис патрулювання (необов’язково)</new></phrase>
+  <phrase><orig>Rejection summary ({0} is the revision number)</orig><new>Опис відхилення ({0} — номер версії)</new></phrase>
   <phrase><orig>Pro mode</orig><new>Проф. режим</new></phrase>
   <phrase><orig>Default</orig><new>Повернути стандартні</new></phrase>
   

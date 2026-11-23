@@ -40,10 +40,10 @@
             this.reload = new System.Windows.Forms.Button();
             this.pause = new System.Windows.Forms.Button();
             this.start = new System.Windows.Forms.Button();
-            this.splitContainer1 = new System.Windows.Forms.SplitContainer();
+            this.splitContainer1 = new sweepnet.LiveSplitContainer();
             this.panel3 = new System.Windows.Forms.Panel();
             this.revbox = new sweepnet.MyRevBox();
-            this.splitContainer2 = new System.Windows.Forms.SplitContainer();
+            this.splitContainer2 = new sweepnet.LiveSplitContainer();
             this.panel5 = new System.Windows.Forms.Panel();
             this.diff_browser = new DiffSurface();
             this.panel6 = new System.Windows.Forms.Panel();

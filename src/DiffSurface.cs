@@ -87,8 +87,7 @@ namespace sweepnet
                     return;
                 }
 
-                string entry = "<script nonce=\"" + nonce + "\">" +
-                    "document.documentElement.dataset.sweepTheme='" + ThemeName + "';\n" + script + "</script>";
+                string entry = "<script nonce=\"" + nonce + "\">" + ThemeScript() + "\n" + script + "</script>";
                 string html = document.Contains("</body>", StringComparison.OrdinalIgnoreCase)
                     ? document.Insert(document.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase),
                         entry)
@@ -160,10 +159,21 @@ namespace sweepnet
 
         private static string ThemeName => SystemInformation.HighContrast ? "light" : DesktopTheme.IsDark ? "dark" : "light";
 
+        private static string ThemeScript()
+        {
+            bool contrast = SystemInformation.HighContrast;
+            string track = ColorTranslator.ToHtml(contrast ? Color.FromArgb(SystemColors.Window.ToArgb()) : DesktopTheme.ScrollTrack);
+            string thumb = ColorTranslator.ToHtml(contrast ? Color.FromArgb(SystemColors.WindowText.ToArgb()) : DesktopTheme.ScrollThumb);
+            return $"document.documentElement.dataset.sweepTheme='{ThemeName}';" +
+                $"document.documentElement.classList.toggle('skin-theme-clientpref-night',{(ThemeName == "dark" ? "true" : "false")});" +
+                $"document.documentElement.style.setProperty('--sweep-scroll-track','{track}');" +
+                $"document.documentElement.style.setProperty('--sweep-scroll-thumb','{thumb}');";
+        }
+
         public void ApplyTheme()
         {
             BackColor = view.DefaultBackgroundColor = SystemInformation.HighContrast ? SystemColors.Window : DesktopTheme.Surface;
-            Run("document.documentElement.dataset.sweepTheme = '" + ThemeName + "'");
+            Run(ThemeScript());
         }
 
         public void ScrollPage() => Run("window.scrollBy(0, Math.round(window.innerHeight * 0.9))");

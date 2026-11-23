@@ -19,7 +19,7 @@ namespace sweepnet
         public string Date => Tools.ConvertTimestampToDate(Last.revision.timestamp);
     }
 
-    public class MyRevBox : ListBox
+    public class MyRevBox : ThemedListBox
     {
         private long earlierId = -1;
         private long laterId = -1;

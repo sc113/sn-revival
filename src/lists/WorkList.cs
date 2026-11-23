@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
-    public sealed class FeedListBox : ListBox
+    public sealed class FeedListBox : ThemedListBox
     {
         private readonly ToolTip tooltip = new() { ShowAlways = true };
         private readonly Timer hoverTimer = new() { Interval = 350 };
@@ -37,16 +37,9 @@ namespace sweepnet
 
         internal void UpdateRowHeight() => ItemHeight = Math.Max(Font.Height + 6, LogicalToDeviceUnits(25));
 
-        internal void RefreshNativeTheme()
+        internal override void RefreshNativeTheme()
         {
-            if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
-                return;
-
-            // Windows chooses the scrollbar theme when it creates the list window.
-            int top = TopIndex;
-            RecreateHandle();
-            if (top > 0)
-                TopIndex = top;
+            base.RefreshNativeTheme();
             RefreshHover();
         }
 

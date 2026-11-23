@@ -9,7 +9,7 @@ namespace sweepnet
 {
     public sealed class StreamConf : Form
     {
-        private readonly TabControl modes = new() { Dock = DockStyle.Fill };
+        private readonly DialogTabs modes = new();
         private readonly ComboBox pending = Choice();
         private readonly ComboBox unreviewed = Choice();
         private readonly ComboBox contribution = Choice();
@@ -47,13 +47,14 @@ namespace sweepnet
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(842, 526);
-            MinimumSize = new Size(710, 460);
+            ClientSize = new Size(900, 560);
+            MinimumSize = new Size(750, 470);
+            Icon = AppIdentity.Icon;
             BackColor = DesktopTheme.Background;
             DesktopTheme.ThemeTitleBar(this);
             ForeColor = DesktopTheme.Text;
 
-            var shell = Column(DockStyle.Fill);
+            var shell = DialogLayout.Column(DockStyle.Fill);
             shell.Padding = new Padding(16);
             shell.AutoSize = false;
             shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -65,21 +66,19 @@ namespace sweepnet
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 236));
             shell.Controls.Add(content, 0, 0);
-            modes.Padding = new Point(8, 5);
-            modes.Multiline = true;
-            modes.Margin = new Padding(0, 0, 12, 0);
+            modes.Margin = new Padding(0, 0, 16, 0);
             content.Controls.Add(modes, 0, 0);
 
             TabPage recentTab = NewTab("Fresh");
-            var recentBody = Column(DockStyle.Top);
+            var recentBody = DialogLayout.Column(DockStyle.Top);
             recentTab.Controls.Add(recentBody);
-            recentBody.Controls.Add(Heading("Recent edits"));
+            recentBody.Controls.Add(DialogLayout.Heading("Recent edits"));
             recentBody.Controls.Add(Hint("Follow new edits as they appear. Pause or refresh the feed from the main window."));
 
             TabPage pendingTab = NewTab("Re-review");
-            var pendingBody = Column(DockStyle.Top);
+            var pendingBody = DialogLayout.Column(DockStyle.Top);
             pendingTab.Controls.Add(pendingBody);
-            pendingBody.Controls.Add(Heading("Pending review"));
+            pendingBody.Controls.Add(DialogLayout.Heading("Pending review"));
             pendingBody.Controls.Add(Hint("These pages have a reviewed version and newer changes waiting for review."));
             AddChoices(pending, "Newest first", "Oldest first", "Starting from a date (UTC)", "From your watchlist",
                 "Starting from a random position", "From a category");
@@ -91,9 +90,9 @@ namespace sweepnet
             pendingBody.Controls.Add(categoryField);
 
             TabPage newTab = NewTab("Never reviewed");
-            var newBody = Column(DockStyle.Top);
+            var newBody = DialogLayout.Column(DockStyle.Top);
             newTab.Controls.Add(newBody);
-            newBody.Controls.Add(Heading("Unreviewed pages"));
+            newBody.Controls.Add(DialogLayout.Heading("Unreviewed pages"));
             newBody.Controls.Add(Hint("These pages have no reviewed version yet."));
             AddChoices(unreviewed, "Alphabetically", "Starting from a page");
             newBody.Controls.Add(Field("Start of the list", unreviewed));
@@ -101,22 +100,22 @@ namespace sweepnet
             newBody.Controls.Add(startPageField);
 
             TabPage listTab = NewTab("List");
-            var listBody = Column(DockStyle.Fill);
+            var listBody = DialogLayout.Column(DockStyle.Fill);
             listBody.AutoSize = false;
             listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             listBody.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             listBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             listTab.Controls.Add(listBody);
-            listBody.Controls.Add(Heading("Page list"), 0, 0);
+            listBody.Controls.Add(DialogLayout.Heading("Page list"), 0, 0);
             listBody.Controls.Add(Hint("Enter a list of pages you want to work with (page per line)."), 0, 1);
             pages.Dock = DockStyle.Fill;
             pages.Margin = new Padding(0, 0, 0, 10);
             pages.AccessibleName = "Page list".T();
             listBody.Controls.Add(pages, 0, 2);
             var fileButtons = ButtonRow(FlowDirection.LeftToRight);
-            var open = ActionButton("Open text file");
-            var export = ActionButton("Save as text file");
+            var open = DialogLayout.Action("Open text file");
+            var export = DialogLayout.Action("Save as text file");
             open.Click += (_, _) => OpenList();
             export.Click += (_, _) => SaveList();
             fileButtons.Controls.Add(open);
@@ -124,9 +123,9 @@ namespace sweepnet
             listBody.Controls.Add(fileButtons, 0, 3);
 
             TabPage userTab = NewTab("Contributions");
-            var userBody = Column(DockStyle.Top);
+            var userBody = DialogLayout.Column(DockStyle.Top);
             userTab.Controls.Add(userBody);
-            userBody.Controls.Add(Heading("User's contributions"));
+            userBody.Controls.Add(DialogLayout.Heading("User's contributions"));
             userBody.Controls.Add(Hint("Review pages that the selected user has edited."));
             userBody.Controls.Add(Field("Wiki username", contributor, "Enter the name without the user prefix."));
             AddChoices(contribution, "Full contribution", "Starting from a date (UTC)");
@@ -137,11 +136,19 @@ namespace sweepnet
 
             var filterScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = DesktopTheme.Surface, Margin = Padding.Empty };
             content.Controls.Add(filterScroll, 1, 0);
-            var filters = Column(DockStyle.Top);
+            void AlignFilters()
+            {
+                var margin = new Padding(0, modes.DisplayRectangle.Top, 0, modes.Height - modes.DisplayRectangle.Bottom);
+                if (filterScroll.Margin != margin)
+                    filterScroll.Margin = margin;
+            }
+            modes.Layout += (_, _) => AlignFilters();
+            Shown += (_, _) => AlignFilters();
+            var filters = DialogLayout.Column(DockStyle.Top);
             filters.Padding = new Padding(14);
             filterScroll.Controls.Add(filters);
-            filters.Controls.Add(Heading("Filters"));
-            var namespaceGroup = Column(DockStyle.Top);
+            filters.Controls.Add(DialogLayout.Heading("Filters"));
+            var namespaceGroup = DialogLayout.Column(DockStyle.Top);
             namespaceGroup.Margin = new Padding(0, 0, 0, 14);
             namespaceGroup.Controls.Add(Label("Namespaces"));
             var namespaceGrid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Top, Margin = Padding.Empty };
@@ -167,8 +174,8 @@ namespace sweepnet
             shell.Controls.Add(error, 0, 1);
             var buttons = ButtonRow(FlowDirection.RightToLeft);
             buttons.Margin = new Padding(0, 14, 0, 0);
-            var apply = ActionButton("Start feed", primary: true);
-            var close = ActionButton("Close");
+            var apply = DialogLayout.Action("Start feed", primary: true);
+            var close = DialogLayout.Action("Close");
             close.DialogResult = DialogResult.Cancel;
             apply.Click += (_, _) => Apply();
             buttons.Controls.Add(apply);
@@ -182,12 +189,14 @@ namespace sweepnet
             unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
+            foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff })
+                DesktopTheme.StyleInput(input);
             ResumeLayout(performLayout: true);
         }
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
 
-        private static ComboBox Choice() => new() { DropDownStyle = ComboBoxStyle.DropDownList };
+        private static ComboBox Choice() => new DialogChoice();
 
         private static CheckBox Check(string text) => new() { AutoSize = true, Text = text.T(), Margin = new Padding(0, 2, 4, 3) };
 
@@ -196,28 +205,12 @@ namespace sweepnet
             Text = text.T(), AutoSize = true, MaximumSize = new Size(488, 0), Margin = new Padding(0, 0, 0, 4)
         };
 
-        private static Label Heading(string text)
-        {
-            Label label = Label(text);
-            label.Font = new Font("Segoe UI", 13, FontStyle.Bold);
-            label.Margin = new Padding(0, 0, 0, 10);
-            return label;
-        }
-
         private static Label Hint(string text)
         {
             Label label = Label(text);
             label.ForeColor = DesktopTheme.Muted;
             label.Margin = new Padding(0, 0, 0, 14);
             return label;
-        }
-
-        private static TableLayoutPanel Column(DockStyle dock)
-        {
-            var panel = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 1, Dock = dock, Margin = Padding.Empty };
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            return panel;
         }
 
         private static TableLayoutPanel Field(string title, Control input, string hint = null)
@@ -237,7 +230,7 @@ namespace sweepnet
 
         private static TableLayoutPanel Group(string title, params Control[] inputs)
         {
-            var group = Column(DockStyle.Top);
+            var group = DialogLayout.Column(DockStyle.Top);
             group.Margin = new Padding(0, 0, 0, 14);
             group.Controls.Add(Label(title));
             foreach (Control input in inputs)
@@ -247,7 +240,7 @@ namespace sweepnet
 
         private TabPage NewTab(string title)
         {
-            var page = new TabPage(title.T()) { Padding = new Padding(18), BackColor = DesktopTheme.Surface, AutoScroll = true };
+            TabPage page = DialogLayout.Page(title);
             modes.TabPages.Add(page);
             return page;
         }
@@ -256,14 +249,6 @@ namespace sweepnet
         {
             AutoSize = true, Dock = DockStyle.Fill, FlowDirection = flow, WrapContents = false, Margin = Padding.Empty
         };
-
-        private static Button ActionButton(string text, bool primary = false)
-        {
-            var button = new Button { Text = text.T(), AutoSize = true, MinimumSize = new Size(96, 36),
-                Padding = new Padding(14, 0, 14, 0), Margin = new Padding(0, 0, 8, 0) };
-            DesktopTheme.StyleButton(button, primary);
-            return button;
-        }
 
         private static void AddChoices(ComboBox box, params string[] values) => box.Items.AddRange(values.Select(v => v.T()).ToArray());
 

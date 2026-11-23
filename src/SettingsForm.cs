@@ -1,10 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text.RegularExpressions;
-using System.ComponentModel;
-using System.Data;
+using System;
 using System.Drawing;
-using System.Text;
 using System.Windows.Forms;
 using sweepnet.core;
 
@@ -13,19 +8,11 @@ namespace sweepnet
     public partial class SettingsForm : Form
     {
         public MainForm main_form;
-        public SettingsForm()
-        {
-            InitializeComponent();
-            CancelButton = closebutton;
-            DesktopTheme.Apply(this);
-            UpdateLanguage();
-            tabControl1.TabPages.Add(CreateShortcutsTab());
-        }
-
+        public SettingsForm() => InitializeLayout();
 
         private static TabPage CreateShortcutsTab()
         {
-            var tab = new TabPage(T("Hot Keys")) { BackColor = DesktopTheme.Surface, Padding = new Padding(14), AutoScroll = true };
+            var tab = DialogLayout.Page("Hot Keys");
             var table = new TableLayoutPanel
             {
                 Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
@@ -69,49 +56,6 @@ namespace sweepnet
         };
 
         public static string T(string s) { return s.T(); }
-        public void TranslateControls(params Component[] controls)
-        {
-            foreach (Component ctl in controls)
-            {
-                if (ctl is TabPage) ((TabPage)ctl).Text = T(((TabPage)ctl).Text);
-                else if (ctl is Button) ((Button)ctl).Text = T(((Button)ctl).Text);
-                else if (ctl is Label) ((Label)ctl).Text = T(((Label)ctl).Text);
-                else if (ctl is GroupBox) ((GroupBox)ctl).Text = T(((GroupBox)ctl).Text);
-                else if (ctl is CheckBox) ((CheckBox)ctl).Text = T(((CheckBox)ctl).Text);
-            }
-        }
-
-        private void UpdateLanguage()
-        {
-            this.Text = T("Settings");
-
-            TranslateControls(tabPage_common, tabPage_detailed, tabPage_pro);
-            TranslateControls(def, save, closebutton);
-
-            //1
-            TranslateControls(groupBox4, groupBox5);
-            TranslateControls(check_links, auto_scroll);
-            TranslateControls(label7, label8, label13);
-            string[] list = T("New///Old").Split(new string[] { "///" }, StringSplitOptions.None);
-            diff_style.Items.Clear();
-            for (int a = 0; a < list.Length; a++)
-            {
-                diff_style.Items.Add(list[a]);
-            }
-
-            //2
-            TranslateControls(groupBox1, groupBox3);
-            TranslateControls(skip_null, label9, label12, label1, label3, label4);
-            TranslateControls(applyonlytotheproject1, applyonlytotheproject2);
-       
-            label2.Text = T("articles") + "(5-480)";
-            label5.Text = T("articles") + "(5-480)";
-            label6.Text = T("articles") + "(3-480)";
-
-            //3
-            TranslateControls(groupBox6, label10, label11);
-        }
-
         private void LoadSettings()
         {
             //save_password.Checked = (Options.GetOptionInt("save_pass") == 1 ? true : false);
@@ -201,16 +145,7 @@ namespace sweepnet
 
         private void SettingsForm_Load(object sender, EventArgs e)
         {
-            this.Top = this.main_form.Top + this.main_form.Height / 2 - this.Height / 2;
-            this.Left = this.main_form.Left + this.main_form.Width / 2 - this.Width / 2;
-
             Options.LoadOptions();
-            LoadSettings();
-        }
-
-        private void def_Click(object sender, EventArgs e)
-        {
-            Options.FillDefault();
             LoadSettings();
         }
 
@@ -225,9 +160,5 @@ namespace sweepnet
             }
         }
 
-        private void button1_Click(object sender, EventArgs e)
-        {
-            this.Close();
-        }
     }
 }

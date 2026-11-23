@@ -2,6 +2,11 @@
     const theme = document.createElement('style');
     theme.textContent = `
         :root { color-scheme: light; }
+        ::-webkit-scrollbar { width: 15px; height: 15px; background-color: var(--sweep-scroll-track); }
+        ::-webkit-scrollbar-thumb { background-color: var(--sweep-scroll-thumb); border-radius: 8px;
+            border: 6px solid var(--sweep-scroll-track); }
+        ::-webkit-scrollbar-thumb:hover { border-width: 5px; }
+        ::-webkit-scrollbar-corner { background-color: var(--sweep-scroll-track); }
         body { margin: 0; padding: 2px 24px 24px; color: #182333; background: #fff;
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
         .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
@@ -90,7 +95,7 @@
             color: #245bae; background: #e5efff; border-radius: 4px; font: 700 15px/1 "Segoe UI Symbol", sans-serif;
             text-decoration: none; border: none; cursor: pointer; padding: 0; }
         .diff-marker .sweep-move:hover, .diff-marker .sweep-move:focus-visible { outline: 2px solid #245bae; }
-        .sweep-move-target > td { box-shadow: inset 0 0 0 2px #477ac5; }
+        .sweep-diff td.sweep-move-target { box-shadow: inset 0 0 0 2px #477ac5; border-radius: 4px; }
         .sweep-edit { display: none; font: inherit; cursor: pointer; }
         .sweep-editable .sweep-edit { display: inline-grid; place-items: center; float: right; margin-left: 8px;
             width: 2em; height: 1.65em; font: 1em/1 "Segoe UI Symbol", sans-serif;
@@ -101,17 +106,18 @@
         .sweep-line-staged > .sweep-line-source, .sweep-draft-actions[hidden], .sweep-line-draft[hidden] { display: none; }
         .sweep-line-staged > .sweep-edit { color: #17603e; background: #d5ebdf; border-color: #87b89e; opacity: 1; }
         .sweep-line-draft { white-space: pre-wrap; overflow-wrap: anywhere; }
-        .sweep-line-editor { position: relative; }
-        .sweep-line-editor textarea { display: block; width: 100%; box-sizing: border-box; min-height: 60px;
-            padding: 32px 7px 3px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px;
+        .sweep-line-editor { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px; }
+        .sweep-line-editor textarea { display: block; width: 100%; min-width: 0; box-sizing: border-box; min-height: 39px;
+            padding: 5px 7px; color: #182333; background: #fff; border: 1px solid #245bae; border-radius: 5px;
             font: inherit; resize: vertical; }
-        .sweep-line-actions { position: absolute; z-index: 1; top: 4px; right: 4px; display: flex; gap: 4px; }
+        .sweep-line-actions { display: flex; gap: 4px; }
         .sweep-line-actions button { display: grid; place-items: center; width: 28px; height: 25px; padding: 0;
             border: 1px solid #cfdae8; border-radius: 5px; font: 17px/1 "Segoe UI Symbol", sans-serif; cursor: pointer; }
         .sweep-line-stage { background: #e3f4e9; color: #17603e; }
         .sweep-line-save { background: #e5efff; color: #245bae; }
-        .sweep-draft-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
-            margin: 0 0 10px; padding: 7px 9px; background: #f2f6fb; border: 1px solid #cfdae8; border-radius: 5px;
+        .sweep-draft-actions { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: center;
+            width: fit-content; max-width: 100%; box-sizing: border-box;
+            margin: 0 auto 10px; padding: 7px 9px; background: #f2f6fb; border: 1px solid #cfdae8; border-radius: 5px;
             font-size: .92em; }
         .sweep-draft-actions button { background: #245bae; color: #fff; border: 1px solid #245bae; padding: 4px 9px;
             border-radius: 5px; font: inherit; cursor: pointer; }
@@ -119,7 +125,7 @@
         :is(.sweep-line-actions, .sweep-draft-actions) button:disabled { opacity: .5; cursor: default; }
         .sweep-draft-actions label { display: inline-flex; align-items: center; gap: 4px; }
         .sweep-line-status:empty { display: none; }
-        .sweep-line-status { flex: 1 1 100%; }
+        .sweep-line-status { flex: 1 1 100%; text-align: center; }
 
         :root[data-sweep-theme="dark"] { color-scheme: dark; }
         [data-sweep-theme="dark"] body { color: #e6edf7; background: #1b2432; }
@@ -159,15 +165,31 @@
             color: #ffe4e9; background: linear-gradient(to bottom, #793d50 54%, #ffadb8 54%,
                 #ffadb8 calc(54% + 1.5px), #793d50 calc(54% + 1.5px)); }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline :is(.diffchange, ins) {
-            color: #d0f4e0; background: #345a46; box-shadow: inset 0 -1px #80b798; }
+            color: #edfff3; background: #437858; box-shadow: inset 0 -2px #9ee3b2; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-addedline .sweep-whitespace {
+            background: #9ee3b2; box-shadow: inset 0 0 0 1px #c8f4d4; }
+        [data-sweep-theme="dark"] .sweep-diff td.sweep-move-target { box-shadow: inset 0 0 0 2px #92bcff; }
         [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {
             color: #a4c9ff; background: #2d4565; border-color: #4c6687; }
         [data-sweep-theme="dark"] :is(.sweep-line-stage, .sweep-line-staged > .sweep-edit) {
             color: #b2eacb; background: #2e4b3e; border-color: #527965; }
         [data-sweep-theme="dark"] :is(.sweep-draft-actions, .sweep-draft-actions .sweep-draft-cancel, .sweep-line-editor textarea) {
             color: #e6edf7; background: #202e42; border-color: #4c6687; }
-        [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox, .navbox, .toc, .thumbinner, pre) {
+        [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox, .navbox, .thumbinner, pre) {
             color: #e6edf7; background-color: #23334a; border-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-preview :where(#toc, .toc, .ambox, .tmbox, .ombox, .fmbox, .imbox, .cmbox, .messagebox) {
+            color: #e6edf7 !important; background-color: #23334a !important;
+            border-block-color: #425974 !important; border-right-color: #425974 !important; }
+        [data-sweep-theme="dark"] .sweep-preview :is(.ambox-delete, .ambox-speedy, .ambox-serious, .fmbox-warning) {
+            background-color: #382630 !important; border-left-color: #e48493 !important; }
+        [data-sweep-theme="dark"] .sweep-preview :is(h1, h2, h3, h4, h5, h6) {
+            color: #e6edf7 !important; border-color: #425974; }
+        [data-sweep-theme="dark"] .sweep-preview .tocnumber { color: #b3c0d2; }
+        [data-sweep-theme="dark"] .sweep-preview .toctext { color: inherit; }
+        [data-sweep-theme="dark"] .sweep-preview :is(.ambox, .messagebox) :is(.mbox-text, .ambox-text, small) {
+            color: inherit; }
+        [data-sweep-theme="dark"] .sweep-preview hr { border-color: #425974; color: #425974; background: #425974; }
+        .sweep-preview .infobox th[scope="row"] { min-width: 6.5em; overflow-wrap: normal; word-break: normal; }
         [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox) th:not([style]) {
             color: #e6edf7; background-color: #2d405b; border-color: #425974; }
         [data-sweep-theme="dark"] .sweep-preview :is(.wikitable, .infobox) td:not([style]) {
@@ -194,6 +216,7 @@
     let actions = null;
     let saving = false;
     let reportedDraft = false;
+    let moveHighlightTimer;
 
     window.sweepNetScroll = keepAuthors => {
         if (keepAuthors && (authors()?.innerHTML || document.querySelector('.sweep-comments'))) return;
@@ -395,12 +418,14 @@
                 try { name = decodeURIComponent(name); } catch {}
                 const destination = document.getElementById(name) || document.getElementsByName(name)[0];
                 if (destination) {
-                    const row = destination.closest('tr') || destination;
-                    row.scrollIntoView({ block: 'center' });
-                    const previous = document.querySelector('.sweep-move-target');
-                    previous?.classList.remove('sweep-move-target');
-                    row.classList.add('sweep-move-target');
-                    window.setTimeout(() => row.classList.remove('sweep-move-target'), 1800);
+                    const target = link.dataset.sweepMove ? destination.closest('td') || destination : destination;
+                    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+                    if (link.dataset.sweepMove) {
+                        window.clearTimeout(moveHighlightTimer);
+                        document.querySelector('.sweep-move-target')?.classList.remove('sweep-move-target');
+                        target.classList.add('sweep-move-target');
+                        moveHighlightTimer = window.setTimeout(() => target.classList.remove('sweep-move-target'), 2200);
+                    }
                 }
             }
         }

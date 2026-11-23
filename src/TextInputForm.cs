@@ -64,7 +64,7 @@ namespace sweepnet
             if (required)
                 textBox1.TextChanged += (_, _) => button1.Enabled = !string.IsNullOrWhiteSpace(textBox1.Text);
 
-            var cancel = new Button { Text = "Cancel".T(), DialogResult = DialogResult.Cancel };
+            var cancel = new DialogButton { Text = "Cancel".T(), DialogResult = DialogResult.Cancel };
             var buttons = new FlowLayoutPanel
             {
                 AutoSize = true,

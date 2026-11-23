@@ -280,7 +280,10 @@ internal static class Program
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, revision history, comparison, preview and diff editing.");
 
         if (args.Contains("--ui") || args.Contains("--layouts"))
+        {
             TestDialogLayouts();
+            TestDarkDialogs();
+        }
 
         if (args.Contains("--ui"))
         {
@@ -614,6 +617,82 @@ internal static class Program
         Console.WriteLine($"Dialog layouts passed at {dpi} DPI ({dpi / 96d:P0}).");
     }
 
+    private static void TestDarkDialogs()
+    {
+        if (SystemInformation.HighContrast)
+            return;
+
+        DesktopTheme.SetDarkMode(true);
+        try
+        {
+            using var settings = new SettingsForm();
+            PrepareWindow(settings);
+            var tabs = Field<TabControl>(settings, "tabControl1");
+            CheckTabs(tabs);
+            var diff = Field<ComboBox>(settings, "diff_style");
+            Require(Pixel(diff, 6, 4) == DesktopTheme.Field, "The diff style selector does not draw a white background.");
+            diff.DroppedDown = true;
+            Require(diff.DroppedDown, "The themed selector still opens the native list.");
+            diff.DroppedDown = false;
+            tabs.SelectedIndex = 1;
+            Require(Field<TextBox>(settings, "rj_comm").Visible && Field<TextBox>(settings, "buff3").Visible,
+                "Review and buffer settings remain on the detailed tab.");
+
+            using var stream = new StreamConf();
+            PrepareWindow(stream);
+            var modes = Field<TabControl>(stream, "modes");
+            modes.SelectedIndex = 3;
+            CheckTabs(modes);
+            var pages = Field<TextBox>(stream, "pages");
+            Require(pages.Visible && pages.BackColor == DesktopTheme.Field && pages.BorderStyle == BorderStyle.FixedSingle &&
+                pages.Height > pages.Font.Height * 6, "The stream page list has a tall, dark editing area.");
+
+            using var auth = new AuthForm(restoreSignIn: false);
+            PrepareWindow(auth);
+            var username = Field<TextBox>(auth, "username");
+            username.Text = "Test account";
+            var project = Field<ComboBox>(auth, "project");
+            var signIn = Field<Button>(auth, "signIn");
+            var remember = Field<CheckBox>(auth, "remember");
+            var setEnabled = typeof(AuthForm).GetMethod("SetInputsEnabled", BindingFlags.Instance | BindingFlags.NonPublic);
+            setEnabled.Invoke(auth, [false]);
+            Require(username.ReadOnly && username.ForeColor == DesktopTheme.Muted && username.BackColor == DesktopTheme.InactiveField &&
+                !project.Enabled && Pixel(project, 6, 4) == DesktopTheme.InactiveField &&
+                !signIn.Enabled && Pixel(signIn, 6, 4) == DesktopTheme.InactiveField &&
+                ContainsInk(signIn, DesktopTheme.Muted) && ContainsInk(remember, DesktopTheme.Muted),
+                "The busy sign-in form keeps its locked fields and buttons readable.");
+            setEnabled.Invoke(auth, [true]);
+            Require(!username.ReadOnly && project.Enabled && signIn.Enabled && remember.Enabled,
+                "The auth form re-enables its fields after a request finishes.");
+        }
+        finally { DesktopTheme.SetDarkMode(false); }
+        Console.WriteLine("Dark dialogs passed: tab headers, inputs, native choice interaction, and busy sign-in state.");
+
+        static void CheckTabs(TabControl tabs)
+        {
+            var header = tabs.GetTabRect(tabs.SelectedIndex);
+            Require(tabs is DialogTabs && tabs.SelectedTab.Visible && tabs.DisplayRectangle.Top >= header.Bottom - 2 &&
+                Enumerable.Range(0, tabs.TabCount).All(index => tabs.GetTabRect(index).Right <= tabs.Width) &&
+                Pixel(tabs, header.Left + header.Width / 2, header.Bottom - 3) == DesktopTheme.Accent,
+                $"The tab row is separate and the selected tab is marked. Header {header}, page {tabs.DisplayRectangle}.");
+        }
+
+        static Color Pixel(Control control, int x, int y)
+        {
+            using var image = new Bitmap(control.Width, control.Height);
+            control.DrawToBitmap(image, new Rectangle(Point.Empty, control.Size));
+            return image.GetPixel(x, y);
+        }
+
+        static bool ContainsInk(Control control, Color color)
+        {
+            using var image = new Bitmap(control.Width, control.Height);
+            control.DrawToBitmap(image, new Rectangle(Point.Empty, control.Size));
+            return Enumerable.Range(0, image.Height).Any(y => Enumerable.Range(image.Width / 4, image.Width / 2)
+                .Any(x => image.GetPixel(x, y).ToArgb() == color.ToArgb()));
+        }
+    }
+
     private static void TestUi(MediaWikiSite site)
     {
         var flags = BindingFlags.Static | BindingFlags.Public;
@@ -623,8 +702,8 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 1",
-            "The main window displays the release version and About uses the reset revision counter");
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1" && sweepnet.Version.GetDisplayVersion() == "3.1 rev 2",
+            "The main window displays the release version and About shows the current revision");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -697,6 +776,7 @@ internal static class Program
                 await CheckManualPageAsync(form);
                 await CheckMovedParagraphAsync(site, surface, viewer, evaluate);
                 await CheckPreviewImageAsync(site, surface, viewer, evaluate);
+                await CheckDarkPreviewAsync(surface, viewer, evaluate);
                 CheckCompactLayout(form, toolbar, sidebar);
                 string originalBuffer = Options.GetOption("buff1");
                 using (var settings = new SettingsForm { main_form = form })
@@ -716,7 +796,7 @@ internal static class Program
         timer.Start();
         Application.Run(form);
         if (failure != null)
-            throw failure;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     private static void TestUndoCommentUi()
@@ -821,7 +901,8 @@ internal static class Program
                 (index == 0 ? "<tr><td></td><td class='diff-deletedline'><div>Other <del>side</del></div></td><td></td>"
                     : "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>") +
                 $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
-                $"<div>{HttpUtility.HtmlEncode(line)}</div></td></tr>"));
+                (index == 0 ? "<div>Line<ins class='diffchange'> </ins>1</div>" : $"<div>{HttpUtility.HtmlEncode(line)}</div>") +
+                "</td></tr>"));
         diffEditor.Initialize(DiffEditor.SplitIntoPieces(ref html), article, surface);
         surface.DocumentText = "<html><head><style>div{float:left;word-wrap:break-word}</style></head><body>" +
             "<table class='sweep-diff'><colgroup><col class='sweep-marker'><col><col class='sweep-marker'><col></colgroup>" +
@@ -882,6 +963,8 @@ internal static class Program
                 await WaitFor($$"""
                     pencil(3).title === 'Редактировать строку' && editor(3).value === {{originalLine}} &&
                     save().disabled && rowButton(3, 'save').disabled &&
+                    getComputedStyle(editor(3)).paddingTop === '5px' &&
+                    editor(3).getBoundingClientRect().right <= rowButton(3, 'stage').getBoundingClientRect().left &&
                     Math.abs(editor(3).offsetHeight - originalHeight) <= 10 &&
                     rowButton(3, 'save').getBoundingClientRect().bottom <= innerHeight + 1 && scrollY > innerHeight
                     """);
@@ -902,6 +985,14 @@ internal static class Program
                     """);
                 accept.Start();
                 await WaitFor("!save().disabled && pencil(3).closest('td').classList.contains('sweep-line-staged')", () => summaries == 1);
+                Require(await browser.ExecuteScriptAsync("""
+                    (() => {
+                        const actions = document.querySelector('.sweep-draft-actions');
+                        const body = document.body.getBoundingClientRect();
+                        const bounds = actions.getBoundingClientRect();
+                        return Math.abs((bounds.left + bounds.right) / 2 - (body.left + body.right) / 2) < 2;
+                    })()
+                    """) == "true", "The bulk draft actions are centered");
                 Require(fixture.Submissions == 0, "Cancelling the summary keeps the draft and sends no edit");
                 Require(!diffEditor.CanLeave(), "Navigation is blocked by the draft");
                 await WaitFor("document.activeElement === save() && save().getBoundingClientRect().top >= 0");
@@ -913,7 +1004,8 @@ internal static class Program
                         const row = document.querySelector('.diff-deletedline');
                         return getComputedStyle(row).backgroundColor === 'rgb(56, 38, 48)' &&
                             getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(121, 61, 80)') &&
-                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)');
+                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)') &&
+                            getComputedStyle(document.querySelector('ins.sweep-whitespace')).backgroundColor === 'rgb(158, 227, 178)';
                     })()
                     """) == "true", "Dark deletions have distinct row, word highlight and strike colors");
                 DesktopTheme.IsDark = false;
@@ -957,7 +1049,7 @@ internal static class Program
         Application.Run(form);
         core.dc.Stop();
         if (failure != null)
-            throw failure;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
 
         async Task WaitFor(string condition, Func<bool> ready = null)
         {
@@ -1031,14 +1123,21 @@ internal static class Program
         if (SystemInformation.HighContrast)
             return;
 
-        using var probeHost = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(260, 185) };
+        using var probeHost = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(460, 185) };
         using var scrollProbe = new FeedListBox { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
+        using var revisionsProbe = new MyRevBox { Dock = DockStyle.Right, Width = 190, BorderStyle = BorderStyle.None,
+            IntegralHeight = false };
         probeHost.Controls.Add(scrollProbe);
+        probeHost.Controls.Add(revisionsProbe);
         scrollProbe.SetRows(Enumerable.Range(1, 30).Select(index =>
             new FeedRow(new Element { title = "Страница " + index }, new FeedState(), DateTimeOffset.UtcNow)).ToArray());
+        revisionsProbe.Items.AddRange(Enumerable.Range(1, 30).Select(index => "Версия " + index).ToArray());
         probeHost.Show(form);
-        scrollProbe.SelectedIndex = 12;
-        scrollProbe.TopIndex = 10;
+        foreach (ThemedListBox list in new ThemedListBox[] { scrollProbe, revisionsProbe })
+        {
+            list.SelectedIndex = 12;
+            list.TopIndex = 10;
+        }
         string title = await Read("document.querySelector('#sweep-title').textContent");
         toggle.PerformClick();
         try
@@ -1052,28 +1151,39 @@ internal static class Program
                 "Dark mode updates the workspace without replacing the open diff");
             using var preview = new Bitmap(scrollProbe.Width, scrollProbe.Height);
             DesktopTheme.Apply(probeHost, recolor: true);
-            scrollProbe.RefreshNativeTheme();
-            Require(scrollProbe.SelectedIndex == 12 && scrollProbe.TopIndex == 10, "Restyling the list preserves selection and scroll position");
+            CheckListScrollbars(dark: true);
             scrollProbe.DrawToBitmap(preview, new Rectangle(Point.Empty, scrollProbe.Size));
             Rectangle selected = scrollProbe.GetItemRectangle(scrollProbe.SelectedIndex);
             int sample = selected.Width - scrollProbe.LogicalToDeviceUnits(18);
             Require(preview.GetPixel(sample, selected.Y + 4) != preview.GetPixel(sample, selected.Y + selected.Height - 5) &&
                 preview.GetPixel(sample, selected.Y + selected.Height / 2) != DesktopTheme.Surface,
                 "The selected dark feed row has a subtle gradient and stands apart from its background");
-            int scrollWidth = scrollProbe.Width - scrollProbe.ClientSize.Width;
-            Require(scrollWidth > 0, "The test list has a native scroll bar");
-            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
-            {
-                Color track = preview.GetPixel(scrollProbe.Width - scrollWidth / 2, preview.Height * 3 / 4);
-                Require(track.A == 255 && track.GetBrightness() < .65f, $"The native feed scroll bar uses the dark palette ({track}).");
-            }
         }
         finally
         {
             toggle.PerformClick();
         }
         await WaitForColor("light", "rgb(255, 255, 255)");
+        DesktopTheme.Apply(probeHost, recolor: true);
+        CheckListScrollbars(dark: false);
         Require(Options.GetOptionInt(Options.DarkTheme) == 0, "Switching back saves the light preference");
+
+        void CheckListScrollbars(bool dark)
+        {
+            foreach (ThemedListBox list in new ThemedListBox[] { scrollProbe, revisionsProbe })
+            {
+                Require(list.SelectedIndex == 12 && list.TopIndex == 10, "Theme changes preserve list selection and position.");
+                int scrollWidth = list.Width - list.ClientSize.Width;
+                Require(scrollWidth > 0, "The test list has a native scrollbar.");
+                if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                    continue;
+                using var image = new Bitmap(list.Width, list.Height);
+                list.DrawToBitmap(image, new Rectangle(Point.Empty, list.Size));
+                Color track = image.GetPixel(list.Width - scrollWidth / 2, image.Height * 3 / 4);
+                Require(track.A == 255 && (dark ? track.GetBrightness() < .65f : track.GetBrightness() > .75f),
+                    $"The {list.GetType().Name} scrollbar follows {(dark ? "dark" : "light")} mode ({track}).");
+            }
+        }
 
         Task<string> Read(string script) => (Task<string>)evaluate.Invoke(viewer, [script]);
 
@@ -1082,7 +1192,9 @@ internal static class Program
             for (int attempt = 0; attempt < 20; attempt++)
             {
                 if (await Read($"document.documentElement.dataset.sweepTheme === '{mode}' && " +
-                    $"getComputedStyle(document.body).backgroundColor === '{color}'") == "true")
+                    $"getComputedStyle(document.body).backgroundColor === '{color}' && " +
+                    $"getComputedStyle(document.documentElement, '::-webkit-scrollbar').backgroundColor === " +
+                    $"'rgb({DesktopTheme.ScrollTrack.R}, {DesktopTheme.ScrollTrack.G}, {DesktopTheme.ScrollTrack.B})'") == "true")
                     return;
                 await Task.Delay(30);
             }
@@ -1158,6 +1270,11 @@ internal static class Program
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");
+        CheckLiveDivider((LiveSplitContainer)split);
+        var revisionsSplit = (LiveSplitContainer)Field<SplitContainer>(form, "splitContainer1");
+        revisionsSplit.Panel1Collapsed = false;
+        try { CheckLiveDivider(revisionsSplit); }
+        finally { revisionsSplit.Panel1Collapsed = true; }
         int originalDistance = split.SplitterDistance;
         form.SwitchNewMode(true);
         try
@@ -1187,7 +1304,8 @@ internal static class Program
         {
             var visible = panel.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
             Require(visible.SequenceEqual(buttons) &&
-                buttons.All(control => control.Top == age.Top && control.Height == age.Height),
+                buttons.All(control => control.Top == age.Top && control.Height == age.Height &&
+                    control.Width == control.LogicalToDeviceUnits(42) && control.Height == control.Width),
                 "Feed controls and metadata toggles share one aligned row. " +
                 $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
                 $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
@@ -1213,6 +1331,32 @@ internal static class Program
             Math.Abs(pixels.Min(p => p.Y) + pixels.Max(p => p.Y) + 1 - image.Height) <= 3,
             $"The {button.AccessibleName} symbol is centered");
         return pixels;
+    }
+
+    private static void CheckLiveDivider(LiveSplitContainer split)
+    {
+        int initial = split.SplitterDistance;
+        var handle = split.SplitterRectangle;
+        var start = new Point(handle.Left + handle.Width / 2, handle.Top + 22);
+        int delta = initial - split.Panel1MinSize >= 24 ? -24 : 24;
+        var moved = new Point(start.X + delta, start.Y);
+        try
+        {
+            Send("OnMouseDown", start);
+            Send("OnMouseMove", moved);
+            Require(split.SplitterDistance == initial + delta && split.Panel1.Width == initial + delta,
+                "Both pane contents resize during the drag, before mouse-up.");
+            Send("OnMouseUp", moved);
+            Require(!split.Capture && split.SplitterDistance == initial + delta, "The divider stays at the live position.");
+        }
+        finally
+        {
+            split.Capture = false;
+            split.SplitterDistance = initial;
+        }
+
+        void Send(string method, Point point) => typeof(LiveSplitContainer).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(split, [new MouseEventArgs(MouseButtons.Left, 1, point.X, point.Y, 0)]);
     }
 
     private static void RequireCenteredReview(ToolStrip toolbar)
@@ -1355,12 +1499,13 @@ internal static class Program
         using var image = new Bitmap(toggle.Width, toggle.Height);
         Send("OnMouseLeave");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
-        Require(image.GetPixel(4, toggle.Height / 2).ToArgb() == DesktopTheme.Accent.ToArgb(),
-            $"The enabled {toggle.AccessibleName} toggle has blue fill.");
+        Color fill = image.GetPixel(6, toggle.Height / 2);
+        Require(fill.B > fill.R && fill.B > fill.G && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
+            $"The enabled {toggle.AccessibleName} toggle has blue fill and rounded corners.");
         Send("OnMouseEnter");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Send("OnMouseLeave");
-        Require(image.GetPixel(4, toggle.Height / 2).ToArgb() == DesktopTheme.AccentHover.ToArgb(),
+        Require(image.GetPixel(6, toggle.Height / 2).GetBrightness() < fill.GetBrightness(),
             $"The enabled {toggle.AccessibleName} toggle darkens on hover.");
     }
 
@@ -1811,6 +1956,44 @@ internal static class Program
         throw new Exception("The Wikimedia thumbnail did not load in the real article preview");
     }
 
+    private static async Task CheckDarkPreviewAsync(DiffSurface surface, object viewer, MethodInfo evaluate)
+    {
+        var ready = new TaskCompletionSource();
+        EventHandler loaded = (_, _) => ready.TrySetResult();
+        surface.DocumentReady += loaded;
+        try
+        {
+            DesktopTheme.IsDark = true;
+            surface.DocumentText = "<html><head>" + sweepnet.Properties.Resources.view_css_style + "</head><body>" +
+                """
+                <main class="sweep-preview"><div class="mw-parser-output">
+                    <style>.mw-parser-output .ambox-delete { background: #f6f7f8; }</style>
+                    <div class="ambox ambox-delete" id="notice"><a href="#toc">Deletion notice</a></div>
+                    <div id="toc" class="toc"><div class="toctitle"><h2>Contents</h2></div></div>
+                    <h2 id="section">Section</h2>
+                </div></main></body></html>
+                """;
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            const string script = """
+                (() => {
+                    const style = (selector) => getComputedStyle(document.querySelector(selector));
+                    return style('#toc').backgroundColor === 'rgb(35, 51, 74)' &&
+                        style('#notice').backgroundColor === 'rgb(56, 38, 48)' &&
+                        style('#notice a').color === 'rgb(164, 201, 255)' &&
+                        ['#section', '#toc h2', '#notice'].every(node => style(node).color === 'rgb(230, 237, 247)');
+                })()
+                """;
+            Require(await (Task<string>)evaluate.Invoke(viewer, [script]) == "true",
+                "A dark preview overrides legacy white TOC/notice surfaces and black heading text.");
+        }
+        finally
+        {
+            surface.DocumentReady -= loaded;
+            DesktopTheme.IsDark = false;
+            surface.ApplyTheme();
+        }
+    }
+
     private static async Task CheckMovedParagraphAsync(MediaWikiSite site, DiffSurface surface, object viewer, MethodInfo evaluate)
     {
         string moved = "Параграф о первом разделе статьи. Он содержит достаточно слов для точного определения перемещения.";
@@ -1835,7 +2018,9 @@ internal static class Program
                         buttons.every(button => {
                             button.click();
                             const name = button.dataset.sweepMove.slice(1);
-                            return document.getElementsByName(name)[0].closest('tr').classList.contains('sweep-move-target');
+                            const cell = document.getElementsByName(name)[0].closest('td');
+                            return cell.classList.contains('sweep-move-target') &&
+                                !cell.closest('tr').classList.contains('sweep-move-target');
                         }) &&
                         ['deleted-space', 'added-space'].every(id => {
                             const space = document.getElementById(id);

@@ -9,6 +9,21 @@ namespace sweepnet
 {
     internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit }
 
+    public class ThemedListBox : ListBox
+    {
+        internal virtual void RefreshNativeTheme()
+        {
+            if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+                return;
+
+            // Windows picks the scrollbar colors when the native list window is created.
+            int top = TopIndex;
+            RecreateHandle();
+            if (top > 0)
+                TopIndex = top;
+        }
+    }
+
     internal sealed class FeedOptionButton : CheckBox
     {
         private readonly FeedIcon icon;
@@ -65,7 +80,7 @@ namespace sweepnet
         {
             base.OnPaint(e);
             bool active = Enabled && Checked && !SystemInformation.HighContrast;
-            if (DesktopTheme.IsDark && !SystemInformation.HighContrast)
+            if (!SystemInformation.HighContrast)
             {
                 using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
                 e.Graphics.FillRectangle(backdrop, ClientRectangle);
@@ -73,15 +88,6 @@ namespace sweepnet
                     active, hovered, hovered && pressed);
                 if (Focused && ShowFocusCues)
                     ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4));
-            }
-            else if (active)
-            {
-                Rectangle interior = Rectangle.Inflate(ClientRectangle, -1, -1);
-                using var background = new SolidBrush(hovered && pressed ? DesktopTheme.Mix(DesktopTheme.AccentHover, Color.Black, .2f)
-                    : hovered ? DesktopTheme.AccentHover : DesktopTheme.AccentFill);
-                e.Graphics.FillRectangle(background, interior);
-                if (Focused && ShowFocusCues)
-                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(interior, -2, -2), Color.White, background.Color);
             }
             DesktopTheme.DrawFeedIcon(e.Graphics, ClientRectangle, icon, active ? Color.White
                 : !Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : DesktopTheme.Accent);
@@ -106,6 +112,10 @@ namespace sweepnet
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);
         public static Color Hover => Tone(0xe0ecff, 0x303f57);
+        internal static Color Field => Tone(0xffffff, 0x222f41);
+        internal static Color InactiveField => Tone(0xf2f6fb, 0x202a39);
+        internal static Color ScrollTrack => Tone(0xf0f3f7, 0x171717);
+        internal static Color ScrollThumb => Tone(0x858f9d, 0x9a9a9a);
         public static Color Error => Tone(0xa82435, 0xffa7b4);
         internal static Color Success => Tone(0x147047, 0x97dbb7);
         internal static Color Warning => Tone(0x975013, 0xf4c080);
@@ -122,6 +132,8 @@ namespace sweepnet
                 return;
             int caption = IsDark ? ColorTranslator.ToWin32(Surface) : -1;
             int text = IsDark ? ColorTranslator.ToWin32(Text) : -1;
+            int immersiveDark = IsDark ? 1 : 0;
+            DwmSetWindowAttribute(form.Handle, 20, ref immersiveDark, sizeof(int));
             DwmSetWindowAttribute(form.Handle, 35, ref caption, sizeof(int));
             DwmSetWindowAttribute(form.Handle, 36, ref text, sizeof(int));
         }
@@ -288,6 +300,8 @@ namespace sweepnet
 
         public static void StyleButton(Button button, bool primary = false)
         {
+            if (SystemInformation.HighContrast)
+                return;
             button.FlatStyle = FlatStyle.Flat;
             button.FlatAppearance.BorderColor = Border;
             button.FlatAppearance.BorderSize = primary ? 0 : 1;
@@ -296,6 +310,16 @@ namespace sweepnet
             button.ForeColor = primary ? Color.White : Text;
             button.BackColor = primary ? AccentFill : Surface;
             button.UseVisualStyleBackColor = false;
+        }
+
+        internal static void StyleInput(TextBoxBase input, bool readOnly = false)
+        {
+            if (SystemInformation.HighContrast)
+                return;
+            input.BackColor = readOnly ? InactiveField : Field;
+            input.ForeColor = readOnly ? Muted : Text;
+            if (IsDark)
+                input.BorderStyle = BorderStyle.FixedSingle;
         }
 
         public static void Apply(Control root, ToolStrip reviewStrip = null, bool recolor = false)
@@ -333,8 +357,12 @@ namespace sweepnet
             }
             if (root is Panel or SplitContainer)
                 root.BackColor = Background;
-            if (root is TextBoxBase or ComboBox or ListBox or ListView or TreeView or TabPage)
+            if (root is TextBoxBase input)
+                StyleInput(input, input.ReadOnly);
+            if (root is ComboBox or ListBox or ListView or TreeView or TabPage)
                 root.BackColor = Surface;
+            if (recolor && root is ThemedListBox list)
+                list.RefreshNativeTheme();
             if (root is FeedOptionButton option)
                 option.UpdateTheme();
             if (root is LinkLabel link)

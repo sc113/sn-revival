@@ -122,6 +122,8 @@
   <phrase><orig>Settings</orig><new>Настройки программы</new></phrase>
   <phrase><orig>Common</orig><new>Общие</new></phrase>
   <phrase><orig>Detailed</orig><new>Детальные</new></phrase>
+  <phrase><orig>Review summary (optional)</orig><new>Описание патрулирования (необязательно)</new></phrase>
+  <phrase><orig>Rejection summary ({0} is the revision number)</orig><new>Описание отклонения ({0} — номер версии)</new></phrase>
   <phrase><orig>Pro mode</orig><new>Проф. режим</new></phrase>
   <phrase><orig>Default</orig><new>Вернуть стандартные</new></phrase>
   

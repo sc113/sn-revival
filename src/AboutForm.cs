@@ -48,7 +48,7 @@ namespace sweepnet
                 AutoSize = true, MaximumSize = new Size(368, 0), Margin = new Padding(0, 8, 0, 14),
                 ForeColor = DesktopTheme.Muted
             });
-            var close = new Button
+            var close = new DialogButton
             {
                 Text = "Close".T(), AutoSize = true, MinimumSize = new Size(96, 36),
                 Anchor = AnchorStyles.Right, Margin = Padding.Empty, DialogResult = DialogResult.Cancel
