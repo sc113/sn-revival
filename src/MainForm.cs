@@ -444,6 +444,7 @@ namespace sweepnet
                 AccessibleName = T("Diff view"), GripStyle = ToolStripGripStyle.Hidden,
                 CanOverflow = false, Dock = DockStyle.None, AutoSize = false, ShowItemToolTips = true
             };
+            strip.Items.Add(CreateGroupLabel("Diff view"));
             string[] labels = ["Colored", "Wikipedia style", "Inline"];
             string[] symbols = ["▧", "◫", "≡"];
             string[] names = ["diff_view_color", "diff_view_wiki", "diff_view_inline"];
@@ -468,9 +469,10 @@ namespace sweepnet
 
         private void ApplyDiffView()
         {
-            int current = Math.Clamp(Options.GetOptionInt(Options.DiffView), 0, diffViewButtons.Items.Count - 1);
-            for (int i = 0; i < diffViewButtons.Items.Count; i++)
-                ((ToolStripButton)diffViewButtons.Items[i]).Checked = i == current;
+            var buttons = diffViewButtons.Items.OfType<ToolStripButton>().ToArray();
+            int current = Math.Clamp(Options.GetOptionInt(Options.DiffView), 0, buttons.Length - 1);
+            for (int i = 0; i < buttons.Length; i++)
+                buttons[i].Checked = i == current;
             diff_browser.SetDiffView((DiffView)current);
         }
 
@@ -596,7 +598,7 @@ namespace sweepnet
                         left += pane.Left;
 
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
-                    foreach (ToolStripButton button in diffViewButtons.Items)
+                    foreach (var button in diffViewButtons.Items.OfType<ToolStripButton>())
                         button.Size = row.LogicalToDeviceUnits(new Size(30, 30));
                     int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
                         diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);

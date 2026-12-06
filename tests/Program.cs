@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -1220,7 +1221,13 @@ internal static class Program
                         document.querySelector('.diff-deletedline').getBoundingClientRect().bottom
                     """);
                 surface.SetDiffView(DiffView.Color);
-                await WaitFor("document.documentElement.dataset.sweepDiff === 'color'");
+                await WaitFor("""
+                    document.documentElement.dataset.sweepDiff === 'color' && ['ins', 'del'].every(tag => {
+                        const style = getComputedStyle(document.querySelector('.sweep-diff ' + tag));
+                        return style.textDecorationLine === 'none' && style.backgroundImage === 'none' &&
+                            style.boxShadow === 'none' && style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+                    })
+                    """);
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
                         const right = pencil(3).closest('td');
@@ -1290,13 +1297,16 @@ internal static class Program
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
                         const row = document.querySelector('.diff-deletedline');
+                        const marks = [row.querySelector('del'), document.querySelector('ins:not(.sweep-whitespace)'),
+                            document.querySelector('ins.sweep-whitespace')].map(node => getComputedStyle(node));
                         return getComputedStyle(row).backgroundColor === 'rgb(64, 42, 54)' &&
-                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(121, 61, 80)') &&
-                            getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)') &&
-                            getComputedStyle(document.querySelector('ins:not(.sweep-whitespace)')).backgroundColor === 'rgb(64, 115, 84)' &&
-                            getComputedStyle(document.querySelector('ins.sweep-whitespace')).backgroundColor === 'rgb(146, 213, 167)';
+                            marks[0].backgroundColor === 'rgb(121, 61, 80)' &&
+                            marks[1].backgroundColor === 'rgb(64, 115, 84)' &&
+                            marks[2].backgroundColor === 'rgb(146, 213, 167)' &&
+                            marks.every(style => style.textDecorationLine === 'none' &&
+                                style.backgroundImage === 'none' && style.boxShadow === 'none');
                     })()
-                    """) == "true", "Dark deletions have distinct row, word highlight and strike colors");
+                    """) == "true", "The dark colored diff uses distinct solid fills for deletions, additions and whitespace");
                 DesktopTheme.IsDark = false;
                 surface.ApplyTheme();
                 summaryOutcome = DialogResult.OK;
@@ -1873,30 +1883,44 @@ internal static class Program
     {
         var modes = Field<ToolStrip>(form, "diffViewButtons");
         Control row = modes.Parent;
-        foreach (ToolStripButton button in modes.Items)
+        var caption = (ToolStripLabel)modes.Items[0];
+        Require(caption.Visible && caption.Text == "Вид диффа" && !caption.IsOnOverflow,
+            "The diff choices have a visible caption.");
+        var fills = new HashSet<int>();
+        foreach (var button in modes.Items.OfType<ToolStripButton>())
         {
             var center = new Point(button.Bounds.Left + button.Width / 2, button.Bounds.Top + button.Height / 2);
             var position = new Point(modes.Left + center.X, modes.Top + center.Y);
             Control hit = row.GetChildAtPoint(position, GetChildAtPointSkip.Invisible);
-            Require(row.ClientRectangle.Contains(position) && hit == modes && modes.GetItemAt(center) == button,
+            Require(caption.Bounds.Right <= button.Bounds.Left && row.ClientRectangle.Contains(position) &&
+                hit == modes && modes.GetItemAt(center) == button,
                 $"The '{button.AccessibleName}' switch must be reachable at {form.Width} × {form.Height}, " +
                 $"but {hit?.GetType().Name ?? "nothing"} is over the pointer at {position}.");
+            if (!SystemInformation.HighContrast)
+            {
+                using var image = new Bitmap(button.Width, button.Height);
+                using var graphics = Graphics.FromImage(image);
+                modes.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, button));
+                fills.Add(image.GetPixel(button.Width / 2, 6).ToArgb());
+            }
         }
+        Require(SystemInformation.HighContrast || fills.Count == 3, "The diff choices use three distinct button colors.");
     }
 
     private static async Task CheckDiffViewButtonsAsync(MainForm form, object viewer, MethodInfo evaluate)
     {
         var modes = Field<ToolStrip>(form, "diffViewButtons");
+        var buttons = modes.Items.OfType<ToolStripButton>().ToArray();
         var review = Field<ToolStrip>(form, "pages_tool_panel");
         Rectangle original = review.RectangleToScreen(review.ClientRectangle);
-        modes.Items[1].PerformClick();
+        buttons[1].PerformClick();
         await WaitFor("document.documentElement.dataset.sweepDiff === 'wiki' && " +
             "[...document.querySelectorAll('.sweep-diff :is(ins,del)')].every(node => getComputedStyle(node).textDecorationLine === 'none')");
-        modes.Items[2].PerformClick();
+        buttons[2].PerformClick();
         await WaitFor("document.documentElement.dataset.sweepDiff === 'inline' && " +
             "Boolean(document.querySelector('.sweep-inline-diff .mw-diff-inline-header')) && " +
             "getComputedStyle(document.querySelector('.sweep-diff')).display === 'none'");
-        modes.Items[0].PerformClick();
+        buttons[0].PerformClick();
         await WaitFor("document.documentElement.dataset.sweepDiff === 'color' && " +
             "getComputedStyle(document.querySelector('.sweep-diff')).display === 'table'");
         Require(original == review.RectangleToScreen(review.ClientRectangle),
@@ -2514,7 +2538,8 @@ internal static class Program
                             return space.textContent === ' ' && space.classList.contains('sweep-whitespace') &&
                                 space.getBoundingClientRect().width > 0 && getComputedStyle(space, '::after').content === 'none';
                         }) &&
-                        getComputedStyle(document.getElementById('deleted-space')).backgroundImage.includes('linear-gradient');
+                        getComputedStyle(document.getElementById('deleted-space')).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                        getComputedStyle(document.getElementById('deleted-space')).backgroundImage === 'none';
                 })()
                 """ });
             Require(check == "true", "Moved-paragraph controls and whitespace marking in WebView2");

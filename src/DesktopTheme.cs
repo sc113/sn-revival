@@ -201,7 +201,6 @@ namespace sweepnet
             ["edit_page_button"] = "✎",
             ["button_show_stable_version_in_browser"] = "🛡",
             ["button_show_in_browser"] = "🌐",
-            ["show_history_in_browser"] = "◷",
             ["diff_view_color"] = "▧",
             ["diff_view_wiki"] = "◫",
             ["diff_view_inline"] = "≡",
@@ -439,6 +438,7 @@ namespace sweepnet
             "show_user_info_button" => FeedIcon.Participants,
             "edit_inside_wikipedia" => FeedIcon.BrowserEdit,
             "diff_button" => FeedIcon.BrowserDiff,
+            "show_history_in_browser" => FeedIcon.Age,
             _ => null
         };
 
@@ -470,10 +470,10 @@ namespace sweepnet
 
             private static Color ActionColor(string name) => name switch
             {
-                "review_button" or "p_review" => Success,
+                "review_button" or "p_review" or "diff_view_color" => Success,
                 "reject_button" => Error,
                 "cancel_button" => Warning,
-                "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
+                "edit_page_button" or "diff_view_inline" => Tone(0x6a3d9c, 0xd3adff),
                 "show_user_info_button" or "pro_mode" or "p_gmc" => Tone(0x166f78, 0x8dd6dd),
                 _ => Accent
             };
@@ -487,9 +487,11 @@ namespace sweepnet
                 }
 
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
+                bool prominent = e.Item.Owner?.Name == "pages_tool_panel" ||
+                    e.Item.Name is "diff_view_color" or "diff_view_wiki" or "diff_view_inline";
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
                     e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed,
-                    e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0);
+                    prominent ? .055f : 0);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };

@@ -91,11 +91,11 @@
         .sweep-diff .diff-addedline { background: #e7f5ed; }
         .sweep-diff .diff-deletedline .diffchange, .sweep-diff .diff-deletedline del {
             color: #7e2335; text-decoration: none; border-radius: 2px;
-            background: linear-gradient(to bottom, #f7c9d0 54%, #aa3149 54%, #aa3149 calc(54% + 1.5px), #f7c9d0 calc(54% + 1.5px));
+            background: #f7c9d0;
             -webkit-box-decoration-break: clone; box-decoration-break: clone; }
         .sweep-diff .diff-addedline .diffchange, .sweep-diff .diff-addedline ins {
             color: #135134; background: #bde8cc; text-decoration: none;
-            border-radius: 2px; box-shadow: inset 0 -1px #2f8056; }
+            border-radius: 2px; }
         .sweep-diff .sweep-whitespace { white-space: break-spaces; }
         .diff-marker:has(.sweep-move)::before { content: none; }
         .diff-marker .sweep-move { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em;
@@ -171,12 +171,11 @@
         [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #402a36; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline { background: #263f35; }
         [data-sweep-theme="dark"] .sweep-diff .diff-deletedline :is(.diffchange, del) {
-            color: #ffe4e9; background: linear-gradient(to bottom, #793d50 54%, #ffadb8 54%,
-                #ffadb8 calc(54% + 1.5px), #793d50 calc(54% + 1.5px)); }
+            color: #ffe4e9; background: #793d50; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline :is(.diffchange, ins) {
-            color: #e9fbef; background: #407354; box-shadow: inset 0 -2px #92d5a7; }
+            color: #e9fbef; background: #407354; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline .sweep-whitespace {
-            background: #92d5a7; box-shadow: inset 0 0 0 1px #bceccb; }
+            background: #92d5a7; }
         [data-sweep-theme="dark"] .sweep-edit-tag { background: #2b4160; color: #bad5f8; }
         :root { --wiki-removed: #ffdc84; --wiki-added: #9acff8; }
         [data-sweep-theme="dark"] { --wiki-removed: #75571e; --wiki-added: #365c91; }
