@@ -8,7 +8,11 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
-    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit, BrowserDiff }
+    internal enum FeedIcon
+    {
+        Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit, BrowserDiff,
+        Visited, Back, Check, Next, Undo, Cross, Minus
+    }
 
     public class ThemedListBox : ListBox
     {
@@ -189,11 +193,6 @@ namespace sweepnet
         private static readonly Dictionary<string, string> Symbols = new()
         {
             ["toolStripButton6"] = "☰",
-            ["back_article_button"] = "←",
-            ["review_button"] = "✓",
-            ["next_article_button"] = "→",
-            ["cancel_button"] = "↶",
-            ["reject_button"] = "×",
             ["open_page_button"] = "↗",
             ["pro_mode"] = "⧉",
             ["d_diff"] = "±",
@@ -215,14 +214,14 @@ namespace sweepnet
         internal const string SidebarButton = "toggle_feed_sidebar";
         internal const string ThemeButton = "toggle_theme";
 
-        internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color)
+        internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color, float stroke = 1.25f)
         {
             float size = System.Math.Min(bounds.Width, bounds.Height) * .66f;
             GraphicsState state = graphics.Save();
             graphics.TranslateTransform(bounds.Left + (bounds.Width - size) / 2, bounds.Top + (bounds.Height - size) / 2);
             graphics.ScaleTransform(size / 16, size / 16);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(color, 1.25f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            using var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             using var brush = new SolidBrush(color);
             switch (icon)
             {
@@ -284,6 +283,37 @@ namespace sweepnet
                     graphics.DrawLine(pen, 3, 8, 6, 8);
                     graphics.DrawLine(pen, 10, 8, 13, 8);
                     graphics.DrawLine(pen, 11.5f, 6.5f, 11.5f, 9.5f);
+                    break;
+                case FeedIcon.Back:
+                case FeedIcon.Next:
+                    if (icon == FeedIcon.Back)
+                    {
+                        graphics.TranslateTransform(16, 0);
+                        graphics.ScaleTransform(-1, 1);
+                    }
+                    graphics.DrawLine(pen, 3, 8, 13, 8);
+                    graphics.DrawLines(pen, [new PointF(10, 5), new(13, 8), new(10, 11)]);
+                    break;
+                case FeedIcon.Visited:
+                case FeedIcon.Undo:
+                    if (icon == FeedIcon.Undo)
+                    {
+                        graphics.TranslateTransform(16, 0);
+                        graphics.ScaleTransform(-1, 1);
+                    }
+                    graphics.DrawArc(pen, 3, 4, 8, 8, 180, 180);
+                    graphics.DrawLine(pen, 11, 8, 11, 12);
+                    graphics.DrawLines(pen, [new PointF(9, 10), new(11, 12), new(13, 10)]);
+                    break;
+                case FeedIcon.Check:
+                    graphics.DrawLines(pen, [new PointF(3, 8.5f), new(6.5f, 12.5f), new(13, 3.5f)]);
+                    break;
+                case FeedIcon.Cross:
+                    graphics.DrawLine(pen, 4.5f, 4.5f, 11.5f, 11.5f);
+                    graphics.DrawLine(pen, 11.5f, 4.5f, 4.5f, 11.5f);
+                    break;
+                case FeedIcon.Minus:
+                    graphics.DrawLine(pen, 4, 8, 12, 8);
                     break;
             }
             graphics.Restore(state);
@@ -439,6 +469,11 @@ namespace sweepnet
             "edit_inside_wikipedia" => FeedIcon.BrowserEdit,
             "diff_button" => FeedIcon.BrowserDiff,
             "show_history_in_browser" => FeedIcon.Age,
+            "back_article_button" => FeedIcon.Back,
+            "review_button" => FeedIcon.Check,
+            "next_article_button" => FeedIcon.Next,
+            "cancel_button" => FeedIcon.Undo,
+            "reject_button" => FeedIcon.Cross,
             _ => null
         };
 
@@ -501,7 +536,10 @@ namespace sweepnet
                 Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 if (ToolbarIcon(e.Item.Name) is { } icon && !e.Item.IsOnOverflow)
                 {
-                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), icon, color);
+                    if (icon == FeedIcon.Check && e.Item is ToolStripButton { Checked: true })
+                        icon = FeedIcon.Minus;
+                    float stroke = e.Item.Owner?.Name == "pages_tool_panel" ? 1.55f : 1.25f;
+                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), icon, color, stroke);
                     return;
                 }
                 string symbol = e.Item.Name == ThemeButton ? (IsDark ? "☀" : "☾") : Symbols.GetValueOrDefault(e.Item.Name);
@@ -510,8 +548,7 @@ namespace sweepnet
                     base.OnRenderItemText(e);
                     return;
                 }
-                if ((e.Item.Name == "review_button" || e.Item.Name == "p_review") &&
-                    e.Item is ToolStripButton { Checked: true })
+                if (e.Item.Name == "p_review" && e.Item is ToolStripButton { Checked: true })
                     symbol = "−";
                 Font font = char.IsSurrogatePair(symbol, 0) ? EmojiFont : SymbolFont;
                 var key = (symbol, e.ToolStrip.DeviceDpi);

@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace sweepnet
@@ -12,6 +13,7 @@ namespace sweepnet
     {
         private readonly ToolTip tooltip = new() { ShowAlways = true };
         private readonly Timer hoverTimer = new() { Interval = 350 };
+        private readonly BufferedGraphicsContext rowBuffer = new();
         private Font selectedFont;
         private Font glyphFont;
         private Font dateFont;
@@ -65,7 +67,25 @@ namespace sweepnet
             int last = Math.Min(rows.Length - 1, first + ClientSize.Height / ItemHeight);
             for (int index = first; index <= last; index++)
                 if (changed.Contains(index))
-                    Invalidate(GetItemRectangle(index));
+                    InvalidateRow(index);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private readonly struct NativeRect(Rectangle bounds)
+        {
+            public readonly int Left = bounds.Left;
+            public readonly int Top = bounds.Top;
+            public readonly int Right = bounds.Right;
+            public readonly int Bottom = bounds.Bottom;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern int InvalidateRect(nint window, in NativeRect bounds, int erase);
+
+        private void InvalidateRow(int index)
+        {
+            if (IsHandleCreated && index >= 0 && index < rows.Length)
+                InvalidateRect(Handle, new NativeRect(GetItemRectangle(index)), erase: 0);
         }
 
         private int RowIndexAt(Point point)
@@ -156,13 +176,12 @@ namespace sweepnet
             int previous = hoveredIndex;
             hoveredIndex = index;
             hoveredRow = row;
-            if (previous >= 0 && previous < rows.Length)
-                Invalidate(GetItemRectangle(previous));
+            InvalidateRow(previous);
             hoverTimer.Stop();
             tooltip.Hide(this);
             if (index >= 0)
             {
-                Invalidate(GetItemRectangle(index));
+                InvalidateRow(index);
                 hoverTimer.Start();
             }
         }
@@ -204,6 +223,7 @@ namespace sweepnet
             {
                 tooltip.Dispose();
                 hoverTimer.Dispose();
+                rowBuffer.Dispose();
                 selectedFont?.Dispose();
                 glyphFont?.Dispose();
                 dateFont?.Dispose();
@@ -213,9 +233,17 @@ namespace sweepnet
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
-            if (e.Index < 0 || e.Index >= rows.Length)
+            if (e.Index < 0 || e.Index >= rows.Length || e.Bounds.Width <= 0 || e.Bounds.Height <= 0)
                 return;
 
+            // Compose the whole row before updating the native list, so no empty row flashes on hover.
+            Size capacity = rowBuffer.MaximumBuffer;
+            if (e.Bounds.Width > capacity.Width || e.Bounds.Height > capacity.Height)
+                rowBuffer.MaximumBuffer = new Size(Math.Max(capacity.Width, e.Bounds.Width), Math.Max(capacity.Height, e.Bounds.Height));
+            using var frame = rowBuffer.Allocate(e.Graphics, e.Bounds);
+            Graphics graphics = frame.Graphics;
+            graphics.ResetTransform();
+            var bounds = new Rectangle(Point.Empty, e.Bounds.Size);
             FeedRow item = rows[e.Index];
             bool selected = e.Index == SelectedIndex;
             bool hovered = e.Index == hoveredIndex && item == hoveredRow;
@@ -228,31 +256,30 @@ namespace sweepnet
                 foreground = selected || hovered ? SystemColors.HighlightText : SystemColors.WindowText;
             }
 
-            using var fill = new SolidBrush(background);
-            e.Graphics.FillRectangle(fill, e.Bounds);
+            graphics.Clear(background);
             if (!contrast && (selected || hovered))
-                PaintRowHighlight(e.Graphics, e.Bounds, selected, Focused && ShowFocusCues && (e.State & DrawItemState.Focus) != 0);
+                PaintRowHighlight(graphics, bounds, selected, Focused && ShowFocusCues && (e.State & DrawItemState.Focus) != 0);
 
             int padding = LogicalToDeviceUnits(9);
             int badgeSize = LogicalToDeviceUnits(19);
-            var icon = new Rectangle(e.Bounds.X + padding, e.Bounds.Y + (e.Bounds.Height - badgeSize) / 2, badgeSize, badgeSize);
-            var titleBounds = new Rectangle(icon.Right + padding, e.Bounds.Y,
-                Math.Max(0, e.Bounds.Right - icon.Right - padding * 2), e.Bounds.Height);
+            var icon = new Rectangle(padding, (bounds.Height - badgeSize) / 2, badgeSize, badgeSize);
+            var titleBounds = new Rectangle(icon.Right + padding, 0,
+                Math.Max(0, bounds.Right - icon.Right - padding * 2), bounds.Height);
             var (glyph, _, color) = Status(item.State, selected);
             if (contrast)
                 color = foreground;
             else
             {
                 using var tint = new SolidBrush(Color.FromArgb(selected ? 40 : 26, color));
-                e.Graphics.FillEllipse(tint, icon);
+                graphics.FillEllipse(tint, icon);
             }
             selectedFont ??= new Font(Font, FontStyle.Bold);
-            if (glyph == "▶")
-                DesktopTheme.DrawFeedIcon(e.Graphics, icon, FeedIcon.Play, color);
+            if (glyph is "▶" or "↷")
+                DesktopTheme.DrawFeedIcon(graphics, icon, glyph == "▶" ? FeedIcon.Play : FeedIcon.Visited, color);
             else
             {
                 glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
-                TextRenderer.DrawText(e.Graphics, glyph, glyphFont, icon, color,
+                TextRenderer.DrawText(graphics, glyph, glyphFont, icon, color,
                     TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             Font titleFont = selected ? selectedFont : Font;
@@ -264,23 +291,24 @@ namespace sweepnet
             {
                 dateFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .72f);
                 int gap = LogicalToDeviceUnits(3);
-                int ageWidth = age.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, age, dateFont).Width + gap;
-                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(e.Graphics, size, dateFont).Width + gap;
+                int ageWidth = age.Length == 0 ? 0 : TextRenderer.MeasureText(graphics, age, dateFont).Width + gap;
+                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(graphics, size, dateFont).Width + gap;
                 int titleWidth = titleBounds.Width - ageWidth - sizeWidth - gap;
                 if (titleWidth >= LogicalToDeviceUnits(24))
                 {
-                    titleBounds.Width = Math.Min(titleWidth, TextRenderer.MeasureText(e.Graphics, item.Article.title, titleFont).Width);
+                    titleBounds.Width = Math.Min(titleWidth, TextRenderer.MeasureText(graphics, item.Article.title, titleFont).Width);
                     int metadataX = titleBounds.Right + gap;
                     if (ageWidth > 0)
-                        TextRenderer.DrawText(e.Graphics, age, dateFont,
-                            new Rectangle(metadataX, e.Bounds.Y, ageWidth, e.Bounds.Height),
+                        TextRenderer.DrawText(graphics, age, dateFont,
+                            new Rectangle(metadataX, 0, ageWidth, bounds.Height),
                             SystemInformation.HighContrast ? foreground : DesktopTheme.Muted, textFlags);
                     if (sizeWidth > 0)
-                        DrawSize(e.Graphics, item, new Rectangle(metadataX + ageWidth, e.Bounds.Y, sizeWidth, e.Bounds.Height),
+                        DrawSize(graphics, item, new Rectangle(metadataX + ageWidth, 0, sizeWidth, bounds.Height),
                             foreground, textFlags | TextFormatFlags.HorizontalCenter);
                 }
             }
-            TextRenderer.DrawText(e.Graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
+            TextRenderer.DrawText(graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
+            frame.Render();
             if (contrast)
                 e.DrawFocusRectangle();
         }

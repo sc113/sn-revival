@@ -1447,6 +1447,7 @@ internal static class Program
         {
             await WaitForColor("dark", "rgb(27, 36, 50)");
             CheckProgressBadges(form);
+            CheckToolStripIcons(Field<ToolStrip>(form, "pages_tool_panel"));
             Require(sidebar.BackColor == DesktopTheme.Surface &&
                 Field<TableLayoutPanel>(form, "feedCard").BackColor == DesktopTheme.FeedControls &&
                 toggle.AccessibleName == "Включить светлую тему" &&
@@ -1710,6 +1711,13 @@ internal static class Program
             Require(pixels.Length > 4 && Math.Abs(pixels.Min(p => p.X) + pixels.Max(p => p.X) + 1 - bitmap.Width) <= 4 &&
                 Math.Abs(pixels.Min(p => p.Y) + pixels.Max(p => p.Y) + 1 - bitmap.Height) <= 4,
                 $"{button.Name} has centered ink within {bitmap.Size} at {toolbar.DeviceDpi} DPI.");
+            if (button.Name == "reject_button")
+            {
+                int width = pixels.Max(p => p.X) - pixels.Min(p => p.X) + 1;
+                int height = pixels.Max(p => p.Y) - pixels.Min(p => p.Y) + 1;
+                Require(width >= toolbar.LogicalToDeviceUnits(10) && Math.Abs(width - height) <= 1,
+                    $"The cross fills a centered square of {width}×{height}px at {toolbar.DeviceDpi} DPI.");
+            }
         }
     }
 
@@ -2260,6 +2268,7 @@ internal static class Program
         rows.Insert(10, stale);
         rows.Insert(11, available);
         rows[12].FeedEdit = new FeedEditDetails(2, "2026-11-23T07:13:00Z", -25);
+        rows[12].showed = true;
         lock (core.list.list)
         {
             core.list.list.AddRange(rows);
@@ -2288,6 +2297,19 @@ internal static class Program
             if (!SystemInformation.HighContrast)
             {
                 Require(SizeBadgeVisible(available, 138) && SizeBadgeVisible(rows[12], -25), "Added and removed bytes have different colored badges");
+                Rectangle row = sidebar.GetItemRectangle(IndexOf(rows[12]));
+                int badgeSize = sidebar.LogicalToDeviceUnits(19);
+                int badgeX = row.Left + sidebar.LogicalToDeviceUnits(9);
+                int badgeY = row.Top + (row.Height - badgeSize) / 2;
+                Color ink = DesktopTheme.Muted;
+                Point[] pixels = (from x in Enumerable.Range(0, badgeSize)
+                                  from y in Enumerable.Range(0, badgeSize)
+                                  let pixel = image.GetPixel(badgeX + x, badgeY + y)
+                                  where Math.Abs(ink.R - pixel.R) + Math.Abs(ink.G - pixel.G) + Math.Abs(ink.B - pixel.B) < 140
+                                  select new Point(x, y)).ToArray();
+                Require(pixels.Length > 4 && Math.Abs(pixels.Min(p => p.X) + pixels.Max(p => p.X) + 1 - badgeSize) <= 3 &&
+                    Math.Abs(pixels.Min(p => p.Y) + pixels.Max(p => p.Y) + 1 - badgeSize) <= 3,
+                    "The visited status arrow is centered within its badge.");
             }
 
             bool SizeBadgeVisible(Element article, int size)
@@ -2396,6 +2418,26 @@ internal static class Program
             int? displayedSize = sidebar.Rows[availableIndex].State.SizeChange;
             Require(draws.Count > 0 && displayedSize == newSize,
                 $"Changed feed data repaints the selected row. Draws: {draws.Count}, size: {displayedSize}, expected {newSize}.");
+            const uint mouseMove = 0x0200;
+            const uint mouseLeave = 0x02A3;
+            int painted = draws.Count;
+            foreach (Element article in new[] { rows[12], rows[13], rows[12] })
+            {
+                Rectangle row = sidebar.GetItemRectangle(IndexOf(article));
+                int y = row.Top + row.Height / 2;
+                SendMessage(sidebar.Handle, mouseMove, 0, (y << 16) | 30);
+                sidebar.Update();
+                Require(sidebar.HoverHint().StartsWith(article.title + Environment.NewLine) && draws.Count > painted,
+                    "Moving between neighboring rows repaints their highlights and updates the hint.");
+                painted = draws.Count;
+                SendMessage(sidebar.Handle, mouseMove, 0, (y << 16) | 40);
+                sidebar.Update();
+                Require(draws.Count == painted, "Mouse movement within one row does not repaint it.");
+            }
+            SendMessage(sidebar.Handle, mouseLeave, 0, 0);
+            sidebar.Update();
+            Require(draws.EraseCount == 0 && sidebar.HoverHint() == "" && sidebar.SelectedIndex == availableIndex,
+                $"Hover transitions preserve selection and never erase the list background. Erasures: {draws.EraseCount}.");
         }
 
         var versions = Field<ToolStripButton>(form, "pro_mode");
@@ -2464,14 +2506,18 @@ internal static class Program
     private sealed class FeedDrawProbe : NativeWindow, IDisposable
     {
         internal int Count { get; private set; }
+        internal int EraseCount { get; private set; }
 
         internal FeedDrawProbe(FeedListBox list) => AssignHandle(list.Handle);
 
         protected override void WndProc(ref Message message)
         {
             const int reflectedDrawItem = 0x202B;
+            const int eraseBackground = 0x0014;
             if (message.Msg == reflectedDrawItem)
                 Count++;
+            else if (message.Msg == eraseBackground)
+                EraseCount++;
             base.WndProc(ref message);
         }
 
