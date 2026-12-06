@@ -1066,6 +1066,12 @@ internal static class Program
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
         PrepareWindow(form);
+        foreach (Size size in new[] { new Size(1440, 790), form.MinimumSize })
+        {
+            form.Size = size;
+            form.PerformLayout();
+            RequireClickableDiffButtons(form);
+        }
         form.current_revision = new Element { title = "Undo fixture", curr_id = 101, stable_id = 91 };
         using var submit = new System.Windows.Forms.Timer { Interval = 40 };
         bool multilineLayout = false;
@@ -1860,6 +1866,22 @@ internal static class Program
         Require(modes.Items.OfType<ToolStripButton>().Count(item => item.Visible && !item.IsOnOverflow) == 3 &&
             !pickers.IntersectsWith(actions) && Math.Abs(actions.Left + actions.Right - viewport.Left - viewport.Right) <= 5,
             $"Diff choices and centered actions fit independently. Choices {pickers}, actions {actions}, viewport {viewport}.");
+        RequireClickableDiffButtons(form);
+    }
+
+    private static void RequireClickableDiffButtons(MainForm form)
+    {
+        var modes = Field<ToolStrip>(form, "diffViewButtons");
+        Control row = modes.Parent;
+        foreach (ToolStripButton button in modes.Items)
+        {
+            var center = new Point(button.Bounds.Left + button.Width / 2, button.Bounds.Top + button.Height / 2);
+            var position = new Point(modes.Left + center.X, modes.Top + center.Y);
+            Control hit = row.GetChildAtPoint(position, GetChildAtPointSkip.Invisible);
+            Require(row.ClientRectangle.Contains(position) && hit == modes && modes.GetItemAt(center) == button,
+                $"The '{button.AccessibleName}' switch must be reachable at {form.Width} × {form.Height}, " +
+                $"but {hit?.GetType().Name ?? "nothing"} is over the pointer at {position}.");
+        }
     }
 
     private static async Task CheckDiffViewButtonsAsync(MainForm form, object viewer, MethodInfo evaluate)

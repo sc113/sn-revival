@@ -576,6 +576,8 @@ namespace sweepnet
             actions.Dock = DockStyle.None;
             row.Controls.Add(actions);
             row.Controls.Add(diffViewButtons);
+            // The centered actions host also spans the empty space beside its buttons.
+            diffViewButtons.BringToFront();
             main_panel.Controls.Add(row);
             row.SendToBack();
             viewTools.SendToBack();
