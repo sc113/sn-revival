@@ -441,10 +441,10 @@ namespace sweepnet
         {
             var strip = new ToolStrip
             {
-                AccessibleName = T("Diff view"), GripStyle = ToolStripGripStyle.Hidden,
+                AccessibleName = T("Display"), GripStyle = ToolStripGripStyle.Hidden,
                 CanOverflow = false, Dock = DockStyle.None, AutoSize = false, ShowItemToolTips = true
             };
-            strip.Items.Add(CreateGroupLabel("Diff view"));
+            strip.Items.Add(CreateGroupLabel("Display"));
             string[] labels = ["Colored", "Wikipedia style", "Inline"];
             string[] symbols = ["▧", "◫", "≡"];
             string[] names = ["diff_view_color", "diff_view_wiki", "diff_view_inline"];
@@ -604,9 +604,7 @@ namespace sweepnet
                         diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);
                     int available = actions.Left + pages_tool_panel.Left - row.LogicalToDeviceUnits(8);
                     bool secondRow = available < modeWidth;
-                    int modeLeft = Math.Clamp(d_diff.Bounds.Left, 0,
-                        Math.Max(0, (secondRow ? row.ClientSize.Width : available) - modeWidth));
-                    diffViewButtons.Bounds = new Rectangle(modeLeft, secondRow ? height : 0, modeWidth, height);
+                    diffViewButtons.Bounds = new Rectangle(0, secondRow ? height : 0, modeWidth, height);
                     row.Height = secondRow ? height + row.LogicalToDeviceUnits(37) : height;
                 }
                 finally { arranging = false; }
@@ -617,7 +615,6 @@ namespace sweepnet
             panel5.SizeChanged += (_, _) => Arrange();
             splitContainer1.SplitterMoved += (_, _) => Arrange();
             splitContainer2.SplitterMoved += (_, _) => Arrange();
-            viewTools.LayoutCompleted += (_, _) => Arrange();
             pages_tool_panel.LayoutCompleted += (_, _) => Arrange();
             Arrange();
         }

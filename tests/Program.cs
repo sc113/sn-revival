@@ -1884,8 +1884,8 @@ internal static class Program
         var modes = Field<ToolStrip>(form, "diffViewButtons");
         Control row = modes.Parent;
         var caption = (ToolStripLabel)modes.Items[0];
-        Require(caption.Visible && caption.Text == "Вид диффа" && !caption.IsOnOverflow,
-            "The diff choices have a visible caption.");
+        Require(modes.Left == 0 && caption.Visible && caption.Text == "Отображение" && !caption.IsOnOverflow,
+            "The Display group is aligned with the left edge of the action row.");
         var fills = new HashSet<int>();
         foreach (var button in modes.Items.OfType<ToolStripButton>())
         {
