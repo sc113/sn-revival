@@ -1896,8 +1896,10 @@ internal static class Program
         var caption = (ToolStripLabel)modes.Items[0];
         Require(modes.Left == 0 && caption.Visible && caption.Text == "Отображение" && !caption.IsOnOverflow,
             "The Display group is aligned with the left edge of the action row.");
-        var fills = new HashSet<int>();
-        foreach (var button in modes.Items.OfType<ToolStripButton>())
+        var buttons = modes.Items.OfType<ToolStripButton>().ToArray();
+        Require(buttons.Count(button => button.Checked) == 1, "Exactly one diff mode is selected.");
+        var fills = new Dictionary<bool, int>();
+        foreach (var button in buttons)
         {
             var center = new Point(button.Bounds.Left + button.Width / 2, button.Bounds.Top + button.Height / 2);
             var position = new Point(modes.Left + center.X, modes.Top + center.Y);
@@ -1908,13 +1910,16 @@ internal static class Program
                 $"but {hit?.GetType().Name ?? "nothing"} is over the pointer at {position}.");
             if (!SystemInformation.HighContrast)
             {
+                using var sample = new PressableToolButton { Name = button.Name, Size = button.Size, Checked = button.Checked };
                 using var image = new Bitmap(button.Width, button.Height);
                 using var graphics = Graphics.FromImage(image);
-                modes.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, button));
-                fills.Add(image.GetPixel(button.Width / 2, 6).ToArgb());
+                modes.Renderer.DrawButtonBackground(new ToolStripItemRenderEventArgs(graphics, sample));
+                int fill = image.GetPixel(button.Width / 2, 6).ToArgb();
+                if (!fills.TryAdd(button.Checked, fill))
+                    Require(fills[button.Checked] == fill, "Inactive diff buttons use the same fill color.");
             }
         }
-        Require(SystemInformation.HighContrast || fills.Count == 3, "The diff choices use three distinct button colors.");
+        Require(SystemInformation.HighContrast || fills[true] != fills[false], "The selected diff button has a distinct fill.");
     }
 
     private static async Task CheckDiffViewButtonsAsync(MainForm form, object viewer, MethodInfo evaluate)

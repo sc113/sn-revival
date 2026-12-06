@@ -325,13 +325,12 @@ namespace sweepnet
             (int)(background.B + (tint.B - background.B) * amount));
 
         internal static void DrawGlassButton(Graphics graphics, Rectangle area, Color color,
-            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0, Color? secondaryTint = null)
+            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0)
         {
             var bounds = Rectangle.Inflate(area, -2, -2);
             if (bounds.Width < 8 || bounds.Height < 8)
                 return;
             var corner = new Size(5, 5);
-            Color shade = secondaryTint ?? color;
             Color top, bottom, edge;
             if (!enabled)
             {
@@ -342,7 +341,7 @@ namespace sweepnet
             else if (active && !IsDark)
             {
                 top = pressed ? Mix(color, Color.Black, .23f) : hover ? Mix(color, Color.Black, .12f) : Mix(color, Color.White, .13f);
-                bottom = Mix(shade, Color.Black, pressed ? .38f : hover ? .25f : .12f);
+                bottom = Mix(color, Color.Black, pressed ? .38f : hover ? .25f : .12f);
                 edge = Mix(color, Color.Black, .25f);
             }
             else
@@ -351,8 +350,7 @@ namespace sweepnet
                 float tint = pressed ? .40f : hover ? (active ? .09f : .24f) : .12f;
                 float strength = tint + (active ? .18f : IsDark ? .06f : 0) + tintBoost;
                 top = Mix(baseColor, color, IsDark ? strength + .08f : strength * .75f);
-                float shadeStrength = IsDark && !secondaryTint.HasValue ? strength * .76f : strength;
-                bottom = Mix(baseColor, shade, shadeStrength);
+                bottom = Mix(baseColor, color, IsDark ? strength * .76f : strength);
                 edge = Mix(baseColor, color, IsDark ? Math.Min(.80f, strength + .23f) : strength + .13f);
             }
 
@@ -365,8 +363,7 @@ namespace sweepnet
                 below.Offset(0, 1);
                 graphics.FillRoundedRectangle(shadow, below, corner);
             }
-            var direction = enabled && secondaryTint.HasValue ? LinearGradientMode.ForwardDiagonal : LinearGradientMode.Vertical;
-            using var fill = new LinearGradientBrush(bounds, top, bottom, direction);
+            using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
             graphics.FillRoundedRectangle(fill, bounds, corner);
             using var outline = new Pen(edge);
             graphics.DrawRoundedRectangle(outline, bounds, corner);
@@ -508,11 +505,11 @@ namespace sweepnet
 
             private static Color ActionColor(string name) => name switch
             {
-                "review_button" or "p_review" or "diff_view_color" => Success,
+                "review_button" or "p_review" => Success,
                 "reject_button" => Error,
                 "cancel_button" => Warning,
                 "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
-                "diff_view_inline" => Tone(0x4a658a, 0xadc2e4),
+                "diff_view_color" or "diff_view_wiki" or "diff_view_inline" => Tone(0x456183, 0x92afd3),
                 "show_user_info_button" or "pro_mode" or "p_gmc" => Tone(0x166f78, 0x8dd6dd),
                 _ => Accent
             };
@@ -526,15 +523,9 @@ namespace sweepnet
                 }
 
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
-                (Color? SecondaryTint, float TintBoost) style = e.Item.Name switch
-                {
-                    "diff_view_color" => (Error, .055f),
-                    "diff_view_wiki" => (Tone(0x97690c, 0xe0b758), .055f),
-                    "diff_view_inline" => (Tone(0xa0824a, 0xd7bd8e), IsDark ? .055f : .02f),
-                    _ => (null, e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f)
-                };
+                float tintBoost = e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f;
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
-                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, style.TintBoost, style.SecondaryTint);
+                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, tintBoost);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };
