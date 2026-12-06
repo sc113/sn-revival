@@ -192,9 +192,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(link.Contains("https://test.invalid/wiki/w/index.php?title=Example_%26_article") &&
                 !link.Contains("sweepnet.invalid"), "wiki tooltip href");
             var linkDetails = WBcallback.CheckLink(site, "Example");
-            var localCreation = DateTimeOffset.Parse("2026-11-23T23:30:00Z").ToLocalTime();
-            Check(linkDetails.Exists && linkDetails.Text.Contains($"Created: {localCreation:dd.MM.yyyy HH:mm:ss zzz}") &&
-                linkDetails.Text.Contains("Creator: Creator"), "link check shows the first revision in the local time zone");
+            Check(linkDetails.Exists && linkDetails.Created == DateTimeOffset.Parse("2026-11-23T23:30:00Z") &&
+                linkDetails.Author == "Creator", "link check uses the author and time of the first revision");
             site.Review(4294967298, false, "A & B");
             site.Review(4294967298, true, "");
             Check(fixture.reviewRequests == 3, "retry only the bad token");
@@ -652,6 +651,7 @@ internal static class Program
             var button = (Button)codeDialog.AcceptButton;
             Point buttonEnd = codeDialog.PointToClient(button.PointToScreen(new Point(button.Width, button.Height)));
             Require(prompt.Height >= prompt.GetPreferredSize(new Size(prompt.Width, 0)).Height &&
+                !code.UseSystemPasswordChar && code.PasswordChar == '\0' &&
                 prompt.Bottom < code.Top && code.Bottom < buttonEnd.Y - button.Height &&
                 buttonEnd.X < codeDialog.ClientSize.Width && buttonEnd.Y < codeDialog.ClientSize.Height,
                 $"Verification dialog layout failed at {codeDialog.DeviceDpi} DPI in {language}");
@@ -809,6 +809,24 @@ internal static class Program
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
                     Require(Field<ComboBox>(stream, "pending").Items.Count == 8,
                         "Russian Wikipedia has both new pending-review sources");
+                    var created = DateTimeOffset.Parse("2026-11-23T23:30:00Z");
+                    using var details = new LinkDetailsForm(new WikiLinkDetails(
+                        "A title long enough to wrap across the page information card " + new string('x', 90),
+                        false, true, created, "Creator"));
+                    PrepareWindow(details);
+                    var layout = details.Controls.OfType<TableLayoutPanel>().Single();
+                    var card = layout.Controls.OfType<TableLayoutPanel>().Single();
+                    var commands = layout.Controls.OfType<FlowLayoutPanel>().Single();
+                    Require(card.Controls.OfType<Label>().Any(label =>
+                            label.Text == created.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz",
+                                System.Globalization.CultureInfo.InvariantCulture)) &&
+                        commands.Controls.OfType<Button>().Select(button => button.DialogResult)
+                            .SequenceEqual([DialogResult.OK, DialogResult.Yes, DialogResult.Cancel]) &&
+                        commands.Bottom <= details.ClientSize.Height &&
+                        card.Controls.Cast<Control>().All(control => control.Right <= card.ClientSize.Width),
+                        $"The page card fits the first revision details and all three actions. Window {details.ClientSize}, " +
+                        $"layout {layout.Bounds}, card {card.Bounds}, actions {commands.Bounds}. " +
+                        string.Join(", ", card.Controls.Cast<Control>().Select(control => $"{control.Text} {control.Bounds}")));
                 }
             }
         }
@@ -976,7 +994,8 @@ internal static class Program
                 var feedStatus = Field<Label>(form, "feedStatus");
                 Require(surface.Height >= workspace.Height * 0.72 && surface.Bottom == surface.Parent.ClientSize.Height &&
                     sidebar.Bottom == feedStatus.Top && feedStatus.Bottom == sidebar.Parent.ClientSize.Height &&
-                    toolbar.Parent.Parent == surface.Parent && toolbar.Parent.Bottom == surface.Top &&
+                    toolbar.Parent.Parent.RectangleToScreen(toolbar.Parent.Parent.ClientRectangle).Bottom ==
+                        surface.PointToScreen(Point.Empty).Y &&
                     review.Width >= 37 && review.Height >= 34 &&
                     toolbar.Items.OfType<ToolStripLabel>().Count() == 0 &&
                     !Field<ToolStrip>(form, "revs_tool_panel").Visible,
@@ -1007,6 +1026,7 @@ internal static class Program
                     surface.LogicalToDeviceUnits(2);
                 Require(summaryGap >= 3 && summaryGap <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
                 await CheckThemeAsync(form, sidebar, viewer, evaluate);
+                await CheckDiffViewButtonsAsync(form, viewer, evaluate);
                 await CheckMainDraftNavigationAsync(form, surface, viewer, evaluate);
                 await CheckRevisionModeAsync(form, site, viewer, evaluate);
                 await CheckFeedSelectionAsync(form, viewer, evaluate);
@@ -1264,7 +1284,7 @@ internal static class Program
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
                         const row = document.querySelector('.diff-deletedline');
-                        return getComputedStyle(row).backgroundColor === 'rgb(56, 38, 48)' &&
+                        return getComputedStyle(row).backgroundColor === 'rgb(64, 42, 54)' &&
                             getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(121, 61, 80)') &&
                             getComputedStyle(row.querySelector('del')).backgroundImage.includes('rgb(255, 173, 184)') &&
                             getComputedStyle(document.querySelector('ins:not(.sweep-whitespace)')).backgroundColor === 'rgb(64, 115, 84)' &&
@@ -1832,6 +1852,50 @@ internal static class Program
             $"Top: {top.RectangleToScreen(top.ClientRectangle)}, review: {review.PointToScreen(Point.Empty)}. " +
             $"Items: {string.Join(", ", top.Items.Cast<ToolStripItem>().Select(item =>
                 $"{item.Name}/{item.Width}/{item.Available}/{item.Visible}/{item.IsOnOverflow}"))}");
+        var modes = Field<ToolStrip>(form, "diffViewButtons");
+        Rectangle pickers = modes.RectangleToScreen(modes.ClientRectangle);
+        Rectangle actions = review.RectangleToScreen(review.ClientRectangle);
+        var diff = Field<DiffSurface>(form, "diff_browser");
+        var viewport = diff.RectangleToScreen(diff.ClientRectangle);
+        Require(modes.Items.OfType<ToolStripButton>().Count(item => item.Visible && !item.IsOnOverflow) == 3 &&
+            !pickers.IntersectsWith(actions) && Math.Abs(actions.Left + actions.Right - viewport.Left - viewport.Right) <= 5,
+            $"Diff choices and centered actions fit independently. Choices {pickers}, actions {actions}, viewport {viewport}.");
+    }
+
+    private static async Task CheckDiffViewButtonsAsync(MainForm form, object viewer, MethodInfo evaluate)
+    {
+        var modes = Field<ToolStrip>(form, "diffViewButtons");
+        var review = Field<ToolStrip>(form, "pages_tool_panel");
+        Rectangle original = review.RectangleToScreen(review.ClientRectangle);
+        modes.Items[1].PerformClick();
+        await WaitFor("document.documentElement.dataset.sweepDiff === 'wiki' && " +
+            "[...document.querySelectorAll('.sweep-diff :is(ins,del)')].every(node => getComputedStyle(node).textDecorationLine === 'none')");
+        modes.Items[2].PerformClick();
+        await WaitFor("document.documentElement.dataset.sweepDiff === 'inline' && " +
+            "Boolean(document.querySelector('.sweep-inline-diff .mw-diff-inline-header')) && " +
+            "getComputedStyle(document.querySelector('.sweep-diff')).display === 'none'");
+        modes.Items[0].PerformClick();
+        await WaitFor("document.documentElement.dataset.sweepDiff === 'color' && " +
+            "getComputedStyle(document.querySelector('.sweep-diff')).display === 'table'");
+        Require(original == review.RectangleToScreen(review.ClientRectangle),
+            "Changing the diff format keeps the review controls in place.");
+
+        async Task WaitFor(string expression)
+        {
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                if (await (Task<string>)evaluate.Invoke(viewer, [expression]) == "true")
+                    return;
+                await Task.Delay(100);
+            }
+            string state = await (Task<string>)evaluate.Invoke(viewer, ["""
+                ({ mode: document.documentElement.dataset.sweepDiff, pair: document.body.dataset.sweepComparison,
+                   hasHandler: typeof sweepNetInline, hasInline: !!document.querySelector('.sweep-inline-diff'),
+                   inlineClasses: [...document.querySelectorAll('.sweep-inline-diff [class]')].slice(0, 4).map(n => n.className),
+                   tableDisplay: getComputedStyle(document.querySelector('.sweep-diff')).display })
+                """]);
+            throw new Exception("Diff format failed to render: " + expression + " " + state);
+        }
     }
 
     private static void CheckResizeBorders(ResizableWindow form)
@@ -2016,6 +2080,7 @@ internal static class Program
         Require(toolbarButton.Checked && !leftPanel.Panel1Collapsed && list.Items.Count == 3 &&
             form.curr2a.revision == earlier && form.curr2b.revision == latest &&
             !Field<ToolStripButton>(form, "p_next").Enabled, "Show all unreviewed changes on opening history");
+        RequireSeparateActionRows(form, Field<ToolStrip>(form, "pages_tool_panel"));
         CheckRevisionHint(list, Field<ToolTip>(Field<RevList>(form, "rl"), "tooltip"));
         CheckToolStripIcons(group.Owner);
         if (!SystemInformation.HighContrast)

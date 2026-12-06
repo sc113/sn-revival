@@ -51,7 +51,7 @@ namespace sweepnet
         private readonly GlobalMouseHandler mouseHandler = new();
         private ToolStrip viewTools;
         private ToolStripButton themeToggle;
-        private ToolStripMenuItem diffViewMenu;
+        private ToolStrip diffViewButtons;
         private ProgressBadge reviewedCount;
         private ProgressBadge viewedCount;
         private ToolStripLabel actionStatus;
@@ -315,7 +315,7 @@ namespace sweepnet
             Icon = AppIdentity.Icon;
             ConfigureToolbar();
             ConfigureWorkspace();
-            DesktopTheme.Apply(this, borderlessStrips: [pages_tool_panel, revs_tool_panel]);
+            DesktopTheme.Apply(this, borderlessStrips: [pages_tool_panel, revs_tool_panel, diffViewButtons]);
             foreach (var button in pages_tool_panel.Items.OfType<ToolStripButton>())
                 button.Margin = new Padding(1, 1, 1, 0);
             FitViewToolbar();
@@ -330,6 +330,11 @@ namespace sweepnet
             ar = new AuthorsRequests(aw);
             de = new DiffEditor(aw);
             diff_browser.WikiOrigin = domain;
+            diff_browser.InlineCompare = (from, to, cancellation) =>
+            {
+                string html = aw.mysite.Compare(from, to, inline: true, cancellation);
+                return Options.GetOptionInt("check_links") == 1 ? WBcallback.ProcessPage(html, aw.mysite, "inline-") : html;
+            };
             diff_browser.DocumentReady += BrowserReady;
             diff_browser.EditRequested += de.Apply;
             diff_browser.DraftChanged += de.ReloadSavedDiff;
@@ -344,7 +349,7 @@ namespace sweepnet
                 if (open)
                     OpenUrl(aw.mysite.PageUrl(title));
                 else
-                    await WBcallback.ShowLink(aw, title, id, diff_browser);
+                    await WBcallback.ShowLink(aw, title, id, diff_browser, OpenPageForReviewAsync);
             };
 
             this.Text = Version.GetName() + " " + Version.GetVersion();
@@ -359,6 +364,7 @@ namespace sweepnet
                 feedStatus.ForeColor = DesktopTheme.Muted;
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
+                diffViewButtons.Parent.BackColor = DesktopTheme.Surface;
                 panel5.BackColor = DesktopTheme.Surface;
             }
             diff_browser.ApplyTheme();
@@ -407,7 +413,7 @@ namespace sweepnet
                 DesktopTheme.SetDarkMode(!DesktopTheme.IsDark);
                 Options.SetOption(Options.DarkTheme, DesktopTheme.IsDark ? 1 : 0);
                 Options.SaveOptions();
-                DesktopTheme.Apply(this, recolor: true, borderlessStrips: [pages_tool_panel, revs_tool_panel]);
+                DesktopTheme.Apply(this, recolor: true, borderlessStrips: [pages_tool_panel, revs_tool_panel, diffViewButtons]);
                 ApplyWorkspaceColors();
             };
             var account = new ToolStripMenuItem(T("Change account")) { Alignment = ToolStripItemAlignment.Right };
@@ -415,8 +421,8 @@ namespace sweepnet
             reviewedCount = CreateProgressBadge(reviewed: true);
             viewedCount = CreateProgressBadge(reviewed: false);
             actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            diffViewMenu = CreateDiffViewMenu();
-            main_menu.Items.AddRange([diffViewMenu, account, actionStatus]);
+            diffViewButtons = CreateDiffViewButtons();
+            main_menu.Items.AddRange([account, actionStatus]);
             ApplyDiffView();
             feedVisibility = new ToolStripButton(T("Page list"))
             {
@@ -431,30 +437,40 @@ namespace sweepnet
             UpdateStatistics();
         }
 
-        private ToolStripMenuItem CreateDiffViewMenu()
+        private ToolStrip CreateDiffViewButtons()
         {
-            var menu = new ToolStripMenuItem(T("Diff view"));
+            var strip = new ToolStrip
+            {
+                AccessibleName = T("Diff view"), GripStyle = ToolStripGripStyle.Hidden,
+                CanOverflow = false, Dock = DockStyle.None, AutoSize = false, ShowItemToolTips = true
+            };
             string[] labels = ["Colored", "Wikipedia style", "Inline"];
+            string[] symbols = ["▧", "◫", "≡"];
+            string[] names = ["diff_view_color", "diff_view_wiki", "diff_view_inline"];
             for (int i = 0; i < labels.Length; i++)
             {
                 var mode = (DiffView)i;
-                var choice = new ToolStripMenuItem(T(labels[i]));
+                string label = T(labels[i]);
+                var choice = new ToolStripButton(symbols[i])
+                {
+                    Name = names[i], AccessibleName = label, ToolTipText = label, Overflow = ToolStripItemOverflow.Never
+                };
                 choice.Click += (_, _) =>
                 {
                     Options.SetOption(Options.DiffView, (int)mode);
                     Options.SaveOptions();
                     ApplyDiffView();
                 };
-                menu.DropDownItems.Add(choice);
+                strip.Items.Add(choice);
             }
-            return menu;
+            return strip;
         }
 
         private void ApplyDiffView()
         {
-            int current = Math.Clamp(Options.GetOptionInt(Options.DiffView), 0, diffViewMenu.DropDownItems.Count - 1);
-            for (int i = 0; i < diffViewMenu.DropDownItems.Count; i++)
-                ((ToolStripMenuItem)diffViewMenu.DropDownItems[i]).Checked = i == current;
+            int current = Math.Clamp(Options.GetOptionInt(Options.DiffView), 0, diffViewButtons.Items.Count - 1);
+            for (int i = 0; i < diffViewButtons.Items.Count; i++)
+                ((ToolStripButton)diffViewButtons.Items[i]).Checked = i == current;
             diff_browser.SetDiffView((DiffView)current);
         }
 
@@ -543,13 +559,63 @@ namespace sweepnet
         private void FitReviewActions(int width)
         {
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
-            int ideal = pages_tool_panel.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
+            Size ideal = pages_tool_panel.LogicalToDeviceUnits(new Size(43, 38));
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
             if (width <= overhead)
                 return;
-            int buttonWidth = Math.Clamp((width - overhead) / buttons.Length, 1, ideal);
+            int buttonWidth = Math.Clamp((width - overhead) / buttons.Length, 1, ideal.Width);
             foreach (var button in buttons)
-                button.Width = buttonWidth;
+                button.Size = new Size(buttonWidth, ideal.Height);
+        }
+
+        private void ConfigureActionRow()
+        {
+            const int rowHeight = 43;
+            var row = new Panel { Dock = DockStyle.Top, Height = rowHeight };
+            Panel actions = CenteredStrip(pages_tool_panel, FitReviewActions, rowHeight);
+            actions.Dock = DockStyle.None;
+            row.Controls.Add(actions);
+            row.Controls.Add(diffViewButtons);
+            main_panel.Controls.Add(row);
+            row.SendToBack();
+            viewTools.SendToBack();
+
+            bool arranging = false;
+            void Arrange()
+            {
+                if (arranging || row.ClientSize.Width == 0)
+                    return;
+                arranging = true;
+                try
+                {
+                    int height = row.LogicalToDeviceUnits(rowHeight);
+                    int left = -row.Left;
+                    for (Control pane = panel5; pane != main_panel; pane = pane.Parent)
+                        left += pane.Left;
+
+                    actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
+                    foreach (ToolStripButton button in diffViewButtons.Items)
+                        button.Size = row.LogicalToDeviceUnits(new Size(30, 30));
+                    int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
+                        diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);
+                    int available = actions.Left + pages_tool_panel.Left - row.LogicalToDeviceUnits(8);
+                    bool secondRow = available < modeWidth;
+                    int modeLeft = Math.Clamp(d_diff.Bounds.Left, 0,
+                        Math.Max(0, (secondRow ? row.ClientSize.Width : available) - modeWidth));
+                    diffViewButtons.Bounds = new Rectangle(modeLeft, secondRow ? height : 0, modeWidth, height);
+                    row.Height = secondRow ? height + row.LogicalToDeviceUnits(37) : height;
+                }
+                finally { arranging = false; }
+            }
+
+            row.SizeChanged += (_, _) => Arrange();
+            row.DpiChangedAfterParent += (_, _) => Arrange();
+            panel5.SizeChanged += (_, _) => Arrange();
+            splitContainer1.SplitterMoved += (_, _) => Arrange();
+            splitContainer2.SplitterMoved += (_, _) => Arrange();
+            viewTools.LayoutCompleted += (_, _) => Arrange();
+            pages_tool_panel.LayoutCompleted += (_, _) => Arrange();
+            Arrange();
         }
 
         private void SetRevisionToolsVisible(bool visible) => revs_tool_panel.Visible = visible;
@@ -591,10 +657,7 @@ namespace sweepnet
             splitContainer2.FixedPanel = FixedPanel.Panel2;
             panel3.Dock = panel5.Dock = panel6.Dock = DockStyle.Fill;
             main_panel.Controls.Add(viewTools);
-            viewTools.SendToBack();
-            Panel reviewActions = CenteredStrip(pages_tool_panel, FitReviewActions, rowHeight: 41);
-            panel5.Controls.Add(reviewActions);
-            reviewActions.SendToBack();
+            ConfigureActionRow();
             panel5.BackColor = DesktopTheme.Surface;
             revbox.IntegralHeight = false;
             listbox.BorderStyle = revbox.BorderStyle = BorderStyle.None;
@@ -1813,6 +1876,7 @@ namespace sweepnet
         private void BrowserReady(object sender, EventArgs e)
         {
             de.OnDocumentReady();
+            diff_browser.LoadInline();
             if (show_user_info_button.Checked)
                 ShowUserInfoBox();
             else if (Options.GetOptionInt("scroll_diff") == 1)

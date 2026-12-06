@@ -62,7 +62,9 @@ namespace sweepnet
                     start_id = from.revid + 1; end_id = to.revid;
                 }
 
-                String diffrez = "<html><head>" + i18n.GetText("diff_head" + Options.GetOption("diff_style")) + "</head><body width=\"100%\">";
+                string comparison = fullText ? "" : $" data-sweep-comparison=\"{from.revid}:{to.revid}\"";
+                String diffrez = "<html><head>" + i18n.GetText("diff_head" + Options.GetOption("diff_style")) +
+                    "</head><body" + comparison + ">";
 
                 diffrez += pro_info ? RevisionSummary(page, fullText ? "Revision text" : "Revision comparison", from, fullText ? null : to)
                     : PageSummary(page, start_id, end_id, fullText ? from.size : to.size - from.size, fullText);

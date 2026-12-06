@@ -485,7 +485,6 @@ namespace sweepnet
             {
                 Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 Margin = new Padding(0, 0, 0, 14),
-                UseSystemPasswordChar = true,
                 AccessibleName = "Verification code".T()
             };
             var confirm = new DialogButton

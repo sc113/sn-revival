@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -24,6 +26,12 @@ namespace sweepnet
         private string nonce = "";
         private bool started;
         private DiffView diffView;
+        private CancellationTokenSource inlineRequest;
+        private bool inlineAttempted;
+        private static readonly Regex Comparison = new("<body data-sweep-comparison=\"([0-9]+):([0-9]+)\"");
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal Func<long, long, CancellationToken, string> InlineCompare { get; set; }
 
         public event EventHandler DocumentReady;
         public event Action<string, string, bool> LinkCheck;
@@ -118,6 +126,7 @@ namespace sweepnet
 
         private void Render()
         {
+            CancelInline();
             ready = "";
             nonce = Guid.NewGuid().ToString("N");
             address = Host + nonce;
@@ -186,6 +195,48 @@ namespace sweepnet
         {
             diffView = mode;
             Run(DiffViewScript());
+            LoadInline();
+        }
+
+        internal async void LoadInline()
+        {
+            if (diffView != DiffView.Inline || inlineAttempted || ready.Length == 0 || InlineCompare == null || IsDisposed)
+                return;
+            inlineAttempted = true;
+            Match match = Comparison.Match(document);
+            if (!match.Success || !long.TryParse(match.Groups[1].Value, out long from) ||
+                !long.TryParse(match.Groups[2].Value, out long to))
+                return;
+            var request = new CancellationTokenSource();
+            inlineRequest = request;
+            try
+            {
+                string html = await Task.Run(() => InlineCompare(from, to, request.Token), request.Token);
+                if (inlineRequest == request && html.Contains("mw-diff-inline-", StringComparison.Ordinal))
+                    Run("sweepNetInline(" + JsonSerializer.Serialize(html) + ")");
+            }
+            catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+            catch (Exception error) { Logging.AddLog(error.Message); }
+            finally
+            {
+                if (inlineRequest == request)
+                    inlineRequest = null;
+                request.Dispose();
+            }
+        }
+
+        private void CancelInline()
+        {
+            inlineRequest?.Cancel();
+            inlineRequest = null;
+            inlineAttempted = false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                CancelInline();
+            base.Dispose(disposing);
         }
 
         public void ScrollPage() => Run("window.scrollBy(0, Math.round(window.innerHeight * 0.9))");

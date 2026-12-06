@@ -11,6 +11,8 @@ using System.Xml.Linq;
 
 namespace sweepnet
 {
+    internal sealed record WikiLinkDetails(string Title, bool IsFile, bool Exists, DateTimeOffset? Created, string Author);
+
     static class WBcallback
     {
         static Regex _htmlRegex = new Regex("<.*?>", RegexOptions.Compiled);
@@ -29,7 +31,7 @@ namespace sweepnet
                 HttpUtility.HtmlAttributeEncode(site.PageUrl(UserPage(name))) + "\">" + HttpUtility.HtmlEncode(name) + "</a>";
         }
 
-        public static string ProcessPage(string html, MediaWikiSite site)
+        public static string ProcessPage(string html, MediaWikiSite site, string idPrefix = "id")
         {
             int id = 0;
             return _linkRegex.Replace(html, match =>
@@ -41,7 +43,7 @@ namespace sweepnet
                     return match.Value;
 
                 id++;
-                return "[[<a id=\"id" + id + "\" style=\"text-decoration:none;font-weight:normal;color:#0645AD\" " +
+                return "[[<a id=\"" + idPrefix + id + "\" style=\"text-decoration:none;font-weight:normal;color:#0645AD\" " +
                     "href=\"" + HttpUtility.HtmlAttributeEncode(site.PageUrl(title)) + "\" data-sweep-link=\"true\" title=\"" +
                     HttpUtility.HtmlAttributeEncode("Check the page. Ctrl+click to open it in your browser.".T()) + "\">" +
                     HttpUtility.HtmlEncode(title) + "</a>";
@@ -58,7 +60,7 @@ namespace sweepnet
             return _htmlRegex.Replace(source, string.Empty);
         }
 
-        internal static (bool Exists, string Text) CheckLink(MediaWikiSite site, string title)
+        internal static WikiLinkDetails CheckLink(MediaWikiSite site, string title)
         {
             int colon = title.IndexOf(':');
             bool file = colon >= 0 && site.NamespaceId(title[..colon]) == "6";
@@ -69,21 +71,14 @@ namespace sweepnet
                 ? page.Element("imageinfo")?.Element("ii") != null
                 : page.Attribute("missing") == null && page.Attribute("invalid") == null);
 
-            string message = file ? (exists ? "file \"{0}\" exists" : "file \"{0}\" does not exist")
-                : (exists ? "page \"{0}\" exists" : "page \"{0}\" does not exist");
-            string text = string.Format(message.T(), title);
             XElement first = page?.Element("revisions")?.Element("rev");
-            if (!file && exists && DateTimeOffset.TryParse((string)first?.Attribute("timestamp"),
-                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var created))
-            {
-                string date = created.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz", CultureInfo.InvariantCulture);
-                text += Environment.NewLine + Environment.NewLine + string.Format("Created: {0}".T(), date) +
-                    Environment.NewLine + string.Format("Creator: {0}".T(), (string)first?.Attribute("user") ?? "Hidden author".T());
-            }
-            return (exists, text);
+            DateTimeOffset? created = !file && exists && DateTimeOffset.TryParse((string)first?.Attribute("timestamp"),
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var timestamp) ? timestamp : null;
+            return new WikiLinkDetails((string)page?.Attribute("title") ?? title, file, exists,
+                created, (string)first?.Attribute("user"));
         }
 
-        internal static async Task ShowLink(CoreOperations aw, string title, string id, DiffSurface view)
+        internal static async Task ShowLink(CoreOperations aw, string title, string id, DiffSurface view, Func<string, Task> openInApp)
         {
             try
             {
@@ -92,7 +87,16 @@ namespace sweepnet
                     return;
                 if (!string.IsNullOrEmpty(id))
                     view?.SetLinkStatus(id, status.Exists);
-                MessageBox.Show(view?.FindForm(), status.Text, "Result".T());
+                using var details = new LinkDetailsForm(status);
+                switch (details.ShowDialog(view?.FindForm()))
+                {
+                    case DialogResult.OK:
+                        await openInApp(status.Title);
+                        break;
+                    case DialogResult.Yes:
+                        MainForm.OpenUrl(aw.mysite.PageUrl(title));
+                        break;
+                }
             }
             catch (Exception error)
             {

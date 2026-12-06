@@ -202,6 +202,9 @@ namespace sweepnet
             ["button_show_stable_version_in_browser"] = "🛡",
             ["button_show_in_browser"] = "🌐",
             ["show_history_in_browser"] = "◷",
+            ["diff_view_color"] = "▧",
+            ["diff_view_wiki"] = "◫",
+            ["diff_view_inline"] = "≡",
             ["p_back"] = "←",
             ["p_review"] = "✓",
             ["p_next"] = "→",
@@ -293,7 +296,7 @@ namespace sweepnet
             (int)(background.B + (tint.B - background.B) * amount));
 
         internal static void DrawGlassButton(Graphics graphics, Rectangle area, Color color,
-            bool enabled, bool active, bool hover, bool pressed)
+            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0)
         {
             var bounds = Rectangle.Inflate(area, -2, -2);
             if (bounds.Width < 8 || bounds.Height < 8)
@@ -316,7 +319,7 @@ namespace sweepnet
             {
                 Color baseColor = IsDark ? Surface : Color.White;
                 float tint = pressed ? .40f : hover ? (active ? .09f : .24f) : .12f;
-                float strength = tint + (active ? .18f : IsDark ? .06f : 0);
+                float strength = tint + (active ? .18f : IsDark ? .06f : 0) + tintBoost;
                 top = Mix(baseColor, color, IsDark ? strength + .08f : strength * .75f);
                 bottom = Mix(baseColor, color, IsDark ? strength * .76f : strength);
                 edge = Mix(baseColor, color, IsDark ? Math.Min(.80f, strength + .23f) : strength + .13f);
@@ -485,7 +488,8 @@ namespace sweepnet
 
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
-                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed);
+                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed,
+                    e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };

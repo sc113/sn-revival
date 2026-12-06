@@ -448,4 +448,13 @@
   <phrase><orig>Creator: {0}</orig><new>Автор первой версии: {0}</new></phrase>
   <phrase><orig>First pending edit adds a template</orig><new>Первая правка добавляет шаблон</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Страницы значений</new></phrase>
+  <phrase><orig>Page details</orig><new>Сведения о странице</new></phrase>
+  <phrase><orig>File details</orig><new>Сведения о файле</new></phrase>
+  <phrase><orig>Open in Sweep-Net</orig><new>В Sweep-Net</new></phrase>
+  <phrase><orig>Open in browser</orig><new>В браузере</new></phrase>
+  <phrase><orig>Status</orig><new>Статус</new></phrase>
+  <phrase><orig>Exists</orig><new>Найдено</new></phrase>
+  <phrase><orig>Not found</orig><new>Не найдено</new></phrase>
+  <phrase><orig>Creation date</orig><new>Дата создания</new></phrase>
+  <phrase><orig>First revision author</orig><new>Автор первой версии</new></phrase>
 </dictionary>

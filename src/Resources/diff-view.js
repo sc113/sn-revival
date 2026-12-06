@@ -167,9 +167,9 @@
         [data-sweep-theme="dark"] a[data-sweep-exists="false"] { color: #ffadb8 !important; }
         [data-sweep-theme="dark"] .diff-lineno { color: #d0dced; background: #29394f; }
         [data-sweep-theme="dark"] .sweep-diff td { color: #e6edf7; }
-        [data-sweep-theme="dark"] .sweep-diff .diff-context { background: #1b2432; }
-        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #382630; }
-        [data-sweep-theme="dark"] .sweep-diff .diff-addedline { background: #23382f; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-context { background: #202b3b; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-deletedline { background: #402a36; }
+        [data-sweep-theme="dark"] .sweep-diff .diff-addedline { background: #263f35; }
         [data-sweep-theme="dark"] .sweep-diff .diff-deletedline :is(.diffchange, del) {
             color: #ffe4e9; background: linear-gradient(to bottom, #793d50 54%, #ffadb8 54%,
                 #ffadb8 calc(54% + 1.5px), #793d50 calc(54% + 1.5px)); }
@@ -178,16 +178,27 @@
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline .sweep-whitespace {
             background: #92d5a7; box-shadow: inset 0 0 0 1px #bceccb; }
         [data-sweep-theme="dark"] .sweep-edit-tag { background: #2b4160; color: #bad5f8; }
-        :root { --wiki-removed: #ffe49c; --wiki-added: #a7d7f9; }
-        [data-sweep-theme="dark"] { --wiki-removed: #655028; --wiki-added: #315882; }
+        :root { --wiki-removed: #ffdc84; --wiki-added: #9acff8; }
+        [data-sweep-theme="dark"] { --wiki-removed: #75571e; --wiki-added: #365c91; }
         [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff td:is(.diff-addedline,.diff-deletedline) {
-            background: transparent; border-inline-start: 4px solid var(--wiki-change);
+            background: transparent; border: 1px solid color-mix(in srgb, var(--wiki-change) 72%, transparent);
+            border-inline-start-width: 4px; border-radius: 4px;
             font-family: Consolas, monospace; }
         [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-addedline { --wiki-change: var(--wiki-added); }
         [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-deletedline { --wiki-change: var(--wiki-removed); }
         [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-context { font-family: Consolas, monospace; }
         [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff td :is(.diffchange, ins, del) {
-            color: inherit; background: var(--wiki-change); font-weight: 700; box-shadow: none; }
+            color: inherit; background: var(--wiki-change); font-weight: 700; box-shadow: none; text-decoration: none; }
+        .sweep-inline-diff { display: none; width: 100%; table-layout: fixed; border-collapse: collapse; }
+        [data-sweep-diff="inline"] .sweep-inline-diff { display: table; }
+        .sweep-inline-diff td { padding: 0; font: 14px/1.7 Consolas, monospace; color: inherit; }
+        .sweep-inline-diff td div { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+        .sweep-inline-diff .mw-diff-inline-header {
+            margin: 16px 0 6px; font: 600 14px/1.45 "Segoe UI", sans-serif; white-space: normal; }
+        .sweep-inline-diff td :is(ins, del) {
+            color: inherit; text-decoration: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        .sweep-inline-diff td ins { background: var(--wiki-added); }
+        .sweep-inline-diff td del { background: var(--wiki-removed); }
         [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline),
         [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) > tbody { display: block; }
         [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) > colgroup,
@@ -196,6 +207,7 @@
         [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) tr {
             display: grid; grid-template-columns: 2.05em minmax(0, 1fr); align-items: stretch; row-gap: 2px; margin-bottom: 2px; }
         [data-sweep-diff="inline"] .sweep-diff .diff-lineno { grid-column: 1 / -1; }
+        [data-sweep-diff="inline"] .sweep-inline-diff ~ .sweep-diff { display: none; }
         [data-sweep-theme="dark"] .sweep-diff td.sweep-move-target { box-shadow: inset 0 0 0 2px #92bcff; }
         [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {
             color: #a4c9ff; background: #2d4565; border-color: #4c6687; }
@@ -246,9 +258,20 @@
     let reportedDraft = false;
     let moveHighlightTimer;
 
+    window.sweepNetInline = content => {
+        const diff = document.querySelector('.sweep-diff');
+        if (!diff || document.querySelector('.sweep-inline-diff')) return;
+        const table = document.createElement('table');
+        table.className = 'sweep-inline-diff';
+        table.innerHTML = content;
+        diff.before(table);
+    };
+
     window.sweepNetScroll = keepAuthors => {
         if (keepAuthors && (authors()?.innerHTML || document.querySelector('.sweep-comments'))) return;
-        const changed = document.getElementById('first_difference');
+        const inline = document.documentElement.dataset.sweepDiff === 'inline';
+        const changed = (inline && document.querySelector('.sweep-inline-diff :is(ins, del)')) ||
+            document.getElementById('first_difference');
         if (changed && (!keepAuthors || changed.getBoundingClientRect().top > window.innerHeight * .75)) {
             changed.scrollIntoView();
             window.scrollBy(0, -35);
@@ -363,7 +386,7 @@
         status.className = 'sweep-line-status';
         status.setAttribute('role', 'status');
         panel.append(save, cancel, note, status);
-        document.querySelector('.sweep-diff').before(panel);
+        document.querySelector('.sweep-inline-diff, .sweep-diff').before(panel);
         return { panel, save, cancel, minor, status };
     };
 

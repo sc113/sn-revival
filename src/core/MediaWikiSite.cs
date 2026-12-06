@@ -226,9 +226,10 @@ namespace sweepnet
             return ReadRevision("revids=" + Number(revision)).Text;
         }
 
-        public string Compare(long from, long to)
+        public string Compare(long from, long to, bool inline = false, CancellationToken cancellation = default)
         {
-            XElement comparison = Query("action=compare&prop=diff&fromrev=" + Number(from) + "&torev=" + Number(to)).Element("compare");
+            XElement comparison = Query("action=compare&prop=diff&fromrev=" + Number(from) + "&torev=" + Number(to) +
+                (inline ? "&difftype=inline" : ""), cancellation).Element("compare");
             if (comparison == null)
                 throw new InvalidOperationException("MediaWiki did not return a diff.");
             return comparison.Value;

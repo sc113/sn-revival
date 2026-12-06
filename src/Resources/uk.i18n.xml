@@ -448,4 +448,13 @@
   <phrase><orig>Creator: {0}</orig><new>Автор першої версії: {0}</new></phrase>
   <phrase><orig>First pending edit adds a template</orig><new>Перше редагування додає шаблон</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Сторінки неоднозначності</new></phrase>
+  <phrase><orig>Page details</orig><new>Відомості про сторінку</new></phrase>
+  <phrase><orig>File details</orig><new>Відомості про файл</new></phrase>
+  <phrase><orig>Open in Sweep-Net</orig><new>У Sweep-Net</new></phrase>
+  <phrase><orig>Open in browser</orig><new>У браузері</new></phrase>
+  <phrase><orig>Status</orig><new>Статус</new></phrase>
+  <phrase><orig>Exists</orig><new>Знайдено</new></phrase>
+  <phrase><orig>Not found</orig><new>Не знайдено</new></phrase>
+  <phrase><orig>Creation date</orig><new>Дата створення</new></phrase>
+  <phrase><orig>First revision author</orig><new>Автор першої версії</new></phrase>
 </dictionary>
