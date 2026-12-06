@@ -2359,6 +2359,23 @@ internal static class Program
                 image.GetPixel(edge, middle).ToArgb() != image.GetPixel(edge + 4, middle).ToArgb() &&
                 image.GetPixel(edge, rowY).ToArgb() == DesktopTheme.Surface.ToArgb(),
                 "Selection uses a rounded inset row without an edge-to-edge focus stripe.");
+
+            int badgeSize = sidebar.LogicalToDeviceUnits(19);
+            int badgeX = sidebar.LogicalToDeviceUnits(9);
+            int badgeY = rowY + (sidebar.ItemHeight - badgeSize) / 2;
+            int playColor = DesktopTheme.Accent.ToArgb();
+            var playPixels = (from x in Enumerable.Range(0, badgeSize)
+                              from y in Enumerable.Range(0, badgeSize)
+                              where image.GetPixel(badgeX + x, badgeY + y).ToArgb() == playColor
+                              select new Point(x, y)).ToArray();
+            Require(playPixels.Length > 0, "The open page has a play icon in its status badge.");
+            int left = playPixels.Min(point => point.X);
+            int right = playPixels.Max(point => point.X);
+            int top = playPixels.Min(point => point.Y);
+            int bottom = playPixels.Max(point => point.Y);
+            Require(Math.Abs(left + right + 1 - badgeSize) <= 3 && Math.Abs(top + bottom + 1 - badgeSize) <= 2 &&
+                right - left + 1 <= badgeSize / 2 && bottom - top + 1 <= badgeSize / 2,
+                $"The play icon is small and centered. Mark bounds: {left},{top}–{right},{bottom}, badge: {badgeSize}px.");
         }
         for (int i = 0; i < 60 && form.current_diff?.element != available; i++)
             await Task.Delay(150);
@@ -2366,6 +2383,20 @@ internal static class Program
         await Task.Delay(300);
         Require(sidebar.SelectedIndex == availableIndex && sidebar.GetItemRectangle(availableIndex).Y == rowY,
             "Loading the selected diff leaves the selection and scroll position intact");
+        sidebar.Update();
+        using (var draws = new FeedDrawProbe(sidebar))
+        {
+            form.DoListTick();
+            sidebar.Update();
+            Require(draws.Count == 0, $"An unchanged feed tick repainted {draws.Count} rows.");
+            int newSize = (sidebar.Rows[availableIndex].State.SizeChange ?? 0) + 1;
+            available.FeedEdit = new FeedEditDetails(available.page.curr.revid, available.page.curr.timestamp, newSize);
+            form.DoListTick();
+            sidebar.Update();
+            int? displayedSize = sidebar.Rows[availableIndex].State.SizeChange;
+            Require(draws.Count > 0 && displayedSize == newSize,
+                $"Changed feed data repaints the selected row. Draws: {draws.Count}, size: {displayedSize}, expected {newSize}.");
+        }
 
         var versions = Field<ToolStripButton>(form, "pro_mode");
         var authorsButton = Field<ToolStripButton>(form, "show_user_info_button");
@@ -2428,6 +2459,23 @@ internal static class Program
     {
         typeof(FeedListBox).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
             .Invoke(list, [new MouseEventArgs(method == "OnMouseMove" ? MouseButtons.None : MouseButtons.Left, 1, point.X, point.Y, 0)]);
+    }
+
+    private sealed class FeedDrawProbe : NativeWindow, IDisposable
+    {
+        internal int Count { get; private set; }
+
+        internal FeedDrawProbe(FeedListBox list) => AssignHandle(list.Handle);
+
+        protected override void WndProc(ref Message message)
+        {
+            const int reflectedDrawItem = 0x202B;
+            if (message.Msg == reflectedDrawItem)
+                Count++;
+            base.WndProc(ref message);
+        }
+
+        public void Dispose() => ReleaseHandle();
     }
 
     private static async Task CheckManualPageAsync(MainForm form)

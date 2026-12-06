@@ -246,10 +246,15 @@ namespace sweepnet
                 using var tint = new SolidBrush(Color.FromArgb(selected ? 40 : 26, color));
                 e.Graphics.FillEllipse(tint, icon);
             }
-            glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
             selectedFont ??= new Font(Font, FontStyle.Bold);
-            TextRenderer.DrawText(e.Graphics, glyph, glyphFont, icon, color,
-                TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (glyph == "▶")
+                DesktopTheme.DrawFeedIcon(e.Graphics, icon, FeedIcon.Play, color);
+            else
+            {
+                glyphFont ??= new Font("Segoe UI Symbol", 11, FontStyle.Bold);
+                TextRenderer.DrawText(e.Graphics, glyph, glyphFont, icon, color,
+                    TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
             Font titleFont = selected ? selectedFont : Font;
             const TextFormatFlags textFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
@@ -469,7 +474,12 @@ namespace sweepnet
                     control.SelectedIndex = selected;
                 currentArticle = current ?? currentArticle;
                 if (next.Count > 0)
-                    control.TopIndex = Math.Clamp(top, 0, next.Count - 1);
+                {
+                    top = Math.Clamp(top, 0, next.Count - 1);
+                    // The native list redraws its selection even when TopIndex is set to the same value.
+                    if (control.TopIndex != top)
+                        control.TopIndex = top;
+                }
                 if (!orderChanged)
                     control.RedrawVisibleRows(changed);
                 control.RefreshHover();
