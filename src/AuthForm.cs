@@ -29,6 +29,7 @@ namespace sweepnet
         private readonly Button signIn = new DialogButton();
         private readonly LinkLabel botHelp = new();
         private readonly CheckBox remember = new DialogCheckBox { AutoSize = true };
+        private readonly bool switchingProject;
         private bool busy;
 
         public CoreOperations Connection { get; private set; }
@@ -37,8 +38,9 @@ namespace sweepnet
 
         public AuthForm() : this(restoreSignIn: true) { }
 
-        internal AuthForm(bool restoreSignIn)
+        internal AuthForm(bool restoreSignIn, string selectedProject = null)
         {
+            switchingProject = selectedProject != null;
             SuspendLayout();
             DoubleBuffered = true;
             StartPosition = FormStartPosition.CenterScreen;
@@ -143,7 +145,7 @@ namespace sweepnet
                     break;
                 }
             }
-            LoadProjects(Options.GetOption("wiki"));
+            LoadProjects(selectedProject ?? Options.GetOption("wiki"));
             if (Properties.Settings.Default.i2.StartsWith("dpapi:", StringComparison.Ordinal) &&
                 Options.GetOptionInt(Options.SAVE_PASS) == 1)
                 method.SelectedIndex = 1;
@@ -290,6 +292,12 @@ namespace sweepnet
         private void SaveSuccessfulLogin(string user, string secret, string key)
         {
             Options.SetOption("wiki", key);
+            if (Version.single && switchingProject && !remember.Checked &&
+                RememberedSignIn.Load() is { } saved && saved.Project != key)
+            {
+                Options.SaveOptions();
+                return;
+            }
             Options.SetOption(Options.SAVE_PASS, remember.Checked && UsesBotPassword ? 1 : 0);
             if (!Version.single)
                 return;
@@ -346,6 +354,7 @@ namespace sweepnet
                 }
 
                 SiteManagerClass.current = saved.Project;
+                connection.ProjectKey = saved.Project;
                 Connection = connection;
                 if (Version.single)
                 {
@@ -400,6 +409,7 @@ namespace sweepnet
                 await Task.Run(() => connection.Connect(address, user, secret,
                     question => (string)Invoke(() => AskForCode(question)), keepSignIn));
                 SiteManagerClass.current = key;
+                connection.ProjectKey = key;
                 Connection = connection;
                 try { SaveSuccessfulLogin(user, secret, key); }
                 catch (Exception error)

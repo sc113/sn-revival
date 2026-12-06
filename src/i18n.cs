@@ -25,16 +25,15 @@ namespace sweepnet
 
     public static class i18n
     {
-        public static Hashtable xml_entries = new Hashtable();
-        public static Hashtable xml_table = new Hashtable();
-        public static String current_language_code;
+        private sealed record DictionaryData(string Code, Hashtable Phrases, Hashtable Entries);
+        private static volatile DictionaryData dictionary = new("ru", new Hashtable(), new Hashtable());
+        internal static string CurrentLanguage => dictionary.Code;
 
         public static bool LoadLanguage(String short_code)
         {
-            xml_entries.Clear();
-            xml_table.Clear();
+            var xml_entries = new Hashtable();
+            var xml_table = new Hashtable();
             String tmp = "";
-            current_language_code = short_code;
             switch (short_code)
             {
                 case "ru":
@@ -75,25 +74,18 @@ namespace sweepnet
                 }
             }
 
+            dictionary = new DictionaryData(short_code, xml_table, xml_entries);
             return true;
         }
 
         public static string GetXml(string n)
         {
-            if (xml_table.ContainsKey(n))
-            {
-                return xml_table[n].ToString();
-            }
-            return n;
+            return dictionary.Phrases[n] as string ?? n;
         }
 
         public static string GetXmlEntry(string name)
         {
-            if (xml_entries.ContainsKey(name))
-            {
-                return xml_entries[name].ToString();
-            }
-            return "";
+            return dictionary.Entries[name] as string ?? "";
         }
 
         public static Language[] GetLanguages()
@@ -110,7 +102,7 @@ namespace sweepnet
         public static string GetText(String name)
         {
             
-            switch (current_language_code)
+            switch (CurrentLanguage)
             {
                 case "uk":
                     return Properties.Resources.ResourceManager.GetObject(name + "_uk_i18n").ToString();

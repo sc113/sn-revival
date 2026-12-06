@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
-    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit }
+    internal enum FeedIcon { Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit, BrowserDiff }
 
     public class ThemedListBox : ListBox
     {
@@ -201,7 +201,6 @@ namespace sweepnet
             ["edit_page_button"] = "✎",
             ["button_show_stable_version_in_browser"] = "🛡",
             ["button_show_in_browser"] = "🌐",
-            ["diff_button"] = "⇄",
             ["show_history_in_browser"] = "◷",
             ["p_back"] = "←",
             ["p_review"] = "✓",
@@ -276,6 +275,13 @@ namespace sweepnet
                     graphics.DrawLine(pen, 1.5f, 6, 14.5f, 6);
                     graphics.DrawLines(pen, new PointF[] { new(9, 11.5f), new(12.5f, 8), new(14.5f, 10),
                         new(11, 13.5f), new(8.5f, 14), new(9, 11.5f) });
+                    break;
+                case FeedIcon.BrowserDiff:
+                    graphics.DrawRectangle(pen, 1, 3, 14, 10);
+                    graphics.DrawLine(pen, 8, 3, 8, 13);
+                    graphics.DrawLine(pen, 3, 8, 6, 8);
+                    graphics.DrawLine(pen, 10, 8, 13, 8);
+                    graphics.DrawLine(pen, 11.5f, 6.5f, 11.5f, 9.5f);
                     break;
             }
             graphics.Restore(state);
@@ -429,6 +435,7 @@ namespace sweepnet
             SidebarButton => FeedIcon.Sidebar,
             "show_user_info_button" => FeedIcon.Participants,
             "edit_inside_wikipedia" => FeedIcon.BrowserEdit,
+            "diff_button" => FeedIcon.BrowserDiff,
             _ => null
         };
 

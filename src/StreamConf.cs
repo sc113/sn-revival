@@ -40,7 +40,9 @@ namespace sweepnet
         private readonly TableLayoutPanel reviewTypes;
         private readonly TableLayoutPanel sortDirection;
 
-        public StreamConf()
+        public StreamConf() : this(SiteManagerClass.current == "ru.wiki") { }
+
+        internal StreamConf(bool hasDisambiguation)
         {
             SuspendLayout();
             Text = "Stream configuration".T();
@@ -81,7 +83,9 @@ namespace sweepnet
             pendingBody.Controls.Add(DialogLayout.Heading("Pending review"));
             pendingBody.Controls.Add(Hint("These pages have a reviewed version and newer changes waiting for review."));
             AddChoices(pending, "Newest first", "Oldest first", "Starting from a date (UTC)", "From your watchlist",
-                "Starting from a random position", "From a category");
+                "Starting from a random position", "From a category", "First pending edit adds a template");
+            if (hasDisambiguation)
+                pending.Items.Add("Disambiguation pages".T());
             pendingBody.Controls.Add(Field("Source", pending));
             pendingDate.PlaceholderText = "23.11.2026 14:30";
             pendingDateField = Field("Date and time (UTC)", pendingDate);
@@ -265,7 +269,8 @@ namespace sweepnet
             bool fixedReviewMode = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             unreviewedPages.Checked = fixedReviewMode || StreamConfig.IsArticlesEnabled();
             pendingDiffs.Checked = fixedReviewMode || StreamConfig.IsDiffsEnabled();
-            pending.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_1(), 0, pending.Items.Count - 1);
+            int pendingSource = StreamConfig.GetSubmode_1();
+            pending.SelectedIndex = pendingSource >= 0 && pendingSource < pending.Items.Count ? pendingSource : 0;
             pendingDate.Text = StreamConfig.GetStart_1();
             category.Text = StreamConfig.GetParamCategory();
             unreviewed.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_2(), 0, unreviewed.Items.Count - 1);
@@ -286,7 +291,8 @@ namespace sweepnet
             pageTypes.Visible = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             reviewTypes.Visible = Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles);
             sortDirection.Visible = Mode == WorkMode.Contribution ||
-                (Mode == WorkMode.DatedArticles && pending.SelectedIndex is 2 or 3 or 5);
+                (Mode == WorkMode.DatedArticles && pending.SelectedIndex is
+                    2 or 3 or 5 or StreamConfig.PendingTemplate or StreamConfig.PendingDisambiguation);
             error.Visible = false;
         }
 

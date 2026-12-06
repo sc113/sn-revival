@@ -9,6 +9,9 @@
         ::-webkit-scrollbar-corner { background-color: var(--sweep-scroll-track); }
         body { margin: 0; padding: 2px 24px 24px; color: #182333; background: #fff;
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+        .sweep-start { max-width: 38em; padding: 20px 0; }
+        .sweep-start h1 { font-size: 1.4em; margin: 0 0 12px; }
+        .sweep-start p { margin: 0 0 8px; }
         .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
             background: #eff5ff; border: 1px solid #cfdef1; border-left: 4px solid #245bae; border-radius: 6px; }
         .sweep-fold { display: flex; align-items: center; gap: 10px; list-style: none; padding: 3px 5px;
@@ -38,6 +41,7 @@
         .sweep-comment:has(.sweep-comment-time) { display: grid;
             grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .75em; }
         .sweep-comment-time { color: #4c5c6f; font-size: .8em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .sweep-edit-tag { font-size: .78em; padding: 1px 5px; border-radius: 4px; background: #dfebfb; color: #244e88; }
         .sweep-comment + .sweep-comment { margin-top: 4px; }
         #authors:empty { display: none; }
         .sweep-authors { margin-top: 12px; }
@@ -173,6 +177,25 @@
             color: #e9fbef; background: #407354; box-shadow: inset 0 -2px #92d5a7; }
         [data-sweep-theme="dark"] .sweep-diff .diff-addedline .sweep-whitespace {
             background: #92d5a7; box-shadow: inset 0 0 0 1px #bceccb; }
+        [data-sweep-theme="dark"] .sweep-edit-tag { background: #2b4160; color: #bad5f8; }
+        :root { --wiki-removed: #ffe49c; --wiki-added: #a7d7f9; }
+        [data-sweep-theme="dark"] { --wiki-removed: #655028; --wiki-added: #315882; }
+        [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff td:is(.diff-addedline,.diff-deletedline) {
+            background: transparent; border-inline-start: 4px solid var(--wiki-change);
+            font-family: Consolas, monospace; }
+        [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-addedline { --wiki-change: var(--wiki-added); }
+        [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-deletedline { --wiki-change: var(--wiki-removed); }
+        [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff .diff-context { font-family: Consolas, monospace; }
+        [data-sweep-diff]:not([data-sweep-diff="color"]) .sweep-diff td :is(.diffchange, ins, del) {
+            color: inherit; background: var(--wiki-change); font-weight: 700; box-shadow: none; }
+        [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline),
+        [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) > tbody { display: block; }
+        [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) > colgroup,
+        [data-sweep-diff="inline"] .sweep-diff :is(.diff-empty, .diff-lineno + .diff-lineno, .diff-context ~ .diff-context),
+        [data-sweep-diff="inline"] .sweep-diff .diff-context ~ .diff-marker:has(+ .diff-context) { display: none; }
+        [data-sweep-diff="inline"] .sweep-diff:has(.diff-addedline, .diff-deletedline) tr {
+            display: grid; grid-template-columns: 2.05em minmax(0, 1fr); align-items: stretch; row-gap: 2px; margin-bottom: 2px; }
+        [data-sweep-diff="inline"] .sweep-diff .diff-lineno { grid-column: 1 / -1; }
         [data-sweep-theme="dark"] .sweep-diff td.sweep-move-target { box-shadow: inset 0 0 0 2px #92bcff; }
         [data-sweep-theme="dark"] :is(.sweep-edit, .sweep-move, .sweep-line-save) {
             color: #a4c9ff; background: #2d4565; border-color: #4c6687; }

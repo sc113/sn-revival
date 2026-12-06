@@ -182,7 +182,7 @@ namespace sweepnet
         {
             var comments = page.list.Where(revision => revision.revid >= first && revision.revid <= last)
                 .Reverse().Select(revision => (Revision: revision, Text: EditComment(revision.comm)))
-                .Where(comment => comment.Text.Length > 0).ToArray();
+                .Where(comment => comment.Text.Length > 0 || comment.Revision.Tags.Length > 0).ToArray();
             if (comments.Length == 0)
                 return;
 
@@ -201,7 +201,10 @@ namespace sweepnet
                 html.Append("<span>");
                 if (comments.Length > 1)
                     html.Append("<strong>").Append(WBcallback.UserLink(page.Site, revision.user)).Append("</strong> ");
-                html.Append(HttpUtility.HtmlEncode(comment)).Append("</span></li>");
+                html.Append(HttpUtility.HtmlEncode(comment));
+                foreach (string tag in revision.Tags)
+                    html.Append(" <small class=\"sweep-edit-tag\">").Append(HttpUtility.HtmlEncode(tag)).Append("</small>");
+                html.Append("</span></li>");
             }
             html.Append("</ul></details>");
         }

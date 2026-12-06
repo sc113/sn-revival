@@ -68,8 +68,11 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 break;
             case "review":
                 reviewRequests++;
+                bool uk = request.RequestUri.IdnHost == "uk.wikipedia.org";
+                string expectedComment = reviewRequests == 3 ? (uk ? "Через Sweep-Net" : "") :
+                    (uk ? "A & B (через Sweep-Net)" : "A & B");
                 Check(data["assert"] == "user" && data["revid"] == "4294967298" &&
-                    data["comment"] == (reviewRequests == 3 ? "" : "A & B") && data["tags"] == null,
+                    data["comment"] == expectedComment && data["tags"] == null,
                     "review and unreview summaries, including bad-token retry");
                 Check(data["token"] == "CSRF" + csrfRequests + "+\\", "review token");
                 Check((reviewRequests == 3) == (data["unapprove"] == "1"), "unreview request");
@@ -113,6 +116,12 @@ public sealed class SweepNetFixture : HttpMessageHandler
                     Check(!csrf || data["assert"] == "user", "authenticated CSRF query");
                     response = "<query><tokens " + (csrf ? "csrftoken='CSRF" + (++csrfRequests) : "logintoken='LOGIN") + "+\\'/></query>";
                 }
+                else if (data["prop"] == "info|revisions")
+                {
+                    Check(data["rvdir"] == "newer" && data["rvlimit"] == "1", "look up the earliest visible revision");
+                    response = "<query><pages><page title='Example'><revisions>" +
+                        "<rev user='Creator' timestamp='2026-11-23T23:30:00Z'/></revisions></page></pages></query>";
+                }
                 else if (data["rvprop"] == "ids|content")
                 {
                     Check(data["rvslots"] == "main", "revision slots");
@@ -126,7 +135,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
                     {
                         response = "<continue rvcontinue='20261122|4294967296' continue='||flagged'/>" +
                             "<query><pages><page ns='0'><flagged stable_revid='4294967296'/>" +
-                            "<revisions><rev revid='4294967298' timestamp='2026-11-23T00:00:00Z' size='35'/>" +
+                            "<revisions><rev revid='4294967298' timestamp='2026-11-23T00:00:00Z' size='35'>" +
+                            "<tags><tag>sweep-net</tag></tags></rev>" +
                             "</revisions></page></pages></query>";
                     }
                     else
@@ -181,6 +191,10 @@ public sealed class SweepNetFixture : HttpMessageHandler
             string link = WBcallback.ProcessPage("[[Example & article]]", site);
             Check(link.Contains("https://test.invalid/wiki/w/index.php?title=Example_%26_article") &&
                 !link.Contains("sweepnet.invalid"), "wiki tooltip href");
+            var linkDetails = WBcallback.CheckLink(site, "Example");
+            var localCreation = DateTimeOffset.Parse("2026-11-23T23:30:00Z").ToLocalTime();
+            Check(linkDetails.Exists && linkDetails.Text.Contains($"Created: {localCreation:dd.MM.yyyy HH:mm:ss zzz}") &&
+                linkDetails.Text.Contains("Creator: Creator"), "link check shows the first revision in the local time zone");
             site.Review(4294967298, false, "A & B");
             site.Review(4294967298, true, "");
             Check(fixture.reviewRequests == 3, "retry only the bad token");
@@ -203,7 +217,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(page.LoadRevision(-1), "revision history");
             Check(page.stable.revid == 4294967296 && page.curr.revid == 4294967298 &&
                 page.unflagged_count == 1 && page.curr.diffsize == 25 &&
-                page.curr.user == "" && page.curr.comm == "", "history with hidden metadata");
+                page.curr.user == "" && page.curr.comm == "" && page.curr.Tags.SequenceEqual(["sweep-net"]),
+                "history with hidden metadata and a change tag");
             Check(site.Compare(4294967296, 4294967298) == "<tr>Diff</tr>", "comparison");
             Check(site.Render(4294967298) == "<p>Preview</p>", "preview");
 
@@ -215,6 +230,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             var core = new CoreOperations { mysite = site };
             var article = new Element { page = page, stable_id = page.stable.revid, curr_id = page.curr.revid };
             string summary = DiffBase._GetDiff(core, article).data;
+            Check(summary.Contains("<small class=\"sweep-edit-tag\">sweep-net</small>"),
+                "show the revision's change tag beside its edit summary");
             Check(summary.Contains("Underlying change") && summary.Contains("Latest &lt; &amp;") &&
                 !summary.Contains("data-comment-revision=\"4294967296\"") &&
                 summary.IndexOf("Latest &lt;", StringComparison.Ordinal) < summary.IndexOf("Underlying change", StringComparison.Ordinal),
@@ -241,6 +258,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 contributors.IndexOf(">Example<", StringComparison.Ordinal) <
                     contributors.IndexOf(">~2026-1<", StringComparison.Ordinal),
                 "Sort authors by edit count with IPs and temporary accounts last");
+            page.curr.comm = "";
+            Check(DiffBase._GetDiff(core, article).data.Contains("<small class=\"sweep-edit-tag\">sweep-net</small>"),
+                "show the tag when its revision has no edit summary");
 
             page.stable = null;
             page.is_flagged = false;
@@ -262,6 +282,13 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 html.Contains("Edit this line"), "diff editing keeps the line and labels the pencil");
         }
 
+        using (var ukSite = new MediaWikiSite("https://uk.wikipedia.org/wiki/w/api.php", new SweepNetFixture()))
+        {
+            ukSite.Discover();
+            ukSite.Review(4294967298, false, "A & B");
+            ukSite.Review(4294967298, true, "");
+        }
+
         foreach (string rejection in new[] { "badtags", "taggingnotallowed", "tags-apply-not-allowed-one", "tags-apply-no-permission" })
         {
             var tagFixture = new EditTagFixture(rejection);
@@ -270,6 +297,12 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(site.Edit("Example", 91, "My summary", false, "&text=Example") == 92 && tagFixture.Attempts == 2,
                 "retry the same edit without the tag after " + rejection);
         }
+
+        Check(TemplateAddition.IsOnlyChange("Lead\n\n[[Category:Example]]", "Lead\n{{предки}}\n[[Category:Example]]") &&
+            TemplateAddition.IsOnlyChange("Lead text", "Lead {{template|value={{nested}}}} text") &&
+            !TemplateAddition.IsOnlyChange("Lead", "Another lead\n{{example}}") &&
+            !TemplateAddition.IsOnlyChange("Lead", "Lead\n{{one}}\n{{two}}") &&
+            !TemplateAddition.IsOnlyChange("Lead", "Lead\n{{{parameter}}}"), "only one added template and no other substantive changes");
     }
 
     private sealed class EditTagFixture(string rejection) : HttpMessageHandler
@@ -374,6 +407,13 @@ internal static class Program
             string.Join("|", redirectBatch.Select(item => (long)item.Attribute("pageid")))).Descendants("page").ToArray();
         Require(redirectBatch.Length > 0 && redirectInfo.Length == redirectBatch.Length &&
             redirectInfo.All(page => page.Attribute("redirect") != null), "Redirect-only feed returns only redirects");
+
+        Require(TemplateAddition.IsFirstPendingChange(site,
+            new XElement("p", new XAttribute("pageid", 1930928), new XAttribute("stable_revid", 154329149)),
+            CancellationToken.None), "The reported Peruvian viceroy revision only adds the genealogy template");
+        Require(site.Query("action=query&list=oldreviewedpages&ornamespace=0&orlimit=2&orcategory=" +
+            MediaWikiSite.Encode("Страницы_значений_по_алфавиту"))
+            .Descendants("oldreviewedpages").Single().Elements("p").Any(), "The Russian disambiguation category supplies pending pages");
 
         var page = new SweepNetPage(site, "C-Block");
         if (!page.LoadRevision(-1) || page.stable == null || page.curr == null)
@@ -573,7 +613,7 @@ internal static class Program
         {
             PrepareWindow(about);
             var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
-            Require(labels.Any(label => label.Text == "Sweep-Net 3.1"),
+            Require(labels.Any(label => label.Text == "Sweep-Net 3.1.1"),
                 "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
@@ -585,7 +625,7 @@ internal static class Program
         {
             PrepareWindow(auth);
             dpi = auth.DeviceDpi;
-            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.1", "The sign-in heading displays the release version");
+            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.1.1", "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
                 Field<CheckBox>(auth, "remember").Text == "Запомнить вход", "Remember option and icon on account login");
@@ -761,9 +801,14 @@ internal static class Program
                     using var settings = new SettingsForm();
                     PrepareWindow(settings);
                     CheckTabsAtBothSizes(settings, Field<TabControl>(settings, "tabControl1"), 4);
-                    using var stream = new StreamConf();
+                    Require(settings.SelectedLanguage == language && Field<ComboBox>(settings, "language").Items.Count == 3 &&
+                        Field<ComboBox>(settings, "project").Items.Contains("uk.wiki"),
+                        "General settings offer both language and project selection");
+                    using var stream = new StreamConf(hasDisambiguation: true);
                     PrepareWindow(stream);
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
+                    Require(Field<ComboBox>(stream, "pending").Items.Count == 8,
+                        "Russian Wikipedia has both new pending-review sources");
                 }
             }
         }
@@ -894,7 +939,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1", "The main window displays the release version");
+        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1.1", "The main window displays the release version");
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);
@@ -971,7 +1016,7 @@ internal static class Program
                 await CheckDarkPreviewAsync(surface, viewer, evaluate);
                 CheckCompactLayout(form, toolbar, sidebar);
                 string originalBuffer = Options.GetOption("buff1");
-                using (var settings = new SettingsForm { main_form = form })
+                using (var settings = new SettingsForm())
                     RequireEscapeCloses(settings, form, () => Field<TextBox>(settings, "buff1").Text = "9999");
                 Require(Options.GetOption("buff1") == originalBuffer, "Escape leaves unapplied settings unsaved");
                 Console.WriteLine($"UI passed at {form.DeviceDpi} DPI: {contentHeight} CSS-pixel viewport, {summaryGap}px summary gap, centered feed icons, metadata toggles, row hover and click stability, revision mode, thumbnails and diff markup.");
@@ -1091,9 +1136,9 @@ internal static class Program
         var diffEditor = new DiffEditor(core);
         string html = "<tr><td class='diff-lineno' colspan='2'>Line 1:</td><td class='diff-lineno' colspan='2'>Line 1:</td></tr>" +
             string.Concat(lines.Select((line, index) =>
-                (index == 0 ? "<tr><td></td><td class='diff-deletedline'><div>Other <del>side</del></div></td><td></td>"
-                    : "<tr><td></td><td class='diff-context'><div>Other side</div></td><td></td>") +
-                $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")}'>" +
+                (index == 0 ? "<tr><td></td><td class='diff-deletedline diff-side-deleted'><div>Other <del>side</del></div></td><td></td>"
+                    : "<tr><td></td><td class='diff-context diff-side-deleted'><div>Other side</div></td><td></td>") +
+                $"<td class='{(index == 0 || index == 39 || index == lines.Length - 1 ? "diff-addedline" : "diff-context")} diff-side-added'>" +
                 (index == 0 ? "<div><ins class='diffchange'>Line</ins><ins class='diffchange'> </ins>1</div>"
                     : $"<div>{HttpUtility.HtmlEncode(line)}</div>") +
                 "</td></tr>"));
@@ -1138,6 +1183,18 @@ internal static class Program
                     window.minor = () => document.querySelector('.sweep-draft-actions input');
                     window.rowButton = (id, kind) => editor(id).parentElement.querySelector('.sweep-line-' + kind);
                     """);
+                surface.SetDiffView(DiffView.Wiki);
+                await WaitFor("""
+                    getComputedStyle(document.querySelector('.diff-addedline')).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+                    getComputedStyle(document.querySelector('.diff-addedline ins')).backgroundColor !== 'rgba(0, 0, 0, 0)'
+                    """);
+                surface.SetDiffView(DiffView.Inline);
+                await WaitFor("""
+                    pencil(1).closest('td').getBoundingClientRect().top >=
+                        document.querySelector('.diff-deletedline').getBoundingClientRect().bottom
+                    """);
+                surface.SetDiffView(DiffView.Color);
+                await WaitFor("document.documentElement.dataset.sweepDiff === 'color'");
                 Require(await browser.ExecuteScriptAsync("""
                     (() => {
                         const right = pencil(3).closest('td');
@@ -1195,6 +1252,10 @@ internal static class Program
                     """) == "true", "The bulk draft actions stay centered on a wide diff with legacy floating styles.");
                 form.ClientSize = compactSize;
                 Require(fixture.Submissions == 0, "Cancelling the summary keeps the draft and sends no edit");
+                surface.SetDiffView(DiffView.Inline);
+                await WaitFor("document.documentElement.dataset.sweepDiff === 'inline' && !save().disabled");
+                surface.SetDiffView(DiffView.Color);
+                await WaitFor("document.documentElement.dataset.sweepDiff === 'color' && !save().disabled");
                 Require(!diffEditor.CanLeave(), "Navigation is blocked by the draft");
                 await WaitFor("document.activeElement === save() && save().getBoundingClientRect().top >= 0");
                 DesktopTheme.IsDark = true;

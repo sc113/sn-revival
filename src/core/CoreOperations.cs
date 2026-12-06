@@ -20,6 +20,7 @@ namespace sweepnet
     public class CoreOperations
     {
         public MediaWikiSite mysite;
+        internal string ProjectKey { get; set; }
         public ConcurrentStack<string> events = new ConcurrentStack<string>();
         public ElementSet list;
         private CancellationTokenSource feedCancellation;
@@ -285,8 +286,9 @@ namespace sweepnet
                     AddFromList(StreamConfig.list);
                     return true;
                 case WorkMode.DatedArticles:
+                    bool templates = StreamConfig.GetSubmode_1() == StreamConfig.PendingTemplate;
                     UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
-                        backgr, fin, thr);
+                        backgr, fin, thr, templates ? (item, token) => TemplateAddition.IsFirstPendingChange(mysite, item, token) : null);
                     return true;
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
@@ -336,8 +338,11 @@ namespace sweepnet
                 options = "&orfilterwatched=watched";
             if (mode == 5)
                 options = "&orcategory=" + MediaWikiSite.Encode(StreamConfig.GetParamCategory().Trim().Replace(' ', '_'));
+            if (mode == StreamConfig.PendingDisambiguation && mysite.IsRussianWikipedia)
+                options = "&orcategory=" + MediaWikiSite.Encode("Страницы_значений_по_алфавиту");
 
-            return filters + "&orlimit=" + count_p + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
+            int limit = mode == StreamConfig.PendingTemplate ? Math.Min(12, count_p) : count_p;
+            return filters + "&orlimit=" + limit + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
         }
 
         private DateTime? PendingBoundary(string filters, string direction, CancellationToken cancellation)
@@ -355,7 +360,7 @@ namespace sweepnet
         }
 
         private void UpdateFeed(string module, string itemName, Func<CancellationToken, string> query,
-            bool background, bool finish, bool threaded)
+            bool background, bool finish, bool threaded, Func<XElement, CancellationToken, bool> include = null)
         {
             UpdateFeed(token =>
             {
@@ -375,6 +380,8 @@ namespace sweepnet
                 XElement items = response.Element("query")?.Element(module);
                 if (items == null)
                     throw new InvalidOperationException("MediaWiki did not return the requested list.");
+                XElement[] matches = include == null ? items.Elements(itemName).ToArray() :
+                    items.Elements(itemName).Where(item => include(item, token)).ToArray();
                 lock (list.list)
                 {
                     token.ThrowIfCancellationRequested();
@@ -382,7 +389,7 @@ namespace sweepnet
                     string next = MediaWikiSite.ContinueWith(response);
                     bool finished = next == null || next == continuation;
                     continuation = next;
-                    return (items.Elements(itemName).ToArray(), finished);
+                    return (matches, finished);
                 }
             }, background, finish, threaded);
         }
@@ -673,7 +680,7 @@ namespace sweepnet
             string title = element?.title ?? MediaWikiSite.Number(revision);
             try
             {
-                string summary = SiteManagerClass.review_summaries[SiteManagerClass.current] as string;
+                string summary = SiteManagerClass.review_summaries[ProjectKey ?? SiteManagerClass.current] as string;
                 if (string.IsNullOrWhiteSpace(summary))
                     summary = Options.GetOption("rw_comm");
 
@@ -729,7 +736,7 @@ namespace sweepnet
                 try
                 {
                     string summary = Options.GetOption("rj_comm");
-                    if (SiteManagerClass.rollback_summaries[SiteManagerClass.current] is string projectSummary &&
+                    if (SiteManagerClass.rollback_summaries[ProjectKey ?? SiteManagerClass.current] is string projectSummary &&
                         !string.IsNullOrWhiteSpace(projectSummary))
                         summary = projectSummary;
                     Revert_(curr, stab, string.IsNullOrWhiteSpace(summary) ? FormatUndoSummary(stab)

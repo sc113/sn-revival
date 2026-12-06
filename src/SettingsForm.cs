@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 using sweepnet.core;
 
@@ -7,7 +8,8 @@ namespace sweepnet
 {
     public partial class SettingsForm : Form
     {
-        public MainForm main_form;
+        internal string SelectedLanguage => (language.SelectedItem as Language)?.short_name ?? i18n.CurrentLanguage;
+        internal string SelectedProject => project.SelectedItem as string ?? SiteManagerClass.current;
         public SettingsForm() => InitializeLayout();
 
         private static TabPage CreateShortcutsTab()
@@ -58,6 +60,8 @@ namespace sweepnet
         public static string T(string s) { return s.T(); }
         private void LoadSettings()
         {
+            language.SelectedItem = language.Items.Cast<Language>().FirstOrDefault(item => item.short_name == i18n.CurrentLanguage);
+            project.SelectedItem = SiteManagerClass.current;
             //save_password.Checked = (Options.GetOptionInt("save_pass") == 1 ? true : false);
             skip_null.Checked = (Options.GetOptionInt("skip_null") == 1 ? true : false);
             check_links.Checked = (Options.GetOptionInt("check_links") == 1 ? true : false);
@@ -154,9 +158,7 @@ namespace sweepnet
             if (CheckSettings() == true)
             {
                 SaveSettings();
-                this.main_form.UpdateCurrentDiff();
-                this.main_form.aw.dc.FullReset();
-                this.Close();
+                DialogResult = DialogResult.OK;
             }
         }
 

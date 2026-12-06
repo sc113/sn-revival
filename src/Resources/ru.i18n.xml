@@ -437,4 +437,15 @@
   <phrase><orig>Rollbacker</orig><new>Откатывающий</new></phrase>
   <phrase><orig>Confirmed</orig><new>Подтверждённый</new></phrase>
   <phrase><orig>Registered user</orig><new>Участник</new></phrase>
+  <phrase><orig>Language and project</orig><new>Язык и проект</new></phrase>
+  <phrase><orig>Diff view</orig><new>Вид диффа</new></phrase>
+  <phrase><orig>Colored</orig><new>Цветной</new></phrase>
+  <phrase><orig>Wikipedia style</orig><new>Как в Википедии</new></phrase>
+  <phrase><orig>Inline</orig><new>Линейный</new></phrase>
+  <phrase><orig>Choose a page from the list on the right to review its changes.</orig><new>Выберите страницу в списке справа, чтобы проверить её изменения.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.</orig><new>В «Настройках потока» можно выбрать, какие страницы проверять. Чтобы открыть страницу по названию, нажмите «Открыть страницу для патрулирования» на панели «Обзор».</new></phrase>
+  <phrase><orig>Created: {0}</orig><new>Дата создания: {0}</new></phrase>
+  <phrase><orig>Creator: {0}</orig><new>Автор первой версии: {0}</new></phrase>
+  <phrase><orig>First pending edit adds a template</orig><new>Первая правка добавляет шаблон</new></phrase>
+  <phrase><orig>Disambiguation pages</orig><new>Страницы значений</new></phrase>
 </dictionary>

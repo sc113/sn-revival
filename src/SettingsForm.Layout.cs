@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace sweepnet
@@ -11,6 +12,8 @@ namespace sweepnet
         private readonly CheckBox check_links = Check("Grant the ability to check the existence of pages");
         private readonly CheckBox auto_scroll = Check("Authomatically scroll page to the first difference");
         private readonly ComboBox diff_style = new DialogChoice();
+        private readonly ComboBox language = new DialogChoice();
+        private readonly ComboBox project = new DialogChoice();
         private readonly CheckBox skip_null = Check("Skip articles with no difference between current and stable versions");
         private readonly TextBox rw_comm = new();
         private readonly TextBox rj_comm = new();
@@ -42,6 +45,12 @@ namespace sweepnet
             shell.Controls.Add(tabControl1, 0, 0);
 
             var common = AddPage("Common");
+            var workspace = Section(common, "Language and project");
+            language.DisplayMember = nameof(Language.med_name);
+            language.Items.AddRange(i18n.GetLanguages());
+            project.Items.AddRange(SiteManagerClass.table.Keys.Cast<string>().Order(StringComparer.Ordinal).ToArray());
+            workspace.Controls.Add(ValueRow("Language", language));
+            workspace.Controls.Add(ValueRow("Project", project));
             var monitoring = Section(common, "Real-time changes");
             monitoring.Controls.Add(ValueRow("Control the state of ", recent_count, "recent edits"));
             var pages = Section(common, "Pages");

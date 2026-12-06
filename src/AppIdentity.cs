@@ -1,9 +1,16 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 
 namespace sweepnet
 {
     internal static class AppIdentity
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
+
+        internal static void RegisterTaskbarIdentity() =>
+            SetCurrentProcessExplicitAppUserModelID("SweepNet.Desktop");
+
         public static readonly Icon Icon = LoadIcon();
 
         private static Icon LoadIcon()

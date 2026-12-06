@@ -202,6 +202,9 @@ namespace sweepnet
             return GetOption("user_time");
         }
 
+        internal const int PendingTemplate = 6;
+        internal const int PendingDisambiguation = 7;
+
         public static int GetSubmode_1()
         {
             return GetOptionInt("smode_1");

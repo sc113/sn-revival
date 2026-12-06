@@ -51,6 +51,7 @@ namespace sweepnet
         private readonly GlobalMouseHandler mouseHandler = new();
         private ToolStrip viewTools;
         private ToolStripButton themeToggle;
+        private ToolStripMenuItem diffViewMenu;
         private ProgressBadge reviewedCount;
         private ProgressBadge viewedCount;
         private ToolStripLabel actionStatus;
@@ -75,6 +76,8 @@ namespace sweepnet
             (int)Math.Round(DesktopTheme.ToolbarButtonSize.Width * .95),
             (int)Math.Round(DesktopTheme.ToolbarButtonSize.Height * .95));
         internal bool ChangeAccountRequested { get; private set; }
+        internal string RequestedLanguage { get; private set; }
+        internal string RequestedProject { get; private set; }
 
         bool running = false;
         bool startc_showed = false;
@@ -304,7 +307,6 @@ namespace sweepnet
             aw.CancelFeed();
             aw.dc.Stop();
             aw.rrc.Stop();
-            aw.mysite.Dispose();
         }
 
         public void InitForm()
@@ -413,7 +415,9 @@ namespace sweepnet
             reviewedCount = CreateProgressBadge(reviewed: true);
             viewedCount = CreateProgressBadge(reviewed: false);
             actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            main_menu.Items.AddRange([account, actionStatus]);
+            diffViewMenu = CreateDiffViewMenu();
+            main_menu.Items.AddRange([diffViewMenu, account, actionStatus]);
+            ApplyDiffView();
             feedVisibility = new ToolStripButton(T("Page list"))
             {
                 Name = DesktopTheme.SidebarButton,
@@ -425,6 +429,33 @@ namespace sweepnet
             feedVisibility.Click += (_, _) => SwitchListbox(!list_visible);
             viewTools.Items.AddRange([feedVisibility, themeToggle, viewedCount, reviewedCount]);
             UpdateStatistics();
+        }
+
+        private ToolStripMenuItem CreateDiffViewMenu()
+        {
+            var menu = new ToolStripMenuItem(T("Diff view"));
+            string[] labels = ["Colored", "Wikipedia style", "Inline"];
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var mode = (DiffView)i;
+                var choice = new ToolStripMenuItem(T(labels[i]));
+                choice.Click += (_, _) =>
+                {
+                    Options.SetOption(Options.DiffView, (int)mode);
+                    Options.SaveOptions();
+                    ApplyDiffView();
+                };
+                menu.DropDownItems.Add(choice);
+            }
+            return menu;
+        }
+
+        private void ApplyDiffView()
+        {
+            int current = Math.Clamp(Options.GetOptionInt(Options.DiffView), 0, diffViewMenu.DropDownItems.Count - 1);
+            for (int i = 0; i < diffViewMenu.DropDownItems.Count; i++)
+                ((ToolStripMenuItem)diffViewMenu.DropDownItems[i]).Checked = i == current;
+            diff_browser.SetDiffView((DiffView)current);
         }
 
         private static ProgressBadge CreateProgressBadge(bool reviewed) => new(reviewed)
@@ -1006,7 +1037,10 @@ namespace sweepnet
             SwitchView(0);
             current_diff = null;
             de?.Stop();
-            ClearBrowsers("Sweep-Net");
+            diff_browser.DocumentText = "<html><body><main class=\"sweep-start\"><h1>Sweep-Net</h1><p>" +
+                HttpUtility.HtmlEncode(T("Choose a page from the list on the right to review its changes.")) + "</p><p>" +
+                HttpUtility.HtmlEncode(T("To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.")) +
+                "</p></main></body></html>";
         }
 
         public void ActivateAll()
@@ -1285,7 +1319,7 @@ namespace sweepnet
         {
             if (!de.CanLeave())
                 return;
-            using var configuration = new StreamConf();
+            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia);
             if (configuration.ShowDialog(this) == DialogResult.OK && de.CanLeave())
             {
                 Stop_Work();
@@ -1444,8 +1478,19 @@ namespace sweepnet
         {
             if (!de.CanLeave())
                 return;
-            using var settings = new SettingsForm { main_form = this };
-            settings.ShowDialog(this);
+            using var settings = new SettingsForm();
+            if (settings.ShowDialog(this) != DialogResult.OK)
+                return;
+            if (settings.SelectedLanguage != i18n.CurrentLanguage || settings.SelectedProject != SiteManagerClass.current)
+            {
+                RequestedLanguage = settings.SelectedLanguage;
+                RequestedProject = settings.SelectedProject;
+                Close();
+                return;
+            }
+            ApplyDiffView();
+            UpdateCurrentDiff();
+            aw.dc.FullReset();
         }
 
         public void DoOpenAboutForm()

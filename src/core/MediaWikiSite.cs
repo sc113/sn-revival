@@ -20,14 +20,17 @@ namespace sweepnet
         private readonly HttpClient client;
         private readonly CookieContainer cookies;
         private readonly Uri configuredUrl;
+        private readonly Dictionary<string, string> namespaces = new(StringComparer.OrdinalIgnoreCase);
         private Uri apiUrl;
         private long received;
         private long sent;
 
         public string SiteRoot { get { return apiUrl.GetLeftPart(UriPartial.Authority); } }
+        internal bool IsRussianWikipedia => apiUrl.IdnHost == "ru.wikipedia.org";
         public string ScriptPath { get { return new Uri(apiUrl, ".").AbsolutePath; } }
         public long BytesReceived { get { return Interlocked.Read(ref received); } }
         public long BytesSent { get { return Interlocked.Read(ref sent); } }
+        internal string NamespaceId(string prefix) => namespaces.GetValueOrDefault(prefix);
 
         public MediaWikiSite(string address) : this(address, new HttpClientHandler
         {
@@ -80,16 +83,16 @@ namespace sweepnet
                     if (query == null || query.Element("general") == null)
                         continue;
 
-                    Tools.name_to_namespace.Clear();
+                    namespaces.Clear();
                     foreach (XElement ns in query.Elements().Where(node => node.Name == "namespaces" || node.Name == "namespacealiases").Elements("ns"))
                     {
                         string id = (string)ns.Attribute("id");
                         if (id == null)
                             continue;
-                        Tools.name_to_namespace[ns.Value.ToLowerInvariant()] = id;
+                        namespaces[ns.Value] = id;
                         string canonical = (string)ns.Attribute("canonical");
                         if (!string.IsNullOrEmpty(canonical))
-                            Tools.name_to_namespace[canonical.ToLowerInvariant()] = id;
+                            namespaces[canonical] = id;
                     }
                     return;
                 }
@@ -256,7 +259,10 @@ namespace sweepnet
 
         public void Review(long revision, bool unapprove, string summary)
         {
-            XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(summary?.Trim()) +
+            string comment = summary?.Trim() ?? "";
+            if (apiUrl.IdnHost == "uk.wikipedia.org" && !comment.Contains("Sweep-Net", StringComparison.OrdinalIgnoreCase))
+                comment = comment.Length == 0 ? "Через Sweep-Net" : comment + " (через Sweep-Net)";
+            XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(comment) +
                 (unapprove ? "&unapprove=1" : "")).Element("review");
             if ((string)result?.Attribute("result") != "Success")
                 throw new InvalidOperationException("MediaWiki did not confirm the review.");
@@ -267,7 +273,7 @@ namespace sweepnet
             string parameters = "action=edit&title=" + Encode(title) + "&baserevid=" + Number(baseRevision) +
                 "&nocreate=1&watchlist=nochange&summary=" + Encode(summary?.Trim()) +
                 (minor ? "&minor=1" : "&notminor=1") + changes;
-            bool withTag = apiUrl.IdnHost == "ru.wikipedia.org";
+            bool withTag = IsRussianWikipedia;
             XElement result;
             try
             {

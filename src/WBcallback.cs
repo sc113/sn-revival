@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using System.Threading.Tasks;
@@ -36,7 +37,7 @@ namespace sweepnet
                 string title = HttpUtility.HtmlDecode(match.Groups[1].Value);
                 int colon = title.IndexOf(':');
                 if (colon >= 0 && colon < 4 &&
-                    !Tools.name_to_namespace.ContainsKey(title.Substring(0, colon).ToLowerInvariant()))
+                    site.NamespaceId(title[..colon]) == null)
                     return match.Value;
 
                 id++;
@@ -57,42 +58,41 @@ namespace sweepnet
             return _htmlRegex.Replace(source, string.Empty);
         }
 
-        private static (bool IsFile, bool Exists) CheckLink(CoreOperations aw, string title)
+        internal static (bool Exists, string Text) CheckLink(MediaWikiSite site, string title)
         {
-            String text = title;//StripTags(he.InnerText).Trim();
+            int colon = title.IndexOf(':');
+            bool file = colon >= 0 && site.NamespaceId(title[..colon]) == "6";
 
-            bool file = false;
-            if (title.Contains(":"))
-            {
-                string j = title.Substring(0, title.IndexOf(":")).ToLowerInvariant();
-                if (Tools.name_to_namespace.ContainsKey(j) && Tools.name_to_namespace[j].Equals("6"))
-                {
-                    file = true;
-                }
-            }
-
-            XElement page = aw.mysite.Query("action=query&prop=" + (file ? "imageinfo" : "info") +
-                "&titles=" + MediaWikiSite.Encode(text.Replace(' ', '_'))).Element("query")?.Element("pages")?.Element("page");
-            bool ok = page != null && (file
+            XElement page = site.Query("action=query&prop=" + (file ? "imageinfo" : "info|revisions&rvdir=newer&rvlimit=1&rvprop=user|timestamp") +
+                "&titles=" + MediaWikiSite.Encode(title.Replace(' ', '_'))).Element("query")?.Element("pages")?.Element("page");
+            bool exists = page != null && (file
                 ? page.Element("imageinfo")?.Element("ii") != null
                 : page.Attribute("missing") == null && page.Attribute("invalid") == null);
 
-            return (file, ok);
+            string message = file ? (exists ? "file \"{0}\" exists" : "file \"{0}\" does not exist")
+                : (exists ? "page \"{0}\" exists" : "page \"{0}\" does not exist");
+            string text = string.Format(message.T(), title);
+            XElement first = page?.Element("revisions")?.Element("rev");
+            if (!file && exists && DateTimeOffset.TryParse((string)first?.Attribute("timestamp"),
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var created))
+            {
+                string date = created.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz", CultureInfo.InvariantCulture);
+                text += Environment.NewLine + Environment.NewLine + string.Format("Created: {0}".T(), date) +
+                    Environment.NewLine + string.Format("Creator: {0}".T(), (string)first?.Attribute("user") ?? "Hidden author".T());
+            }
+            return (exists, text);
         }
 
         internal static async Task ShowLink(CoreOperations aw, string title, string id, DiffSurface view)
         {
             try
             {
-                var status = await Task.Run(() => CheckLink(aw, title));
+                var status = await Task.Run(() => CheckLink(aw.mysite, title));
                 if (view?.IsDisposed == true)
                     return;
                 if (!string.IsNullOrEmpty(id))
                     view?.SetLinkStatus(id, status.Exists);
-                string message = status.IsFile
-                    ? (status.Exists ? "file \"{0}\" exists" : "file \"{0}\" does not exist")
-                    : (status.Exists ? "page \"{0}\" exists" : "page \"{0}\" does not exist");
-                MessageBox.Show(view?.FindForm(), string.Format(message.T(), title), "Result".T());
+                MessageBox.Show(view?.FindForm(), status.Text, "Result".T());
             }
             catch (Exception error)
             {

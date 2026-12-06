@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Net;
 using System.IO;
+using System.Linq;
 using System.Web;
 using System.Xml.Linq;
 using System.Collections;
@@ -18,6 +19,7 @@ namespace sweepnet
             public bool flagged = false;
             public bool minor = false;
             public String comm = "";
+            public string[] Tags = [];
             public String text = "";
             public String timestamp;
             public int size = 0;
@@ -84,7 +86,7 @@ namespace sweepnet
                 string continuation = "";
                 string query = "action=query&prop=revisions|flagged&rvdir=older&rvlimit=" +
                     (loadtext ? "50&rvslots=main" : "500") +
-                    "&rvprop=ids|timestamp|user|comment|flags|size" + (loadtext ? "|content" : "") +
+                    "&rvprop=ids|timestamp|user|comment|flags|size|tags" + (loadtext ? "|content" : "") +
                     "&titles=" + MediaWikiSite.Encode(title);
 
                 do
@@ -108,6 +110,7 @@ namespace sweepnet
                                 ParentId = (long?)rev.Attribute("parentid"),
                                 user = (string)rev.Attribute("user") ?? "",
                                 comm = (string)rev.Attribute("comment") ?? "",
+                                Tags = rev.Element("tags")?.Elements().Select(tag => tag.Value).ToArray() ?? [],
                                 timestamp = (string)rev.Attribute("timestamp"),
                                 minor = rev.Attribute("minor") != null,
                                 size = (int?)rev.Attribute("size") ?? 0,

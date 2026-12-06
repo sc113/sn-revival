@@ -10,6 +10,7 @@ namespace sweepnet
         internal const string ShowEditAges = "show_edit_ages";
         internal const string ShowEditSizes = "show_edit_sizes";
         internal const string DarkTheme = "dark_theme";
+        internal const string DiffView = "diff_view";
         private static Hashtable option_values = new Hashtable();
 
         public static void FillDefault()
@@ -25,6 +26,7 @@ namespace sweepnet
             option_values["rj_comm"] = "";//пользовательский комментарий к отклонению
             option_values["pd_wait"] = "2500";//задержка после выбора границ диффа
             option_values["diff_style"] = "";//стиль диффа
+            option_values[DiffView] = "0";
             option_values["scroll_diff"] = "1";//прокручивать дифф
             option_values[ShowEditAges] = "1";
             option_values[ShowEditSizes] = "0";

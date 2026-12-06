@@ -437,4 +437,15 @@
   <phrase><orig>Rollbacker</orig><new>Відкидач</new></phrase>
   <phrase><orig>Confirmed</orig><new>Підтверджений</new></phrase>
   <phrase><orig>Registered user</orig><new>Користувач</new></phrase>
+  <phrase><orig>Language and project</orig><new>Мова й проєкт</new></phrase>
+  <phrase><orig>Diff view</orig><new>Вигляд різниці</new></phrase>
+  <phrase><orig>Colored</orig><new>Кольоровий</new></phrase>
+  <phrase><orig>Wikipedia style</orig><new>Як у Вікіпедії</new></phrase>
+  <phrase><orig>Inline</orig><new>Лінійний</new></phrase>
+  <phrase><orig>Choose a page from the list on the right to review its changes.</orig><new>Виберіть сторінку у списку праворуч, щоб перевірити її зміни.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.</orig><new>У налаштуваннях потоку можна вибрати, які сторінки перевіряти. Щоб відкрити сторінку за назвою, скористайтеся кнопкою відкриття сторінки для патрулювання на панелі огляду.</new></phrase>
+  <phrase><orig>Created: {0}</orig><new>Дата створення: {0}</new></phrase>
+  <phrase><orig>Creator: {0}</orig><new>Автор першої версії: {0}</new></phrase>
+  <phrase><orig>First pending edit adds a template</orig><new>Перше редагування додає шаблон</new></phrase>
+  <phrase><orig>Disambiguation pages</orig><new>Сторінки неоднозначності</new></phrase>
 </dictionary>

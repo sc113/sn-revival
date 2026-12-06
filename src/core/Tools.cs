@@ -19,7 +19,6 @@ namespace sweepnet
         static Regex ipv4_reg = new Regex(ipv4_match, RegexOptions.Singleline | RegexOptions.ExplicitCapture);
         static Regex ipv6_reg = new Regex(ipv6_match, RegexOptions.Singleline | RegexOptions.ExplicitCapture);
         static Regex _htmlRegex = new Regex(@"<(.|\n)*?>", RegexOptions.Compiled);
-        public static Hashtable name_to_namespace = new Hashtable();
 
         public static bool IsValidIPAddress(string ipAddr)
         {

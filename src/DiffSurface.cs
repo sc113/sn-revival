@@ -11,6 +11,8 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace sweepnet
 {
+    internal enum DiffView { Color, Wiki, Inline }
+
     internal sealed class DiffSurface : Panel
     {
         private const string Host = "https://sweepnet.invalid/";
@@ -21,6 +23,7 @@ namespace sweepnet
         private string ready = "";
         private string nonce = "";
         private bool started;
+        private DiffView diffView;
 
         public event EventHandler DocumentReady;
         public event Action<string, string, bool> LinkCheck;
@@ -87,7 +90,7 @@ namespace sweepnet
                     return;
                 }
 
-                string entry = "<script nonce=\"" + nonce + "\">" + ThemeScript() + "\n" + script + "</script>";
+                string entry = "<script nonce=\"" + nonce + "\">" + ThemeScript() + DiffViewScript() + "\n" + script + "</script>";
                 string html = document.Contains("</body>", StringComparison.OrdinalIgnoreCase)
                     ? document.Insert(document.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase),
                         entry)
@@ -174,6 +177,15 @@ namespace sweepnet
         {
             BackColor = view.DefaultBackgroundColor = SystemInformation.HighContrast ? SystemColors.Window : DesktopTheme.Surface;
             Run(ThemeScript());
+        }
+
+        private string DiffViewScript() =>
+            "document.documentElement.dataset.sweepDiff=" + JsonSerializer.Serialize(diffView.ToString().ToLowerInvariant()) + ";";
+
+        internal void SetDiffView(DiffView mode)
+        {
+            diffView = mode;
+            Run(DiffViewScript());
         }
 
         public void ScrollPage() => Run("window.scrollBy(0, Math.round(window.innerHeight * 0.9))");
