@@ -818,11 +818,13 @@ internal static class Program
                     var layout = details.Controls.OfType<TableLayoutPanel>().Single();
                     var card = layout.Controls.OfType<TableLayoutPanel>().Single();
                     var commands = layout.Controls.OfType<FlowLayoutPanel>().Single();
+                    string patrol = language switch { "ru" => "Патрулировать", "uk" => "Патрулювати", _ => "Patrol" };
                     Require(card.Controls.OfType<Label>().Any(label =>
                             label.Text == created.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz",
                                 System.Globalization.CultureInfo.InvariantCulture)) &&
                         commands.Controls.OfType<Button>().Select(button => button.DialogResult)
                             .SequenceEqual([DialogResult.OK, DialogResult.Yes, DialogResult.Cancel]) &&
+                        details.AcceptButton is Button { Text: var caption } && caption == patrol &&
                         commands.Bottom <= details.ClientSize.Height &&
                         card.Controls.Cast<Control>().All(control => control.Right <= card.ClientSize.Width),
                         $"The page card fits the first revision details and all three actions. Window {details.ClientSize}, " +

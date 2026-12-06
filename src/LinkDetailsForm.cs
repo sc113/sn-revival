@@ -49,7 +49,7 @@ namespace sweepnet
             }
             layout.Controls.Add(card);
 
-            var open = DialogLayout.Action("Open in Sweep-Net", primary: details.Exists);
+            var open = DialogLayout.Action("Patrol", primary: details.Exists);
             open.DialogResult = DialogResult.OK;
             open.Enabled = details.Exists;
             var browser = DialogLayout.Action("Open in browser", primary: !details.Exists);

@@ -214,14 +214,14 @@ namespace sweepnet
         internal const string SidebarButton = "toggle_feed_sidebar";
         internal const string ThemeButton = "toggle_theme";
 
-        internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color, float stroke = 1.25f)
+        internal static void DrawFeedIcon(Graphics graphics, Rectangle bounds, FeedIcon icon, Color color)
         {
             float size = System.Math.Min(bounds.Width, bounds.Height) * .66f;
             GraphicsState state = graphics.Save();
             graphics.TranslateTransform(bounds.Left + (bounds.Width - size) / 2, bounds.Top + (bounds.Height - size) / 2);
             graphics.ScaleTransform(size / 16, size / 16);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            using var pen = new Pen(color, 1.25f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             using var brush = new SolidBrush(color);
             switch (icon)
             {
@@ -325,12 +325,13 @@ namespace sweepnet
             (int)(background.B + (tint.B - background.B) * amount));
 
         internal static void DrawGlassButton(Graphics graphics, Rectangle area, Color color,
-            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0)
+            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0, Color? secondaryTint = null)
         {
             var bounds = Rectangle.Inflate(area, -2, -2);
             if (bounds.Width < 8 || bounds.Height < 8)
                 return;
             var corner = new Size(5, 5);
+            Color shade = secondaryTint ?? color;
             Color top, bottom, edge;
             if (!enabled)
             {
@@ -341,7 +342,7 @@ namespace sweepnet
             else if (active && !IsDark)
             {
                 top = pressed ? Mix(color, Color.Black, .23f) : hover ? Mix(color, Color.Black, .12f) : Mix(color, Color.White, .13f);
-                bottom = Mix(color, Color.Black, pressed ? .38f : hover ? .25f : .12f);
+                bottom = Mix(shade, Color.Black, pressed ? .38f : hover ? .25f : .12f);
                 edge = Mix(color, Color.Black, .25f);
             }
             else
@@ -350,7 +351,8 @@ namespace sweepnet
                 float tint = pressed ? .40f : hover ? (active ? .09f : .24f) : .12f;
                 float strength = tint + (active ? .18f : IsDark ? .06f : 0) + tintBoost;
                 top = Mix(baseColor, color, IsDark ? strength + .08f : strength * .75f);
-                bottom = Mix(baseColor, color, IsDark ? strength * .76f : strength);
+                float shadeStrength = IsDark && !secondaryTint.HasValue ? strength * .76f : strength;
+                bottom = Mix(baseColor, shade, shadeStrength);
                 edge = Mix(baseColor, color, IsDark ? Math.Min(.80f, strength + .23f) : strength + .13f);
             }
 
@@ -363,7 +365,8 @@ namespace sweepnet
                 below.Offset(0, 1);
                 graphics.FillRoundedRectangle(shadow, below, corner);
             }
-            using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
+            var direction = enabled && secondaryTint.HasValue ? LinearGradientMode.ForwardDiagonal : LinearGradientMode.Vertical;
+            using var fill = new LinearGradientBrush(bounds, top, bottom, direction);
             graphics.FillRoundedRectangle(fill, bounds, corner);
             using var outline = new Pen(edge);
             graphics.DrawRoundedRectangle(outline, bounds, corner);
@@ -508,7 +511,8 @@ namespace sweepnet
                 "review_button" or "p_review" or "diff_view_color" => Success,
                 "reject_button" => Error,
                 "cancel_button" => Warning,
-                "edit_page_button" or "diff_view_inline" => Tone(0x6a3d9c, 0xd3adff),
+                "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
+                "diff_view_inline" => Tone(0x4a658a, 0xadc2e4),
                 "show_user_info_button" or "pro_mode" or "p_gmc" => Tone(0x166f78, 0x8dd6dd),
                 _ => Accent
             };
@@ -522,11 +526,15 @@ namespace sweepnet
                 }
 
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
-                bool prominent = e.Item.Owner?.Name == "pages_tool_panel" ||
-                    e.Item.Name is "diff_view_color" or "diff_view_wiki" or "diff_view_inline";
+                (Color? SecondaryTint, float TintBoost) style = e.Item.Name switch
+                {
+                    "diff_view_color" => (Error, .055f),
+                    "diff_view_wiki" => (Tone(0x97690c, 0xe0b758), .055f),
+                    "diff_view_inline" => (Tone(0xa0824a, 0xd7bd8e), IsDark ? .055f : .02f),
+                    _ => (null, e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f)
+                };
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
-                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed,
-                    prominent ? .055f : 0);
+                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, style.TintBoost, style.SecondaryTint);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };
@@ -538,8 +546,7 @@ namespace sweepnet
                 {
                     if (icon == FeedIcon.Check && e.Item is ToolStripButton { Checked: true })
                         icon = FeedIcon.Minus;
-                    float stroke = e.Item.Owner?.Name == "pages_tool_panel" ? 1.55f : 1.25f;
-                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), icon, color, stroke);
+                    DrawFeedIcon(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), icon, color);
                     return;
                 }
                 string symbol = e.Item.Name == ThemeButton ? (IsDark ? "☀" : "☾") : Symbols.GetValueOrDefault(e.Item.Name);
