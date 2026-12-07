@@ -80,6 +80,7 @@ namespace sweepnet
             comm.Dock = DockStyle.Top;
             summary.Controls.Add(summaryLabel, 0, 0);
             summary.Controls.Add(comm, 0, 1);
+            summary.Controls.Add(SummaryShortcuts.Create(comm, this, layout.Padding.Horizontal), 0, 2);
             layout.Controls.Add(summary, 0, 2);
 
             minor.Text = "Minor edit".T();

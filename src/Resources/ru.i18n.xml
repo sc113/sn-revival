@@ -505,4 +505,72 @@
   <phrase><orig>Loading cancelled.</orig><new>Загрузка отменена.</new></phrase>
   <phrase><orig>Could not load the editor ranking.</orig><new>Не удалось загрузить подборку участников.</new></phrase>
   <phrase><orig>No editors found.</orig><new>Участники не найдены.</new></phrase>
+  <phrase><orig>Wikilinks</orig><new>Вики-ссылки</new></phrase>
+  <phrase><orig>internal links</orig><new>внутренние ссылки</new></phrase>
+  <phrase><orig>Layout</orig><new>Оформление</new></phrase>
+  <phrase><orig>formatting</orig><new>оформление</new></phrase>
+  <phrase><orig>Style</orig><new>Стиль</new></phrase>
+  <phrase><orig>style</orig><new>стилистика</new></phrase>
+  <phrase><orig>Spelling</orig><new>Орфография</new></phrase>
+  <phrase><orig>spelling</orig><new>орфография</new></phrase>
+  <phrase><orig>Punctuation</orig><new>Пунктуация</new></phrase>
+  <phrase><orig>punctuation</orig><new>пунктуация</new></phrase>
+  <phrase><orig>Grammar</orig><new>Грамматика</new></phrase>
+  <phrase><orig>grammar</orig><new>грамматика</new></phrase>
+  <phrase><orig>Typos</orig><new>Опечатки</new></phrase>
+  <phrase><orig>corrected typos</orig><new>исправление опечаток</new></phrase>
+  <phrase><orig>categories</orig><new>категории</new></phrase>
+  <phrase><orig>Images</orig><new>Иллюстрации</new></phrase>
+  <phrase><orig>illustrations</orig><new>иллюстрации</new></phrase>
+  <phrase><orig>Sources</orig><new>Источники</new></phrase>
+  <phrase><orig>sources</orig><new>источники</new></phrase>
+  <phrase><orig>Citation needed</orig><new>Запрос источника</new></phrase>
+  <phrase><orig>requested a source</orig><new>запрос источника</new></phrase>
+  <phrase><orig>External links</orig><new>Внешние ссылки</new></phrase>
+  <phrase><orig>external links</orig><new>внешние ссылки</new></phrase>
+  <phrase><orig>Additions</orig><new>Дополнение</new></phrase>
+  <phrase><orig>additional information</orig><new>дополнение</new></phrase>
+  <phrase><orig>Clarification</orig><new>Уточнение</new></phrase>
+  <phrase><orig>clarification</orig><new>уточнение</new></phrase>
+  <phrase><orig>Corrections</orig><new>Исправление</new></phrase>
+  <phrase><orig>corrected inaccuracies</orig><new>исправление неточностей</new></phrase>
+  <phrase><orig>Update</orig><new>Обновление</new></phrase>
+  <phrase><orig>updated information</orig><new>обновление сведений</new></phrase>
+  <phrase><orig>Terminology</orig><new>Термины</new></phrase>
+  <phrase><orig>terminology</orig><new>уточнение терминологии</new></phrase>
+  <phrase><orig>Copyedit</orig><new>Редактура</new></phrase>
+  <phrase><orig>copyediting</orig><new>редактура текста</new></phrase>
+  <phrase><orig>Vandalism</orig><new>Вандализм</new></phrase>
+  <phrase><orig>vandalism</orig><new>вандализм</new></phrase>
+  <phrase><orig>No source</orig><new>Без источника</new></phrase>
+  <phrase><orig>changes without sources</orig><new>изменения без источников</new></phrase>
+  <phrase><orig>Deletion</orig><new>Удаление текста</new></phrase>
+  <phrase><orig>unexplained removal of content</orig><new>необъяснённое удаление текста</new></phrase>
+  <phrase><orig>Incorrect</orig><new>Ошибка</new></phrase>
+  <phrase><orig>factually incorrect changes</orig><new>фактическая ошибка</new></phrase>
+  <phrase><orig>Advertising</orig><new>Реклама</new></phrase>
+  <phrase><orig>removed promotional material</orig><new>убрана реклама</new></phrase>
+  <phrase><orig>Spam</orig><new>Спам</new></phrase>
+  <phrase><orig>removed spam</orig><new>убран спам</new></phrase>
+  <phrase><orig>Neutrality</orig><new>Нейтральность</new></phrase>
+  <phrase><orig>neutrality concerns</orig><new>нарушение нейтральности</new></phrase>
+  <phrase><orig>Unconstructive</orig><new>Неконструктивно</new></phrase>
+  <phrase><orig>unconstructive changes</orig><new>неконструктивные изменения</new></phrase>
+  <phrase><orig>Duplicate</orig><new>Повтор</new></phrase>
+  <phrase><orig>duplicate content</orig><new>дублирование информации</new></phrase>
+  <phrase><orig>Broken markup</orig><new>Разметка</new></phrase>
+  <phrase><orig>the edit broke the markup</orig><new>правка нарушила разметку</new></phrase>
+  <phrase><orig>Lost sources</orig><new>Удалены источники</new></phrase>
+  <phrase><orig>restored removed sources</orig><new>восстановлены удалённые источники</new></phrase>
+  <phrase><orig>Talk page</orig><new>Обсуждение</new></phrase>
+  <phrase><orig>please discuss on the talk page</orig><new>пожалуйста, обсудите правку на странице обсуждения</new></phrase>
+  <phrase><orig>Quick summaries</orig><new>Быстрые описания</new></phrase>
+  <phrase><orig>WikiProject article</orig><new>Статья проекта</new></phrase>
+  <phrase><orig>WikiProject</orig><new>Википроект</new></phrase>
+  <phrase><orig>Show pending articles of the chosen Russian Wikipedia project.</orig><new>Показывать непроверенные правки в статьях выбранного википроекта.</new></phrase>
+  <phrase><orig>Loading WikiProjects…</orig><new>Загружаем википроекты…</new></phrase>
+  <phrase><orig>No WikiProjects with article categories were found.</orig><new>Не найдено википроектов с категориями статей.</new></phrase>
+  <phrase><orig>Could not load WikiProjects.</orig><new>Не удалось загрузить википроекты.</new></phrase>
+  <phrase><orig>Choose a WikiProject!</orig><new>Выберите википроект.</new></phrase>
+  <phrase><orig>Other namespaces</orig><new>Другие пространства имён</new></phrase>
 </dictionary>

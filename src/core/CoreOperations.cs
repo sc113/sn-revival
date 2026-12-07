@@ -28,6 +28,8 @@ namespace sweepnet
         private string continuation;
         private string feedQuery;
         private UnreviewedFeed unreviewedFeed;
+        private WikiProjectFeed wikiProjectFeed;
+        private string[] wikiProjects;
         private bool feedFinished;
         public volatile bool updating;
         public DiffCache dc;
@@ -251,6 +253,7 @@ namespace sweepnet
             continuation = null;
             feedQuery = null;
             unreviewedFeed = null;
+            wikiProjectFeed = null;
             feedFinished = false;
             updating = false;
             events.Clear();
@@ -294,9 +297,17 @@ namespace sweepnet
                     AddFromList(StreamConfig.list);
                     return true;
                 case WorkMode.DatedArticles:
+                    if (StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject && mysite.IsRussianWikipedia)
+                    {
+                        var project = wikiProjectFeed ??= new WikiProjectFeed(StreamConfig.GetOption("wiki_project"),
+                            StreamConfig.GetNamespaces(), redir, StreamConfig.GetOptionInt("max_diff"),
+                            StreamConfig.GetOptionInt("wiki_project_other_ns") == 1);
+                        UpdateFeed(token => project.Read(mysite, count_p, token), backgr, fin, thr);
+                        return true;
+                    }
                     bool onlyMarkup = StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
                     UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
-                        backgr, fin, thr, onlyMarkup ? (item, token) => MarkupAddition.IsFirstPendingChange(mysite, item, token) : null);
+                        backgr, fin, thr, onlyMarkup ? (items, token) => MarkupAddition.FindFirstPendingChanges(mysite, items, token) : null);
                     return true;
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
@@ -349,9 +360,11 @@ namespace sweepnet
             if (mode == StreamConfig.PendingDisambiguation && mysite.IsRussianWikipedia)
                 options = "&orcategory=" + MediaWikiSite.Encode("Страницы_значений_по_алфавиту");
 
-            int limit = mode == StreamConfig.PendingMarkupAddition ? Math.Min(12, count_p) : count_p;
-            return filters + "&orlimit=" + limit + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
+            return filters + "&orlimit=" + count_p + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
         }
+
+        internal string[] LoadWikiProjects(CancellationToken token) =>
+            wikiProjects ??= WikiProjectFeed.LoadNames(mysite, token);
 
         private DateTime? PendingBoundary(string filters, string direction, CancellationToken cancellation)
         {
@@ -368,7 +381,7 @@ namespace sweepnet
         }
 
         private void UpdateFeed(string module, string itemName, Func<CancellationToken, string> query,
-            bool background, bool finish, bool threaded, Func<XElement, CancellationToken, bool> include = null)
+            bool background, bool finish, bool threaded, Func<XElement[], CancellationToken, XElement[]> filter = null)
         {
             UpdateFeed(token =>
             {
@@ -388,8 +401,9 @@ namespace sweepnet
                 XElement items = response.Element("query")?.Element(module);
                 if (items == null)
                     throw new InvalidOperationException("MediaWiki did not return the requested list.");
-                XElement[] matches = include == null ? items.Elements(itemName).ToArray() :
-                    items.Elements(itemName).Where(item => include(item, token)).ToArray();
+                XElement[] matches = items.Elements(itemName).ToArray();
+                if (filter != null)
+                    matches = filter(matches, token);
                 lock (list.list)
                 {
                     token.ThrowIfCancellationRequested();

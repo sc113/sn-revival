@@ -438,6 +438,8 @@ internal static class Program
         SweepNetFixture.Run();
         TestReleaseVersion();
         TestUnreviewedFeed();
+        TestWikiProjects();
+        TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
 
@@ -582,6 +584,107 @@ internal static class Program
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
         }
+    }
+
+    private static void TestWikiProjects()
+    {
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", new WikiProjectFixture());
+        site.Discover();
+        Require(WikiProjectFeed.LoadNames(site, CancellationToken.None).SequenceEqual(["Пример"]),
+            "The project selector lists banner templates with a matching article category.");
+        var feed = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, includeOtherNamespaces: true);
+        var first = feed.Read(site, 30, CancellationToken.None);
+        var second = feed.Read(site, 30, CancellationToken.None);
+        Require(!first.Finished && second.Finished && second.Items.Length == 0 &&
+            first.Items.Select(page => (string)page.Attribute("title"))
+                .SequenceEqual(["Статья", "Файл:Изображение.jpg", "Шаблон:Пример", "Категория:Пример", "Портал:Пример"]),
+            "The project source follows talk pages to their eligible subjects, omits missing and reviewed pages and deduplicates continuations.");
+
+        var filtered = new WikiProjectFeed("Пример", "6|14", "redirects", 10).Read(site, 30, CancellationToken.None);
+        Require(filtered.Items.Select(page => (string)page.Attribute("title")).SequenceEqual(["Файл:Изображение.jpg"]) &&
+            (int)filtered.Items[0].Attribute("diff_size") == 5,
+            "Project settings still filter subject namespaces, redirect status, and change size.");
+    }
+
+    private sealed class WikiProjectFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response = q switch
+            {
+                _ when q["meta"] == "siteinfo" => "<query><general/></query>",
+                _ when q["list"] == "categorymembers" && q["cmtitle"] == "Категория:Шаблоны проектов:Баннеры" =>
+                    "<query><categorymembers><cm title='Шаблон:Статья проекта Пример'/>" +
+                    "<cm title='Шаблон:Статья проекта Без категории'/><cm title='Шаблон:Статья проекта'/></categorymembers></query>",
+                _ when q["list"] == "allcategories" && q["acprefix"] == "Статьи проекта " =>
+                    "<query><allcategories><c>Статьи проекта Пример</c><c>Статьи проекта Без баннера</c></allcategories></query>",
+                _ when q["generator"] == "categorymembers" && q["gcmcontinue"] != null =>
+                    "<query><pages><page pageid='99' ns='1' subjectid='1'/></pages></query>",
+                _ when q["generator"] == "categorymembers" && q["gcmtitle"] == "Категория:Статьи проекта Пример" &&
+                    q["inprop"] == "subjectid" => "<continue gcmcontinue='next'/><query><pages>" +
+                    "<page index='1' pageid='11' ns='1' subjectid='1'/><page index='2' pageid='12' ns='7' subjectid='2'/>" +
+                    "<page index='3' pageid='13' ns='11' subjectid='3'/><page index='4' pageid='14' ns='15' subjectid='4'/>" +
+                    "<page index='5' pageid='15' ns='101' subjectid='5'/><page index='6' pageid='16' ns='1' subjectid='6'/>" +
+                    "<page index='7' pageid='17' ns='1'/></pages></query>",
+                _ when q["prop"] == "info|flagged" && q["pageids"] == "1|2|3|4|5|6" => "<query><pages>" +
+                    Page(1, 0, "Статья") + Page(2, 6, "Файл:Изображение.jpg", "redirect=''") +
+                    Page(3, 10, "Шаблон:Пример") + Page(4, 14, "Категория:Пример") + Page(5, 100, "Портал:Пример") +
+                    "<page pageid='6' ns='0' title='Без проверенной версии' lastrevid='7'/></pages></query>",
+                _ when q["revids"] == "102" => "<query><pages><page><revisions><rev revid='102' size='95'/></revisions></page></pages></query>",
+                _ => throw new InvalidOperationException("Unexpected WikiProject query.")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
+
+        private static string Page(int id, int ns, string title, string attributes = "") =>
+            $"<page pageid='{id}' ns='{ns}' title='{title}' lastrevid='{id + 200}' length='100' {attributes}>" +
+            $"<flagged stable_revid='{id + 100}'/></page>";
+    }
+
+    private static void TestBatchMarkup()
+    {
+        var fixture = new BatchMarkupFixture();
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
+        site.Discover();
+        var candidates = new[] { Candidate(1, 10, 11), Candidate(2, 20, 21), Candidate(3, 30, 35), Candidate(4, 40, 41) };
+        var matches = MarkupAddition.FindFirstPendingChanges(site, candidates, CancellationToken.None);
+        Require(matches.SequenceEqual([candidates[0], candidates[2], candidates[3]]) &&
+            fixture.ApiCalls == 3, "The filter batches single changes and still checks the first revision in a longer history.");
+
+        static XElement Candidate(int page, int stable, int latest) =>
+            new("p", new XAttribute("pageid", page), new XAttribute("stable_revid", stable), new XAttribute("revid", latest));
+    }
+
+    private sealed class BatchMarkupFixture : HttpMessageHandler
+    {
+        public int ApiCalls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (q["meta"] != "siteinfo")
+                Interlocked.Increment(ref ApiCalls);
+            string response = q switch
+            {
+                _ when q["meta"] == "siteinfo" =>
+                    "<query><general/><namespaces><ns id='6'>File</ns></namespaces></query>",
+                _ when q["revids"] == "11|21|35|41" && q["rvprop"] == "ids" =>
+                    Revisions("<rev revid='11' parentid='10'/><rev revid='21' parentid='20'/><rev revid='35' parentid='34'/><rev revid='41' parentid='40'/>"),
+                _ when q["revids"] == "10|11|20|21|40|41" => Revisions(
+                    Revision(10, 9, "Lead") + Revision(11, 10, "Lead {{example}}") +
+                    Revision(20, 19, "Lead") + Revision(21, 20, "Changed") +
+                    Revision(40, 39, "Lead") + Revision(41, 40, "Lead\n[[File:Example.jpg]]")),
+                _ when q["pageids"] == "3" && q["rvstartid"] == "30" =>
+                    Revisions(Revision(30, 29, "Lead") + Revision(31, 30, "Lead {{example}}")),
+                _ => throw new InvalidOperationException("Unexpected markup-filter query.")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
+
+        private static string Revisions(string rows) => "<query><pages><page><revisions>" + rows + "</revisions></page></pages></query>";
+        private static string Revision(int id, int parent, string text) =>
+            $"<rev revid='{id}' parentid='{parent}'><slots><slot role='main' contentmodel='wikitext'>{text}</slot></slots></rev>";
     }
 
     private static void TestContributionRankings()
@@ -732,6 +835,38 @@ internal static class Program
                 dialog.Close();
         });
         Require(dialog.ShowDialog(owner) == DialogResult.Cancel && handled, $"{dialog.Text} closes with Escape");
+    }
+
+    private static void TestProjectPicker()
+    {
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", new WikiProjectFixture());
+        site.Discover();
+        using var stream = new StreamConf(true, new CoreOperations { mysite = site });
+        stream.ShowInTaskbar = false;
+        stream.Opacity = 0;
+        Exception failure = null;
+        stream.Shown += async (_, _) =>
+        {
+            try
+            {
+                Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.DatedArticles;
+                Field<Dictionary<int, RadioButton>>(stream, "pendingChoices")[StreamConfig.PendingWikiProject].PerformClick();
+                var picker = Field<ComboBox>(stream, "wikiProject");
+                for (int attempt = 0; attempt < 160 && !picker.Enabled; attempt++)
+                    await Task.Delay(20);
+                var other = Field<CheckBox>(stream, "otherProjectNamespaces");
+                Require(picker.Visible && picker.Enabled && (string)picker.SelectedItem == "Пример" && other.Visible && other.Checked,
+                    "Selecting the WikiProject source loads its projects and includes other namespaces.");
+                typeof(StreamConf).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stream, null);
+            }
+            catch (Exception error) { failure = error; stream.Close(); }
+        };
+        DialogResult result = stream.ShowDialog();
+        if (failure != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        Require(result == DialogResult.OK && StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject &&
+            StreamConfig.GetOption("wiki_project") == "Пример", "Starting the feed saves the selected project.");
+        StreamConfig.LoadDefault();
     }
 
     private static void TestContributionLayout()
@@ -907,6 +1042,7 @@ internal static class Program
         }
 
         i18n.LoadLanguage("ru");
+        TestProjectPicker();
         TestContributionLayout();
         using (var stream = new StreamConf())
         {
@@ -1092,8 +1228,8 @@ internal static class Program
                     PrepareWindow(stream);
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
                     var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
-                    Require(pendingChoices.Count == 8 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
-                        "Russian Wikipedia has eight pending-review choices grouped in three rows.");
+                    Require(pendingChoices.Count == 9 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
+                        "Russian Wikipedia has nine pending-review choices grouped in three sections.");
                     var sourceHints = Field<ToolTip>(stream, "sourceHints");
                     Require(pendingChoices.Values.All(button => sourceHints.GetToolTip(button).Length > 0) &&
                         pendingChoices.Values.GroupBy(button => button.Parent).All(group =>
@@ -1197,6 +1333,11 @@ internal static class Program
         }
         Require(save.Enabled && !source.ReadOnly && source.Text == "Original" && editor.Text.Contains("Undo fixture"),
             "The editor displays the opened page and enables editing after the API request.");
+        var quick = summary.Parent.Controls.OfType<FlowLayoutPanel>().Single();
+        summary.Text = "Ручной комментарий";
+        quick.Controls.OfType<Button>().Single(button => button.Text == "Орфография").PerformClick();
+        Require(quick.Controls.Count == 18 && summary.Text == "Ручной комментарий, орфография",
+            "The editing presets append their descriptions without overwriting the user's text.");
         source.Text = "First\nSecond";
         Field<TextBox>(editor, "textBox1").Text = "2";
         typeof(Editor).GetMethod("GoToLine", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(editor, [editor, EventArgs.Empty]);
@@ -1205,7 +1346,9 @@ internal static class Program
         var wrapped = lineNumbers.VisibleLines().ToArray();
         Require(wrapped.Select(line => line.Number).SequenceEqual([1, 2, 3]) &&
             wrapped[1].Y - wrapped[0].Y >= 2 * source.Font.Height,
-            "Line numbers include trailing blank lines and skip wrapped continuations.");
+            $"Line numbers include trailing blank lines and skip wrapped continuations. " +
+                $"Editor {editor.ClientSize}, text {source.Size}, presets {quick.Size}, " +
+                $"rows {string.Join(", ", ((TableLayoutPanel)editor.Controls[0]).GetRowHeights())}, lines {string.Join(", ", wrapped)}.");
         source.Text = string.Join('\n', Enumerable.Range(1, 150).Select(number => $"Line {number}"));
         Field<TextBox>(editor, "textBox1").Text = "140";
         typeof(Editor).GetMethod("GoToLine", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(editor, [editor, EventArgs.Empty]);
@@ -1229,9 +1372,11 @@ internal static class Program
                 $"The editor actions share an aligned row at {editor.Size}: {minorBounds}, {reviewBounds}, {saveBounds}, {closeBounds}.");
             Rectangle sourceBounds = source.RectangleToScreen(source.ClientRectangle);
             Rectangle summaryBounds = summary.RectangleToScreen(summary.ClientRectangle);
+            Rectangle quickBounds = quick.RectangleToScreen(quick.ClientRectangle);
             Require(lineNumbers.Right == source.Left && lineNumbers.Height == source.Height &&
                 sourceBounds.Top < sourceBounds.Bottom && sourceBounds.Bottom < summaryBounds.Top &&
-                summaryBounds.Bottom <= minorBounds.Top && summaryBounds.Width >= sourceBounds.Width,
+                summaryBounds.Bottom <= quickBounds.Top && quickBounds.Bottom <= minorBounds.Top && summaryBounds.Width >= sourceBounds.Width &&
+                quick.Controls.OfType<Button>().All(button => button.Right <= quick.ClientSize.Width),
                 "The editing area, summary and actions stay separate at both sizes.");
         }
 
@@ -1459,13 +1604,16 @@ internal static class Program
                 ((Button)dialog.AcceptButton).Enabled && dialog.ClientSize.Width >= dialog.LogicalToDeviceUnits(520);
             dimensions = $"DPI {dialog.DeviceDpi}, client {dialog.ClientSize}, field {field.Size}, initial '{field.Text}'";
             field.Text = "Проверка\r\nкомментария";
+            var quick = field.Parent.Controls.OfType<FlowLayoutPanel>().Single(row => row.AccessibleName == "Быстрые описания");
+            quick.Controls.OfType<Button>().Single(button => button.Text == "Без источника").PerformClick();
+            multilineLayout &= quick.Controls.Count == 12 && quick.Bottom < ((Control)dialog.AcceptButton).Parent.Top;
             dialog.DialogResult = DialogResult.OK;
         };
         submit.Start();
         form.DoCancelInArticle();
         bool received = fixture.Summary.Task.Wait(TimeSpan.FromSeconds(5));
         Require(received && multilineLayout &&
-            fixture.Summary.Task.Result == "Возвращение к версии 91: Проверка комментария",
+            fixture.Summary.Task.Result == "Возвращение к версии 91: Проверка комментария, изменения без источников",
             $"The undo dialog sends the typed summary with a separate change tag. Layout: {dimensions}. " +
             $"Summary: {(received ? fixture.Summary.Task.Result : "(no request)")}");
         Require(fixture.Reviewed.Task.Wait(TimeSpan.FromSeconds(5)) && fixture.Reviewed.Task.Result,

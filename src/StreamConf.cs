@@ -4,6 +4,8 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace sweepnet
@@ -19,6 +21,11 @@ namespace sweepnet
         private readonly ComboBox direction = Choice();
         private readonly TextBox pendingDate = new();
         private readonly TextBox category = new();
+        private readonly ComboBox wikiProject = Choice();
+        private readonly Label wikiProjectStatus = Label("");
+        private readonly CoreOperations connection;
+        private readonly CancellationTokenSource projectLookupCancellation = new();
+        private bool loadingWikiProjects;
         private readonly TextBox startPage = new();
         private readonly TextBox contributor = new();
         private readonly ContributionPicker contributorPicker;
@@ -28,6 +35,7 @@ namespace sweepnet
         {
             Check("Main namespace"), Check("Files"), Check("Templates"), Check("Categories")
         };
+        private readonly CheckBox otherProjectNamespaces = Check("Other namespaces");
         private static readonly string[] NamespaceIds = { "0", "6", "10", "14" };
         private readonly CheckBox articles = Check("Regular pages");
         private readonly CheckBox redirects = Check("Redirects");
@@ -38,6 +46,7 @@ namespace sweepnet
 
         private readonly TableLayoutPanel pendingDateField;
         private readonly TableLayoutPanel categoryField;
+        private readonly TableLayoutPanel wikiProjectField;
         private readonly TableLayoutPanel startPageField;
         private readonly TableLayoutPanel contributionDateField;
         private readonly TableLayoutPanel pageTypes;
@@ -50,6 +59,7 @@ namespace sweepnet
 
         internal StreamConf(bool hasDisambiguation, CoreOperations connection)
         {
+            this.connection = connection;
             SuspendLayout();
             Text = "Stream configuration".T();
             StartPosition = FormStartPosition.CenterParent;
@@ -105,12 +115,22 @@ namespace sweepnet
                 (5, "From a category", "Show only pending pages in the specified category.")
             };
             if (hasDisambiguation)
+            {
                 subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages", "Show pending disambiguation pages from the alphabetical category."));
+                subsets.Add((StreamConfig.PendingWikiProject, "WikiProject article", "Show pending articles of the chosen Russian Wikipedia project."));
+            }
             var pagesGroup = PendingGroup("Page selection", subsets.ToArray());
             pendingBody.Controls.Add(pagesGroup);
             categoryField = Field("Category name", category, "Enter the name without the category prefix.");
             categoryField.Margin = new Padding(0, 5, 0, 0);
             pagesGroup.Controls.Add(categoryField);
+            wikiProjectField = Field("WikiProject", wikiProject);
+            wikiProjectField.Margin = new Padding(0, 5, 0, 0);
+            wikiProjectStatus.ForeColor = DesktopTheme.Muted;
+            wikiProjectStatus.Visible = false;
+            wikiProjectField.Controls.Add(wikiProjectStatus);
+            wikiProject.Enabled = false;
+            pagesGroup.Controls.Add(wikiProjectField);
 
             var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Only adds a template, category or file",
                 "Show pages where the first unreviewed edit added exactly one template, category or file without other changes."));
@@ -196,6 +216,7 @@ namespace sweepnet
             for (int i = 0; i < namespaces.Length; i++)
                 namespaceGrid.Controls.Add(namespaces[i], i % 2, i / 2);
             namespaceGroup.Controls.Add(namespaceGrid);
+            namespaceGroup.Controls.Add(otherProjectNamespaces);
             filters.Controls.Add(namespaceGroup);
 
             pageTypes = Group("Page types", articles, redirects);
@@ -224,7 +245,7 @@ namespace sweepnet
 
             LoadConfig();
             modes.SelectedIndexChanged += (_, _) => { UpdateFields(); ApplyModeMinimumSize(); };
-            Shown += (_, _) => { ApplyModeMinimumSize(); contributorPicker.ShowChips(); };
+            Shown += (_, _) => { ApplyModeMinimumSize(); contributorPicker.ShowChips(); LoadWikiProjects(); };
             unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
@@ -310,8 +331,12 @@ namespace sweepnet
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && !IsDisposed)
+            {
+                projectLookupCancellation.Cancel();
+                projectLookupCancellation.Dispose();
                 sourceHints.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -405,6 +430,7 @@ namespace sweepnet
             SelectPendingSource(pendingChoices.ContainsKey(savedPendingSource) ? savedPendingSource : 0);
             pendingDate.Text = StreamConfig.GetStart_1();
             category.Text = StreamConfig.GetParamCategory();
+            otherProjectNamespaces.Checked = StreamConfig.GetOptionInt("wiki_project_other_ns") == 1;
             unreviewed.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_2(), 0, unreviewed.Items.Count - 1);
             startPage.Text = StreamConfig.GetStart_2();
             pages.Lines = StreamConfig.list.ToArray();
@@ -417,6 +443,8 @@ namespace sweepnet
         {
             pendingDateField.Visible = pendingSource == 2;
             categoryField.Visible = pendingSource == 5;
+            wikiProjectField.Visible = pendingSource == StreamConfig.PendingWikiProject;
+            otherProjectNamespaces.Visible = Mode == WorkMode.DatedArticles && pendingSource == StreamConfig.PendingWikiProject;
             startPageField.Visible = unreviewed.SelectedIndex == 1;
             contributionDateField.Visible = contribution.SelectedIndex == 1;
 
@@ -426,13 +454,49 @@ namespace sweepnet
                 (Mode == WorkMode.DatedArticles && pendingSource is
                     2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation);
             error.Visible = false;
+            LoadWikiProjects();
+        }
+
+        private async void LoadWikiProjects()
+        {
+            if (!IsHandleCreated || Mode != WorkMode.DatedArticles || pendingSource != StreamConfig.PendingWikiProject ||
+                connection == null || loadingWikiProjects || wikiProject.Items.Count > 0)
+                return;
+            loadingWikiProjects = true;
+            CancellationToken token = projectLookupCancellation.Token;
+            wikiProjectStatus.Text = "Loading WikiProjects…".T();
+            wikiProjectStatus.Visible = true;
+            try
+            {
+                string[] projects = await Task.Run(() => connection.LoadWikiProjects(token), token);
+                if (token.IsCancellationRequested)
+                    return;
+                wikiProject.Items.AddRange(projects);
+                wikiProject.Enabled = projects.Length > 0;
+                if (wikiProject.Enabled)
+                {
+                    int saved = wikiProject.Items.IndexOf(StreamConfig.GetOption("wiki_project"));
+                    wikiProject.SelectedIndex = Math.Max(0, saved);
+                    wikiProjectStatus.Visible = false;
+                }
+                else
+                    wikiProjectStatus.Text = "No WikiProjects with article categories were found.".T();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                if (!token.IsCancellationRequested)
+                    wikiProjectStatus.Text = "Could not load WikiProjects.".T() + " " + error.Message;
+            }
+            finally { loadingWikiProjects = false; }
         }
 
         private void Apply()
         {
             string[] desiredNamespaces = NamespaceIds.Where((_, i) => namespaces[i].Checked).ToArray();
             string[] pageTitles = pages.Lines.Select(line => line.Trim()).Where(line => line.Length > 0).ToArray();
-            if (desiredNamespaces.Length == 0) { ShowError("Choose at least one namespace!"); return; }
+            if (desiredNamespaces.Length == 0 && !(otherProjectNamespaces.Visible && otherProjectNamespaces.Checked))
+            { ShowError("Choose at least one namespace!"); return; }
             if (Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles && !articles.Checked && !redirects.Checked)
             { ShowError("Choose at least one page type!"); return; }
             if (!int.TryParse(maxDiff.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int diffLimit) ||
@@ -448,6 +512,13 @@ namespace sweepnet
                     { ShowError("Incorrect date!", pendingDate); return; }
                     if (pendingSource == 5 && InvalidName(category.Text))
                     { ShowError("Incorrect category!", category); return; }
+                    if (pendingSource == StreamConfig.PendingWikiProject)
+                    {
+                        if (wikiProject.SelectedItem is not string project)
+                        { ShowError("Choose a WikiProject!", wikiProject); return; }
+                        StreamConfig.SetOption("wiki_project", project);
+                        StreamConfig.SetOption("wiki_project_other_ns", otherProjectNamespaces.Checked ? 1 : 0);
+                    }
                     StreamConfig.SetOption("smode_1", pendingSource);
                     StreamConfig.SetOption("start_1", pendingDate.Text.Trim());
                     StreamConfig.SetOption("category", category.Text.Trim());

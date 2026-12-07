@@ -505,4 +505,72 @@
   <phrase><orig>Loading cancelled.</orig><new>Завантаження скасовано.</new></phrase>
   <phrase><orig>Could not load the editor ranking.</orig><new>Не вдалося завантажити добірку учасників.</new></phrase>
   <phrase><orig>No editors found.</orig><new>Учасників не знайдено.</new></phrase>
+  <phrase><orig>Wikilinks</orig><new>Вікіпосилання</new></phrase>
+  <phrase><orig>internal links</orig><new>внутрішні посилання</new></phrase>
+  <phrase><orig>Layout</orig><new>Оформлення</new></phrase>
+  <phrase><orig>formatting</orig><new>оформлення</new></phrase>
+  <phrase><orig>Style</orig><new>Стиль</new></phrase>
+  <phrase><orig>style</orig><new>стилістика</new></phrase>
+  <phrase><orig>Spelling</orig><new>Орфографія</new></phrase>
+  <phrase><orig>spelling</orig><new>орфографія</new></phrase>
+  <phrase><orig>Punctuation</orig><new>Пунктуація</new></phrase>
+  <phrase><orig>punctuation</orig><new>пунктуація</new></phrase>
+  <phrase><orig>Grammar</orig><new>Граматика</new></phrase>
+  <phrase><orig>grammar</orig><new>граматика</new></phrase>
+  <phrase><orig>Typos</orig><new>Одруки</new></phrase>
+  <phrase><orig>corrected typos</orig><new>виправлення одруків</new></phrase>
+  <phrase><orig>categories</orig><new>категорії</new></phrase>
+  <phrase><orig>Images</orig><new>Ілюстрації</new></phrase>
+  <phrase><orig>illustrations</orig><new>ілюстрації</new></phrase>
+  <phrase><orig>Sources</orig><new>Джерела</new></phrase>
+  <phrase><orig>sources</orig><new>джерела</new></phrase>
+  <phrase><orig>Citation needed</orig><new>Запит джерела</new></phrase>
+  <phrase><orig>requested a source</orig><new>запит джерела</new></phrase>
+  <phrase><orig>External links</orig><new>Зовнішні посилання</new></phrase>
+  <phrase><orig>external links</orig><new>зовнішні посилання</new></phrase>
+  <phrase><orig>Additions</orig><new>Доповнення</new></phrase>
+  <phrase><orig>additional information</orig><new>доповнення</new></phrase>
+  <phrase><orig>Clarification</orig><new>Уточнення</new></phrase>
+  <phrase><orig>clarification</orig><new>уточнення</new></phrase>
+  <phrase><orig>Corrections</orig><new>Виправлення</new></phrase>
+  <phrase><orig>corrected inaccuracies</orig><new>виправлення неточностей</new></phrase>
+  <phrase><orig>Update</orig><new>Оновлення</new></phrase>
+  <phrase><orig>updated information</orig><new>оновлення відомостей</new></phrase>
+  <phrase><orig>Terminology</orig><new>Терміни</new></phrase>
+  <phrase><orig>terminology</orig><new>уточнення термінології</new></phrase>
+  <phrase><orig>Copyedit</orig><new>Редагування</new></phrase>
+  <phrase><orig>copyediting</orig><new>редагування тексту</new></phrase>
+  <phrase><orig>Vandalism</orig><new>Вандалізм</new></phrase>
+  <phrase><orig>vandalism</orig><new>вандалізм</new></phrase>
+  <phrase><orig>No source</orig><new>Без джерела</new></phrase>
+  <phrase><orig>changes without sources</orig><new>зміни без джерел</new></phrase>
+  <phrase><orig>Deletion</orig><new>Вилучення тексту</new></phrase>
+  <phrase><orig>unexplained removal of content</orig><new>непояснене вилучення тексту</new></phrase>
+  <phrase><orig>Incorrect</orig><new>Помилка</new></phrase>
+  <phrase><orig>factually incorrect changes</orig><new>фактична помилка</new></phrase>
+  <phrase><orig>Advertising</orig><new>Реклама</new></phrase>
+  <phrase><orig>removed promotional material</orig><new>прибрано рекламу</new></phrase>
+  <phrase><orig>Spam</orig><new>Спам</new></phrase>
+  <phrase><orig>removed spam</orig><new>прибрано спам</new></phrase>
+  <phrase><orig>Neutrality</orig><new>Нейтральність</new></phrase>
+  <phrase><orig>neutrality concerns</orig><new>порушення нейтральності</new></phrase>
+  <phrase><orig>Unconstructive</orig><new>Неконструктивно</new></phrase>
+  <phrase><orig>unconstructive changes</orig><new>неконструктивні зміни</new></phrase>
+  <phrase><orig>Duplicate</orig><new>Повтор</new></phrase>
+  <phrase><orig>duplicate content</orig><new>дублювання інформації</new></phrase>
+  <phrase><orig>Broken markup</orig><new>Розмітка</new></phrase>
+  <phrase><orig>the edit broke the markup</orig><new>редагування пошкодило розмітку</new></phrase>
+  <phrase><orig>Lost sources</orig><new>Вилучені джерела</new></phrase>
+  <phrase><orig>restored removed sources</orig><new>відновлено вилучені джерела</new></phrase>
+  <phrase><orig>Talk page</orig><new>Обговорення</new></phrase>
+  <phrase><orig>please discuss on the talk page</orig><new>будь ласка, обговоріть зміни на сторінці обговорення</new></phrase>
+  <phrase><orig>Quick summaries</orig><new>Швидкі описи</new></phrase>
+  <phrase><orig>WikiProject article</orig><new>Стаття проєкту</new></phrase>
+  <phrase><orig>WikiProject</orig><new>Вікіпроєкт</new></phrase>
+  <phrase><orig>Show pending articles of the chosen Russian Wikipedia project.</orig><new>Показувати неперевірені зміни у статтях вибраного вікіпроєкту.</new></phrase>
+  <phrase><orig>Loading WikiProjects…</orig><new>Завантажуємо вікіпроєкти…</new></phrase>
+  <phrase><orig>No WikiProjects with article categories were found.</orig><new>Вікіпроєктів із категоріями статей не знайдено.</new></phrase>
+  <phrase><orig>Could not load WikiProjects.</orig><new>Не вдалося завантажити вікіпроєкти.</new></phrase>
+  <phrase><orig>Choose a WikiProject!</orig><new>Виберіть вікіпроєкт.</new></phrase>
+  <phrase><orig>Other namespaces</orig><new>Інші простори назв</new></phrase>
 </dictionary>

@@ -14,7 +14,7 @@ namespace sweepnet
         }
 
         private TextInputForm(string title, string defaultText, string prompt, string action, string placeholder,
-            bool multiline = false, bool allowEmpty = false)
+            bool multiline = false, bool allowEmpty = false, bool undo = false)
         {
             InitializeComponent();
             Icon = AppIdentity.Icon;
@@ -56,6 +56,8 @@ namespace sweepnet
                 textBox1.Height = LogicalToDeviceUnits(105);
             }
             fields.Controls.Add(textBox1);
+            if (multiline)
+                fields.Controls.Add(SummaryShortcuts.Create(textBox1, this, fields.Padding.Horizontal, undo));
 
             button1.Text = action;
             button1.DialogResult = DialogResult.OK;
@@ -106,6 +108,6 @@ namespace sweepnet
 
         internal static TextInputForm ForUndo(long baseRevision) => new("Undo the edit".T(), "",
             CoreOperations.FormatUndoSummary(baseRevision), "Undo the edit".T(),
-            "Optional reason".T(), multiline: true, allowEmpty: true);
+            "Optional reason".T(), multiline: true, allowEmpty: true, undo: true);
     }
 }

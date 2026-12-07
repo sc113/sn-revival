@@ -29,6 +29,8 @@ namespace sweepnet
             h["smode_1"] = "0";//подрежим
             h["start_1"] = "";//стартовый timestamp
             h["category"] = "";//название категории
+            h["wiki_project"] = "";
+            h["wiki_project_other_ns"] = "1";
 
             //mode 2
             h["smode_2"] = "0";//подрежим
@@ -204,6 +206,7 @@ namespace sweepnet
 
         internal const int PendingMarkupAddition = 6;
         internal const int PendingDisambiguation = 7;
+        internal const int PendingWikiProject = 8;
 
         public static int GetSubmode_1()
         {

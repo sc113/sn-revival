@@ -1,12 +1,55 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Xml.Linq;
 
 namespace sweepnet
 {
     internal static class MarkupAddition
     {
+        internal static XElement[] FindFirstPendingChanges(MediaWikiSite site, XElement[] pages, CancellationToken cancellation)
+        {
+            var candidates = pages.Select((page, index) => (Page: page, Index: index,
+                Stable: (long?)page.Attribute("stable_revid") ?? 0, Current: (long?)page.Attribute("revid") ?? 0))
+                .Where(candidate => candidate.Stable > 0 && candidate.Current > 0 && candidate.Current != candidate.Stable).ToArray();
+            if (candidates.Length == 0)
+                return [];
+
+            var parents = ByRevision(site, candidates.Select(candidate => candidate.Current), "rvprop=ids", cancellation);
+            var byLength = candidates.ToLookup(candidate =>
+                (long?)parents.GetValueOrDefault(candidate.Current)?.Attribute("parentid") == candidate.Stable);
+            var accepted = new bool[pages.Length];
+            foreach (var batch in byLength[true].Chunk(8))
+            {
+                var texts = ByRevision(site, batch.SelectMany(candidate => new[] { candidate.Stable, candidate.Current }),
+                    "rvprop=ids|content|contentmodel&rvslots=main", cancellation);
+                foreach (var candidate in batch)
+                    accepted[candidate.Index] = Matches(site, texts.GetValueOrDefault(candidate.Stable), texts.GetValueOrDefault(candidate.Current));
+            }
+
+            Parallel.ForEach(byLength[false], new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = cancellation },
+                candidate => accepted[candidate.Index] = IsFirstPendingChange(site, candidate.Page, cancellation));
+
+            return pages.Where((_, index) => accepted[index]).ToArray();
+        }
+
+        private static Dictionary<long, XElement> ByRevision(MediaWikiSite site, IEnumerable<long> ids, string query,
+            CancellationToken cancellation)
+        {
+            var revisions = new Dictionary<long, XElement>();
+            foreach (long[] chunk in ids.Distinct().Chunk(50))
+            {
+                var batch = site.Query("action=query&prop=revisions&" + query + "&revids=" +
+                    string.Join("|", chunk.Select(MediaWikiSite.Number)), cancellation).Descendants("rev");
+                foreach (XElement revision in batch)
+                    if ((long?)revision.Attribute("revid") is long id)
+                        revisions[id] = revision;
+            }
+            return revisions;
+        }
+
         internal static bool IsFirstPendingChange(MediaWikiSite site, XElement page, CancellationToken cancellation)
         {
             long pageId = (long?)page.Attribute("pageid") ?? 0;
@@ -22,14 +65,19 @@ namespace sweepnet
                 (long?)revisions[1].Attribute("parentid") != stable)
                 return false;
 
-            string before = ReadText(revisions[0]);
-            string after = ReadText(revisions[1]);
+            return Matches(site, revisions[0], revisions[1]);
+        }
+
+        private static bool Matches(MediaWikiSite site, XElement baseline, XElement first)
+        {
+            string before = ReadText(baseline);
+            string after = ReadText(first);
             return before != null && after != null && IsOnlyChange(site, before, after);
         }
 
         private static string ReadText(XElement revision)
         {
-            XElement slot = revision.Element("slots")?.Elements("slot")
+            XElement slot = revision?.Element("slots")?.Elements("slot")
                 .FirstOrDefault(item => (string)item.Attribute("role") == "main");
             return slot != null && revision.Attribute("texthidden") == null && slot.Attribute("texthidden") == null &&
                 ((string)slot.Attribute("contentmodel") is null or "wikitext") ? slot.Value : null;
