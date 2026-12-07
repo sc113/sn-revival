@@ -411,6 +411,7 @@ namespace sweepnet
         private readonly FeedListBox control;
         private bool updating;
         private Element currentArticle;
+        private bool firstVisitToCurrent;
 
         public WorkList(FeedListBox control) => this.control = control;
 
@@ -442,7 +443,9 @@ namespace sweepnet
             var oldRows = control.Rows;
             int oldTop = control.TopIndex;
             int visibleRows = Math.Max(1, control.ClientSize.Height / control.ItemHeight);
-            bool switched = current != null && currentArticle != null && current != currentArticle;
+            bool switched = current != null && current != currentArticle;
+            bool revisiting = switched && oldRows.Any(row => row.Article == current && row.State.Visited);
+            bool movePrevious = switched && firstVisitToCurrent && !revisiting;
             int clickedIndex = -1;
             var next = new List<FeedRow>(candidates.Count);
             var changed = new HashSet<int>();
@@ -456,7 +459,7 @@ namespace sweepnet
                 if (!candidates.Remove(row.Article, out FeedState state))
                     continue;
                 bool dirty = row.Update(state, now);
-                if (switched && row.Article == currentArticle)
+                if (movePrevious && row.Article == currentArticle)
                     previous = row;
                 else
                 {
@@ -500,7 +503,11 @@ namespace sweepnet
                     control.SetRows(next.ToArray());
                 if (control.SelectedIndex != selected)
                     control.SelectedIndex = selected;
-                currentArticle = current ?? currentArticle;
+                if (switched)
+                {
+                    currentArticle = current;
+                    firstVisitToCurrent = !revisiting;
+                }
                 if (next.Count > 0)
                 {
                     top = Math.Clamp(top, 0, next.Count - 1);
@@ -526,6 +533,7 @@ namespace sweepnet
             try
             {
                 currentArticle = null;
+                firstVisitToCurrent = false;
                 control.SetRows([]);
             }
             finally

@@ -573,18 +573,29 @@ namespace sweepnet
 
             var buttons = viewTools.Items.OfType<ToolStripButton>().ToArray();
             int normalWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
+            Size displaySize = viewTools.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
+            var displayButtons = buttons.Where(button => button.Name is DesktopTheme.ThemeButton or DesktopTheme.SidebarButton).ToArray();
+            int commandCount = buttons.Length - displayButtons.Length;
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
                 viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth) +
-                viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth);
+                viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth) +
+                displayButtons.Length * displaySize.Width;
             int available = viewTools.ClientSize.Width - overhead;
-            bool showCaptions = available >= buttons.Length * normalWidth +
+            bool showCaptions = available >= commandCount * normalWidth +
                 CommandWidth(articleCaption) + CommandWidth(infoCaption) + CommandWidth(browserCaption);
-            int buttonWidth = Math.Clamp(available / buttons.Length, 1, normalWidth);
+            int buttonWidth = Math.Clamp(available / Math.Max(1, commandCount), 1, normalWidth);
             viewTools.SuspendLayout();
             if (!SystemInformation.HighContrast)
+            {
                 foreach (ToolStripButton button in buttons)
-                    if (button.Width != buttonWidth)
+                    if (displayButtons.Contains(button))
+                    {
+                        if (button.Size != displaySize)
+                            button.Size = displaySize;
+                    }
+                    else if (button.Width != buttonWidth)
                         button.Width = buttonWidth;
+            }
             articleCaption.Available = infoCaption.Available = browserCaption.Available = showCaptions;
             viewTools.ResumeLayout(performLayout: true);
         }
@@ -673,7 +684,7 @@ namespace sweepnet
 
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
                     foreach (var button in diffViewButtons.Items.OfType<ToolStripButton>())
-                        button.Size = row.LogicalToDeviceUnits(new Size(30, 30));
+                        button.Size = row.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
                     int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
                         diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);
                     int available = actions.Left + pages_tool_panel.Left - row.LogicalToDeviceUnits(8);
@@ -842,10 +853,14 @@ namespace sweepnet
 
         private void UpdateFeedMinimumWidth()
         {
-            Size size = LogicalToDeviceUnits(FeedButtonSize);
-            foreach (Control button in control_box.Controls)
-                if (button is ButtonBase && button.Size != size)
+            Size actionSize = LogicalToDeviceUnits(FeedButtonSize);
+            Size displaySize = LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
+            foreach (ButtonBase button in control_box.Controls.OfType<ButtonBase>())
+            {
+                Size size = button is FeedOptionButton ? displaySize : actionSize;
+                if (button.Size != size)
                     button.Size = size;
+            }
             Control[] controls = [feedSettings, feedRestart, reload, pause, feedAgeVisibility, feedSizeVisibility];
             int feedWidth = feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal);
             int diffWidth = LogicalToDeviceUnits(192);
@@ -864,7 +879,7 @@ namespace sweepnet
         {
             var toggle = new FeedOptionButton(icon)
             {
-                Appearance = Appearance.Button, Size = FeedButtonSize,
+                Appearance = Appearance.Button, Size = DesktopTheme.DisplayButtonSize, Anchor = AnchorStyles.Left,
                 Margin = new Padding(2, 0, 2, 0), Checked = Options.GetOptionInt(option) != 0
             };
             toggle.CheckedChanged += (_, _) =>

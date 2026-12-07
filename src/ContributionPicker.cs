@@ -197,7 +197,6 @@ namespace sweepnet
             foreach (Button button in rankingButtons)
                 button.Enabled = false;
             section.BeginLoading();
-            section.ShowStatus("Loading editor ranking…".T());
             var progress = new Progress<int>(count =>
             {
                 if (request == operation && !IsDisposed)
@@ -337,9 +336,10 @@ namespace sweepnet
                     Heading.FlatAppearance.MouseOverBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.VisualAccent, .16f);
                 }
                 Actions.Margin = new Padding(8, 0, 0, 5);
-                Cancel.Visible = Status.Visible = false;
+                Cancel.Visible = false;
                 Info = DialogLayout.ActionRow(AnchorStyles.Left, Status, Cancel);
-                Info.Margin = new Padding(8, 0, 0, 0);
+                Info.Margin = new Padding(8, 2, 0, 7);
+                Info.Visible = false;
                 Results.AccessibleName = this.title;
                 Heading.Click += (_, _) =>
                 {
@@ -352,10 +352,11 @@ namespace sweepnet
             }
 
             internal int ReservedHeight => Heading.Height + Heading.Margin.Vertical + Actions.Margin.Vertical +
-                Actions.GetPreferredSize(Size.Empty).Height + Info.GetPreferredSize(Size.Empty).Height;
+                Actions.GetPreferredSize(Size.Empty).Height +
+                (Info.Visible ? Info.GetPreferredSize(Size.Empty).Height + Info.Margin.Vertical : 0);
 
             internal int PreferredResultHeight => resultsExpanded
-                ? Math.Min(6, Results.Items.Count) * Results.ItemHeight + Results.LogicalToDeviceUnits(2) + Results.Margin.Vertical
+                ? Results.Items.Count * Results.ItemHeight + Results.LogicalToDeviceUnits(2) + Results.Margin.Vertical
                 : 0;
 
             internal void FitResults(int space)
@@ -381,6 +382,7 @@ namespace sweepnet
                 Results.Items.Clear();
                 resultsExpanded = false;
                 Cancel.Visible = true;
+                ShowStatus("Loading editor ranking…".T());
                 UpdateResults();
             }
 
@@ -393,9 +395,9 @@ namespace sweepnet
             internal void ShowStatus(string message)
             {
                 Status.Text = message;
-                if (!Status.Visible)
+                if (!Info.Visible)
                 {
-                    Status.Visible = true;
+                    Info.Visible = true;
                     ContentsChanged?.Invoke();
                 }
             }
@@ -412,7 +414,7 @@ namespace sweepnet
                 if (ranking.Length == 0)
                     ShowStatus("No editors found.".T());
                 else
-                    Status.Visible = false;
+                    Info.Visible = false;
                 UpdateResults();
             }
         }

@@ -26,6 +26,7 @@ namespace sweepnet
         private readonly CoreOperations connection;
         private readonly CancellationTokenSource projectLookupCancellation = new();
         private bool loadingWikiProjects;
+        private bool contributionSized;
         private readonly TextBox startPage = new();
         private readonly TextBox contributor = new();
         private readonly ContributionPicker contributorPicker;
@@ -256,8 +257,22 @@ namespace sweepnet
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
 
-        private void ApplyModeMinimumSize() =>
-            MinimumSize = LogicalToDeviceUnits(new Size(750, Mode == WorkMode.Contribution ? 550 : 470));
+        private void ApplyModeMinimumSize()
+        {
+            bool contributionMode = Mode == WorkMode.Contribution;
+            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 550 : 470));
+            if (!contributionMode || contributionSized || !Visible)
+                return;
+
+            contributionSized = true;
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            int height = Math.Min(area.Height, LogicalToDeviceUnits(730));
+            if (WindowState != FormWindowState.Normal || Height >= height)
+                return;
+
+            int top = Math.Clamp(Top - (height - Height) / 2, area.Top, area.Bottom - height);
+            Bounds = new Rectangle(Left, top, Width, height);
+        }
 
         private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices)
         {

@@ -146,6 +146,7 @@ namespace sweepnet
     internal static class DesktopTheme
     {
         internal static readonly Size ToolbarButtonSize = new(41, 36);
+        internal static readonly Size DisplayButtonSize = new(30, 30);
 
         internal static bool IsDark { get; set; }
         internal static void SetDarkMode(bool enabled)

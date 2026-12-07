@@ -703,8 +703,10 @@ internal static class Program
             "The personal ranking counts current manual patrol marks by other authors, including first reviews.");
     }
 
-    private sealed class RankingsFixture(Task continuation = null) : HttpMessageHandler
+    private sealed class RankingsFixture(Task continuation = null, int extraEditors = 0) : HttpMessageHandler
     {
+        private readonly int[] extraIds = Enumerable.Range(100, extraEditors).ToArray();
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
         {
             var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
@@ -715,16 +717,20 @@ internal static class Program
                 "allusers" => "<query><allusers><u userid='1'/></allusers></query>",
                 "recentchanges" when q["rccontinue"] == null => "<continue rccontinue='next'/><query><recentchanges>" +
                     "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5'/></recentchanges></query>",
-                "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/></recentchanges></query>",
+                "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/>" +
+                    string.Concat(extraIds.Select(id => $"<rc user='Editor {id}' userid='{id}'/>")) + "</recentchanges></query>",
                 "logevents" when q["leuser"] == "Reviewer" => "<query><logevents>" +
                     Log("approve", 10) + Log("approve-i", 11) + Log("approve", 12) + Log("unapprove", 13) + Log("approve", 10) +
+                    string.Concat(extraIds.Select(id => Log("approve", id))) +
                     "</logevents></query>",
                 null when q["meta"] == "siteinfo" => "<query><general/><namespaces><ns id='2'>Користувачка</ns></namespaces></query>",
                 null when q["meta"] == "userinfo" => "<query><userinfo name='Reviewer'/></query>",
-                null when q["revids"] == "10|11|12" => "<query><pages><page><revisions>" +
+                null when q["revids"] == string.Join("|", new[] { 10, 11, 12 }.Concat(extraIds)) => "<query><pages><page><revisions>" +
                     "<rev revid='10' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
                     "<rev revid='11' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
-                    "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev></revisions></page></pages></query>",
+                    "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev>" +
+                    string.Concat(extraIds.Select(id => $"<rev revid='{id}' user='Editor {id}' userid='{id}'><flagged user='Reviewer'/></rev>")) +
+                    "</revisions></page></pages></query>",
                 _ => throw new InvalidOperationException("Unexpected ranking query.")
             };
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
@@ -872,7 +878,8 @@ internal static class Program
     private static void TestContributionLayout()
     {
         var releaseQuery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var site = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(releaseQuery.Task));
+        const int extraEditors = 24;
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(releaseQuery.Task, extraEditors));
         site.Discover();
         var connection = new CoreOperations { mysite = site };
         typeof(CoreOperations).GetProperty("SignedInUser", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -915,6 +922,8 @@ internal static class Program
         async Task CheckRankings()
         {
             modes.SelectedTab = tab;
+            Require(stream.Height >= Math.Min(Screen.FromControl(stream).WorkingArea.Height, stream.LogicalToDeviceUnits(730)),
+                "The contribution tab opens with room for its results.");
             contributor.Text = "Test editor";
             picker.Remember();
             int space = headings[1].PointToScreen(Point.Empty).Y - month.PointToScreen(new Point(0, month.Height)).Y;
@@ -923,17 +932,22 @@ internal static class Program
                 "Both search rows are visible and adjacent before results arrive.");
             month.PerformClick();
             await WaitUntil(() => progress.Text.StartsWith("Обработано записей"));
+            int spaceAboveCancel = rows[1].Top + cancel.Top - rows[0].Top - month.Bottom;
+            int spaceBelowCancel = headings[1].Top - rows[1].Top - cancel.Bottom;
             Require(progress.Visible && cancel.Visible && personal.Visible &&
-                personalStatus.Text == "",
-                "Monthly progress and cancellation appear only under the active ranking controls.");
+                personalStatus.Text == "" && spaceAboveCancel >= stream.LogicalToDeviceUnits(4) &&
+                spaceBelowCancel >= stream.LogicalToDeviceUnits(5),
+                $"Monthly progress and cancellation have their own row with clear edges. Gaps: {spaceAboveCancel}, {spaceBelowCancel}.");
             releaseQuery.TrySetResult();
-            await WaitUntil(() => results.Items.Count == 2 && results.Visible && month.Enabled);
+            await WaitUntil(() => results.Items.Count == extraEditors + 2 && results.Visible && month.Enabled);
             personal.PerformClick();
-            await WaitUntil(() => personalResults.Items.Count == 1 && personalResults.Visible && personal.Enabled,
+            await WaitUntil(() => personalResults.Items.Count == extraEditors + 1 && personalResults.Visible && personal.Enabled,
                 () => $"Personal results {personalResults.Items.Count}, visible {personalResults.Visible}, " +
                     $"buttons {string.Join(", ", Field<List<Button>>(picker, "rankingButtons").Select(button => button.Enabled))}, " +
                     $"group {group.Size}, status {personalStatus.Text}.");
-            foreach (Size size in new[] { stream.Size, stream.MinimumSize })
+            var originalHeights = lists.Select(list => list.ClientSize.Height).ToArray();
+            Size defaultSize = stream.Size;
+            foreach (Size size in new[] { defaultSize + new Size(0, stream.LogicalToDeviceUnits(160)), stream.MinimumSize })
             {
                 stream.Size = size;
                 await Task.Delay(20);
@@ -946,6 +960,10 @@ internal static class Program
                         $"Both results fit at {stream.DeviceDpi} DPI. List {list.ClientSize}, row height {list.ItemHeight}, edge {edge}, " +
                             $"tab {tab.Size}, group {group.Bounds}, rows {string.Join(", ", group.GetRowHeights())}.");
                 }
+                if (size.Height > defaultSize.Height)
+                    Require(lists.Zip(originalHeights).All(pair => pair.First.ClientSize.Height > pair.Second &&
+                        pair.First.ClientSize.Height > 6 * pair.First.ItemHeight),
+                        "Both expanded rankings grow beyond six visible rows when the dialog grows.");
             }
             results.SelectedIndex = 0;
             Require(contributor.Text == "Active", "Selecting a ranked member fills in the name.");
@@ -956,7 +974,7 @@ internal static class Program
             Require(!results.Visible && !personalResults.Visible && month.Visible && personal.Visible,
                 "The personal results can also be collapsed independently.");
             headings[0].PerformClick();
-            Require(results.Visible && results.Items.Count == 2 && !personalResults.Visible,
+            Require(results.Visible && results.Items.Count == extraEditors + 2 && !personalResults.Visible,
                 "Expanding the active results restores them without refreshing or expanding the other list.");
         }
         static async Task WaitUntil(Func<bool> ready, Func<string> detail = null)
@@ -2134,8 +2152,8 @@ internal static class Program
         {
             var visible = panel.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
             Require(visible.SequenceEqual(buttons) &&
-                buttons.All(control => control.Top == age.Top && control.Height == age.Height &&
-                    control.Size == control.LogicalToDeviceUnits(new Size(39, 34))),
+                buttons.All(control => Math.Abs(2 * (control.Top - age.Top) + control.Height - age.Height) <= 2 &&
+                    control.Size == control.LogicalToDeviceUnits(control is FeedOptionButton ? DesktopTheme.DisplayButtonSize : new Size(39, 34))),
                 "Feed controls and metadata toggles share one aligned row. " +
                 $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
                 $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
@@ -2307,6 +2325,7 @@ internal static class Program
         var ageVisibility = Field<CheckBox>(form, "feedAgeVisibility");
         var sizeVisibility = Field<CheckBox>(form, "feedSizeVisibility");
         var card = Field<TableLayoutPanel>(form, "feedCard");
+        var format = Field<ToolStrip>(form, "diffViewButtons").Items.OfType<ToolStripButton>().First();
         Require(visibility.Alignment == ToolStripItemAlignment.Right &&
             visibility.Owner.ClientSize.Width - visibility.Bounds.Right < 8 && visibility.Visible,
             "The sidebar toggle is a visible icon at the right edge of the main toolbar");
@@ -2315,6 +2334,8 @@ internal static class Program
             ageVisibility.AccessibleName == "Возраст правок" &&
             sizeVisibility.AccessibleName == "Изменение размера в последней правке",
             "Both row display options are icons with accessible names beneath the feed heading");
+        Require(ageVisibility.Size == format.Size && sizeVisibility.Size == format.Size,
+            "The feed display toggles match the diff-format button size at minimum window width.");
         ageVisibility.Checked = sizeVisibility.Checked = false;
         Require(!CheckCenteredFeedIcon(ageVisibility).SequenceEqual(CheckCenteredFeedIcon(sizeVisibility)),
             "Age and size toggles have distinct centered icons");
@@ -2357,6 +2378,9 @@ internal static class Program
             $"Both badges fit to the left of the theme toggle with a small gap at {form.Width}px: {reviewed.Bounds}, {viewed.Bounds}, {theme.Bounds}.");
         if (SystemInformation.HighContrast)
             return;
+        Require(theme.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) && sidebar.Size == theme.Size &&
+            Math.Abs((theme.Bounds.Top + theme.Bounds.Bottom) - (sidebar.Bounds.Top + sidebar.Bounds.Bottom)) <= 2,
+            "Theme and sidebar toggles match the compact diff-format buttons.");
         using var image = new Bitmap(toolbar.Width, toolbar.Height);
         toolbar.DrawToBitmap(image, toolbar.ClientRectangle);
         int y = reviewed.Bounds.Top + reviewed.Height / 2;
@@ -3027,6 +3051,13 @@ internal static class Program
         Require(newAuthorShown, "The active editor table automatically shows the new article's editors");
         shortcut.Invoke(form, [Keys.F]);
         versions.PerformClick();
+        FeedRow[] visitedOrder = sidebar.Rows.ToArray();
+        foreach (Element article in new[] { available, second, available, second })
+        {
+            sidebar.SelectedIndex = IndexOf(article);
+            Require(form.current_revision == article && visitedOrder.SequenceEqual(sidebar.Rows),
+                "Switching back and forth among visited pages keeps every row in place.");
+        }
         await Task.Delay(300);
     }
 
