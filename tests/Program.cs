@@ -16,6 +16,7 @@ using sweepnet;
 
 public sealed class SweepNetFixture : HttpMessageHandler
 {
+    private bool canPatrol = true;
     private int reviewRequests;
     private int editRequests;
     private int csrfRequests;
@@ -112,7 +113,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
                         "<ns id='14' canonical='Category'>Категория</ns></namespaces>" +
                         "<namespacealiases><ns id='6'>Image</ns></namespacealiases></query>";
                 else if (data["meta"] == "userinfo")
-                    response = "<query><userinfo><rights><r>read</r><r>review</r></rights></userinfo></query>";
+                    response = "<query><userinfo><rights><r>read</r>" + (canPatrol ? "<r>review</r>" : "") + "</rights></userinfo></query>";
                 else if (data["meta"] == "tokens")
                 {
                     bool csrf = data["type"] == "csrf";
@@ -191,6 +192,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
             Check(!site.RestoreSession(saved.Session with { Endpoint = "https://another.invalid/api.php" }), "reject other wiki");
             Check(site.RestoreSession(saved.Session) && site.ExportSession().Cookies.Length == 1 &&
                 site.ExportSession().Cookies[0].Name == "TestSession", "restored session with expired cookie filtered");
+            fixture.canPatrol = false;
+            Check(site.RestoreSession(saved.Session) && !site.HasReviewRight, "restore a signed-in account without patrol rights");
+            fixture.canPatrol = true;
             string link = WBcallback.ProcessPage("[[Example & article]]", site);
             Check(link.Contains("https://test.invalid/wiki/w/index.php?title=Example_%26_article") &&
                 !link.Contains("sweepnet.invalid"), "wiki tooltip href");
@@ -327,19 +331,19 @@ public sealed class SweepNetFixture : HttpMessageHandler
         uk.Discover();
         external.Discover();
         Check(!external.ReuseWikipediaSession(ru) && fixture.Issued == 0, "no CentralAuth requests for unrelated hosts");
-        Check(uk.ReuseWikipediaSession(ru) && fixture.Issued == 1, "reuse a Wikipedia account and check the local patrol right");
+        Check(uk.ReuseWikipediaSession(ru) && uk.HasReviewRight && fixture.Issued == 1,
+            "reuse a Wikipedia account and check the local patrol right");
         uk.Review(91, false, "Review fixture");
         Check(fixture.Issued == 3 && fixture.Used == 3, "separate single-use credentials for permission check, CSRF and patrol POST");
 
-        using var expired = new MediaWikiSite("https://uk.wikipedia.org", fixture);
-        expired.Discover();
+        using var reader = new MediaWikiSite("https://uk.wikipedia.org", fixture);
+        reader.Discover();
         fixture.CanReview = false;
-        bool denied = false;
-        try { expired.ReuseWikipediaSession(ru); }
-        catch (InvalidOperationException error) { denied = error.Message.Contains("patrol rights"); }
-        Check(denied, "a shared account still needs patrol rights at the destination");
+        Check(reader.ReuseWikipediaSession(ru) && !reader.HasReviewRight &&
+            reader.Query("action=query&list=oldreviewedpages").Descendants("p").Any(),
+            "a shared account without patrol rights still reads the pending feed");
         fixture.Available = false;
-        Check(!expired.ReuseWikipediaSession(ru), "request a sign-in when the original session expires");
+        Check(!reader.ReuseWikipediaSession(ru), "request a sign-in when the original session expires");
     }
 
     private sealed class WikipediaSessionFixture : HttpMessageHandler
@@ -376,6 +380,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
                     "query" when query["meta"] == "userinfo" && query["assert"] == "user" =>
                         "<query><userinfo><rights>" + (CanReview ? "<r>review</r>" : "<r>read</r>") + "</rights></userinfo></query>",
                     "query" when query["meta"] == "tokens" => "<query><tokens csrftoken='CSRF'/></query>",
+                    "query" when query["list"] == "oldreviewedpages" => "<query><oldreviewedpages><p pageid='1'/></oldreviewedpages></query>",
                     _ => throw new InvalidOperationException("Unexpected Wikimedia session fixture action")
                 };
             }
@@ -445,6 +450,7 @@ internal static class Program
 
         if (args.Contains("--ui"))
         {
+            TestReadOnlyWorkspace();
             TestUndoCommentUi();
             TestDiffEditingUi();
         }
@@ -910,6 +916,12 @@ internal static class Program
                     var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
                     Require(pendingChoices.Count == 8 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
                         "Russian Wikipedia has eight pending-review choices grouped in three rows.");
+                    var sourceHints = Field<ToolTip>(stream, "sourceHints");
+                    Require(pendingChoices.Values.All(button => sourceHints.GetToolTip(button).Length > 0) &&
+                        pendingChoices.Values.GroupBy(button => button.Parent).All(group =>
+                            group.Select(button => button.Width).Distinct().Count() == 1 &&
+                            group.Key.Parent.Controls.OfType<Label>().Single().Font.Bold),
+                        "Each compact choice group has a bold heading, equal button widths and individual hints.");
                     Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.DatedArticles;
                     pendingChoices[2].PerformClick();
                     Require(pendingChoices[2].Checked && Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
@@ -1069,6 +1081,7 @@ internal static class Program
         options.GetMethod("LoadOptions", flags).Invoke(null, null);
         i18n.LoadLanguage("ru");
 
+        site.HasReviewRight = true; // Exercise the toolbar for a patroller while live API access stays read-only.
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
         form.Shown += (_, _) =>
         {
@@ -1179,11 +1192,43 @@ internal static class Program
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
+    private static void TestReadOnlyWorkspace()
+    {
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", new UndoCommentFixture());
+        site.Discover();
+        using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
+        try
+        {
+            form.ActivateAll();
+            Require(new[] { "review_button", "cancel_button", "reject_button", "p_review", "edit_page_button", "edit_inside_wikipedia" }
+                    .All(name => !Field<ToolStripButton>(form, name).Enabled) &&
+                new[] { "d_diff", "d_view", "next_article_button", "open_page_button" }
+                    .All(name => Field<ToolStripButton>(form, name).Enabled) && Field<Button>(form, "feedRestart").Enabled,
+                "The read-only workspace keeps browsing and feed controls enabled and disables write commands.");
+            Require(Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripLabel>()
+                .Any(label => label.Available && label.Text == "Только чтение · нет прав патрулирования" && label.ToolTipText.Length > 0),
+                "The workspace explains why write actions are disabled.");
+            var page = new Element { title = "Read-only fixture", curr_id = 101, stable_id = 91 };
+            form.current_revision = page;
+            form.DoReviewArticle(true);
+            form.DoRevertArticle();
+            form.DoCancelInArticle();
+            form.DoEditArticle();
+            Require(ReferenceEquals(form.current_revision, page), "Write commands do not act or advance the read-only workspace.");
+        }
+        finally
+        {
+            form.ClosingForm();
+        }
+        Console.WriteLine("Read-only workspace passed: keep browsing enabled, explain disabled actions, and guard write commands.");
+    }
+
     private static void TestUndoCommentUi()
     {
         var fixture = new UndoCommentFixture();
         using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", fixture);
         site.Discover();
+        site.HasReviewRight = true;
         var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
         using var form = new MainForm(core);
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, true);
@@ -1275,6 +1320,7 @@ internal static class Program
             string.Join("\n", firstSave), string.Join("\n", groupedSave));
         using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", fixture);
         site.Discover();
+        site.HasReviewRight = true;
         var core = new CoreOperations { mysite = site };
         var article = new Element { title = title };
         article.FinishStart(site);

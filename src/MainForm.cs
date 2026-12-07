@@ -457,7 +457,14 @@ namespace sweepnet
             information.DropDownItems.Add(new ToolStripMenuItem(T("About"), null, (_, _) => DoOpenAboutForm()));
 
             actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            main_menu.Items.AddRange([application, information, actionStatus]);
+            var readOnly = new ToolStripLabel(T("Read-only · no patrol rights"))
+            {
+                Alignment = ToolStripItemAlignment.Right,
+                ToolTipText = T("You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki."),
+                Available = !aw.mysite.HasReviewRight,
+                Margin = new Padding(8, 1, 4, 1)
+            };
+            main_menu.Items.AddRange([application, information, readOnly, actionStatus]);
         }
 
         private async Task CheckVersionAsync(ToolStripMenuItem command)
@@ -478,7 +485,7 @@ namespace sweepnet
                     _ => string.Format(T("You have the latest version of Sweep-Net ({0})."), Version.Release)
                 };
                 MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                if (comparison != 0 && !closing)
+                if (comparison > 0 && !closing)
                     OpenUrl(WikiRelease.ArticleUrl);
             }
             catch (Exception error)
@@ -1136,17 +1143,15 @@ namespace sweepnet
         {
             activated = value;
 
-            review_button.Enabled = value;
-            reject_button.Enabled = value;
-            edit_page_button.Enabled = value;
+            bool canChange = value && aw.mysite.HasReviewRight;
+            review_button.Enabled = reject_button.Enabled = edit_page_button.Enabled =
+                cancel_button.Enabled = edit_inside_wikipedia.Enabled = canChange;
             button_show_stable_version_in_browser.Enabled = value;
             next_article_button.Enabled = value;
             diff_button.Enabled = value;
-            cancel_button.Enabled = value;
             button_show_in_browser.Enabled = value;
             show_history_in_browser.Enabled = value;
             back_article_button.Enabled = value;
-            edit_inside_wikipedia.Enabled = value;
             d_diff.Enabled = value;
             d_view.Enabled = value;
             reload.Enabled = feedRestart.Enabled = value || running;
@@ -1231,8 +1236,7 @@ namespace sweepnet
                 if (current_revision.reviewed) { review_button.Checked = true; review_button.Text = T("Unreview") + " (" + AllHotKeys.list["review"].name + ")"; }//Снять отметку
                 else { review_button.Checked = false; review_button.Text = T("Review") + " (" + AllHotKeys.list["review"].name + ")"; }//Отпатрулировать
 
-                if (current_revision.rejected) { reject_button.Enabled = false; cancel_button.Enabled = false; }
-                else { reject_button.Enabled = true; cancel_button.Enabled = true; }
+                reject_button.Enabled = cancel_button.Enabled = aw.mysite.HasReviewRight && !current_revision.rejected;
 
                 if (current_revision.stable_id == -1) { diff_button.Enabled = false; }
                 else { diff_button.Enabled = true; }
@@ -1414,7 +1418,7 @@ namespace sweepnet
 
         public void DoReviewArticle(bool s)
         {
-            if (current_revision == null || !de.CanLeave()) { return; }
+            if (!aw.mysite.HasReviewRight || current_revision == null || !de.CanLeave()) { return; }
             if (s)
             {
                 aw.Review(current_revision.curr_id);
@@ -1450,7 +1454,7 @@ namespace sweepnet
 
         public void DoCancelInArticle()
         {
-            if (current_revision is not { } target || !de.CanLeave())
+            if (!aw.mysite.HasReviewRight || current_revision is not { } target || !de.CanLeave())
                 return;
             long latest = target.curr_id;
             long earlier = target.stable_id > 0 ? target.stable_id : target.page?.ComparisonBase?.revid ?? -1;
@@ -1518,7 +1522,7 @@ namespace sweepnet
 
         public void DoRevertArticle()
         {
-            if (current_revision == null || !de.CanLeave()) { return; }
+            if (!aw.mysite.HasReviewRight || current_revision == null || !de.CanLeave()) { return; }
             aw.Revert(current_revision.curr_id, current_revision.stable_id);
             NextArticle();
         }
@@ -1552,7 +1556,7 @@ namespace sweepnet
 
         public void DoEditArticle()
         {
-            if (current_revision == null || !de.CanLeave()) { return; }
+            if (!aw.mysite.HasReviewRight || current_revision == null || !de.CanLeave()) { return; }
             using var ed = new Editor(aw.PageCreate(current_revision.title), aw, current_revision);
             ed.ShowDialog(this);
             if (ed.Reviewed)
@@ -1585,7 +1589,7 @@ namespace sweepnet
 
         public void DoOpenToEdit()
         {
-            if (current_revision == null) { return; }
+            if (!aw.mysite.HasReviewRight || current_revision == null) { return; }
             OpenUrl(domain + aw.mysite.ScriptPath + "index.php?title=" + HttpUtility.UrlEncode(current_revision.title.Replace(" ", "_")) + "&action=edit");
         }
 
@@ -1632,7 +1636,7 @@ namespace sweepnet
 
             long end = curr2b.revision.revid;
             long start = curr2a == curr2b ? end : curr2a.revision.revid + 1;
-            p_review.Enabled = true;
+            p_review.Enabled = aw.mysite.HasReviewRight;
             p_review.Checked = current_revision.page.list
                 .Where(revision => revision.revid >= start && revision.revid <= end)
                 .All(revision => revision.flagged);
@@ -1673,7 +1677,7 @@ namespace sweepnet
         private void ShowRevisionMenu(RevisionRow row, Point point)
         {
             contextRevision = row.Last;
-            restore_old_v_and_review.Enabled = contextRevision.revision.revid != current_revision.curr_id;
+            restore_old_v_and_review.Enabled = aw.mysite.HasReviewRight && contextRevision.revision.revid != current_revision.curr_id;
             backToolStripMenuItem.Enabled = previousComparison.HasValue;
             rev_context.Show(revbox, point);
         }
@@ -1691,7 +1695,7 @@ namespace sweepnet
         {
             // MessageBox.Show(gr ? "PAT" : "NPAT");
 
-            if (curr2a == null || curr2b == null) { return; }
+            if (!aw.mysite.HasReviewRight || curr2a == null || curr2b == null) { return; }
 
             RevisionNode max = null;
             RevisionNode min = null;
@@ -1903,6 +1907,8 @@ namespace sweepnet
 
         private void p_review_Click(object sender, EventArgs e)
         {
+            if (!aw.mysite.HasReviewRight)
+                return;
             DoProfReviewSelected(!p_review.Checked);
             if (rl.Adjacent(revisionFocus, newer: true) is { } revision)
                 PickRevision(revision, compareWithSelection: false);
@@ -1933,11 +1939,11 @@ namespace sweepnet
 
         private void toolStripMenuItem1_Click(object sender, EventArgs e)
         {
+            if (!aw.mysite.HasReviewRight || current_revision == null || contextRevision == null)
+                return;
             if (MessageBox.Show(T("Do you really want to restore that revision as current?"), "Warning!", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) ==
                 DialogResult.Yes)
             {
-                if (contextRevision == null)
-                    return;
                 aw.Revert(current_revision.curr_id, contextRevision.revision.revid);
                 NextArticle();
             }

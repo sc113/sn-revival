@@ -28,6 +28,7 @@ namespace sweepnet
 
         public string SiteRoot { get { return apiUrl.GetLeftPart(UriPartial.Authority); } }
         internal bool IsRussianWikipedia => apiUrl.IdnHost == "ru.wikipedia.org";
+        internal bool HasReviewRight { get; set; }
         public string ScriptPath { get { return new Uri(apiUrl, ".").AbsolutePath; } }
         public long BytesReceived { get { return Interlocked.Read(ref received); } }
         public long BytesSent { get { return Interlocked.Read(ref sent); } }
@@ -190,7 +191,7 @@ namespace sweepnet
 
             if (cookies.GetCookies(apiUrl).Count == 0)
                 return false;
-            try { return CanReview(); }
+            try { return CheckSession(); }
             catch (MediaWikiException error) when (error.Code == "assertuserfailed") { return false; }
         }
 
@@ -202,26 +203,32 @@ namespace sweepnet
             wikipediaSessionSource = source.wikipediaSessionSource ?? source;
             try
             {
-                if (!CanReview())
-                    throw new InvalidOperationException("Your account does not have patrol rights on this wiki.".T());
-                return true;
+                if (CheckSession())
+                    return true;
             }
             catch (MediaWikiException error) when (error.Code is "assertuserfailed" or "badtoken" or "badcentralauth" or
                 "badsession" or "notattached" or "notloggedin" or "unknown_action")
             {
-                wikipediaSessionSource = null;
-                return false;
             }
+            wikipediaSessionSource = null;
+            return false;
         }
 
         internal string PageUrl(string title) => SiteRoot + ScriptPath + "index.php?title=" +
             Uri.EscapeDataString(title.Trim().Replace(' ', '_'));
 
-        public bool CanReview()
+        public bool CanReview() => CheckSession() && HasReviewRight;
+
+        internal bool CheckSession()
         {
+            HasReviewRight = false;
             XElement user = Query("action=query&meta=userinfo&uiprop=rights&assert=user")
                 .Element("query")?.Element("userinfo");
-            return user?.Element("rights")?.Elements("r").Any(right => right.Value == "review") == true;
+            if (user == null || user.Attribute("anon") != null)
+                return false;
+
+            HasReviewRight = user.Element("rights")?.Elements("r").Any(right => right.Value == "review") == true;
+            return true;
         }
 
         public XElement Query(string query, CancellationToken cancellation = default)

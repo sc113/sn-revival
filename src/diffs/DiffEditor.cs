@@ -43,7 +43,7 @@ namespace sweepnet
 
         internal void OnDocumentReady()
         {
-            if (pieces?.Count > 0)
+            if (core.mysite.HasReviewRight && pieces?.Count > 0)
                 view.EnableEditing();
         }
 
@@ -74,7 +74,7 @@ namespace sweepnet
 
         internal async void Apply(JsonElement request)
         {
-            if (pieces == null || element == null)
+            if (!core.mysite.HasReviewRight || pieces == null || element == null)
                 return;
             if (applyingPieces != null)
             {

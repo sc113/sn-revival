@@ -11,6 +11,7 @@ namespace sweepnet
     public sealed class StreamConf : Form
     {
         private readonly DialogTabs modes = new();
+        private readonly ToolTip sourceHints = new();
         private readonly Dictionary<int, RadioButton> pendingChoices = new();
         private int pendingSource;
         private readonly ComboBox unreviewed = Choice();
@@ -84,24 +85,32 @@ namespace sweepnet
             pendingTab.Controls.Add(pendingBody);
             pendingBody.Controls.Add(DialogLayout.Heading("Pending review"));
             pendingBody.Controls.Add(Hint("These pages have a reviewed version and newer changes waiting for review."));
-            var order = PendingGroup("Order", (0, "Newest first"), (1, "Oldest first"),
-                (2, "From a date"), (4, "Random position"));
+            var order = PendingGroup("Order",
+                (0, "Newest first", "Start with the pages that have been waiting for review the shortest time."),
+                (1, "Oldest first", "Start with the pages that have been waiting for review the longest time."),
+                (2, "From a date", "Start at the specified date and time in UTC."),
+                (4, "Random position", "Start at a random point among the pending edits."));
             pendingBody.Controls.Add(order);
             pendingDate.PlaceholderText = "23.11.2026 14:30";
             pendingDateField = Field("Date and time (UTC)", pendingDate);
             pendingDateField.Margin = new Padding(0, 5, 0, 0);
             order.Controls.Add(pendingDateField);
 
-            var subsets = new List<(int, string)> { (3, "From your watchlist"), (5, "From a category") };
+            var subsets = new List<(int, string, string)>
+            {
+                (3, "From your watchlist", "Show only pending pages on your watchlist."),
+                (5, "From a category", "Show only pending pages in the specified category.")
+            };
             if (hasDisambiguation)
-                subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages"));
+                subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages", "Show pending disambiguation pages from the alphabetical category."));
             var pagesGroup = PendingGroup("Page selection", subsets.ToArray());
             pendingBody.Controls.Add(pagesGroup);
             categoryField = Field("Category name", category, "Enter the name without the category prefix.");
             categoryField.Margin = new Padding(0, 5, 0, 0);
             pagesGroup.Controls.Add(categoryField);
 
-            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Only adds a template, category or file"));
+            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Only adds a template, category or file",
+                "Show pages where the first unreviewed edit added exactly one template, category or file without other changes."));
             pendingBody.Controls.Add(change);
 
             TabPage newTab = NewTab("Never reviewed");
@@ -210,25 +219,25 @@ namespace sweepnet
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
 
-        private TableLayoutPanel PendingGroup(string title, params (int Id, string Label)[] choices)
+        private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices)
         {
             int columns = choices.Length == 1 ? 1 : 2;
             var grid = new TableLayoutPanel
             {
-                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Left,
                 ColumnCount = columns, Margin = Padding.Empty
             };
             for (int column = 0; column < columns; column++)
                 grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             for (int index = 0; index < choices.Length; index++)
             {
-                var (id, label) = choices[index];
+                var (id, label, hint) = choices[index];
                 var button = new RadioButton
                 {
                     Text = label.T(), AutoSize = true, AutoCheck = false, Appearance = Appearance.Button,
                     TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(9, 0, 9, 0),
                     MinimumSize = new Size(0, 32), Margin = new Padding(0, 0, 6, 5),
-                    Anchor = columns == 1 ? AnchorStyles.Left : AnchorStyles.Left | AnchorStyles.Right
+                    Anchor = AnchorStyles.Left, AccessibleDescription = hint.T()
                 };
                 if (!SystemInformation.HighContrast)
                 {
@@ -240,10 +249,51 @@ namespace sweepnet
                     SelectPendingSource(id);
                     UpdateFields();
                 };
+                sourceHints.SetToolTip(button, button.AccessibleDescription);
                 grid.Controls.Add(button, index % columns, index / columns);
                 pendingChoices.Add(id, button);
             }
-            return Group(title, grid);
+            if (columns > 1)
+            {
+                int buttonWidth = grid.Controls.OfType<RadioButton>().Max(button => button.PreferredSize.Width);
+                foreach (RadioButton button in grid.Controls)
+                    button.MinimumSize = new Size(buttonWidth, button.MinimumSize.Height);
+            }
+            var group = Group(title, grid);
+            group.Padding = new Padding(10, 5, 6, 3);
+            group.Margin = new Padding(0, 0, 0, 9);
+            if (!SystemInformation.HighContrast)
+                group.BackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, .045f);
+            var heading = (Label)group.Controls[0];
+            heading.Font = new Font(Font, FontStyle.Bold);
+            if (columns > 1)
+            {
+                var buttons = grid.Controls.OfType<RadioButton>().ToArray();
+                group.SizeChanged += (_, _) => ArrangeButtons();
+                group.DpiChangedAfterParent += (_, _) => ArrangeButtons();
+
+                void ArrangeButtons()
+                {
+                    int columnWidth = buttons.Max(button => button.PreferredSize.Width + button.Margin.Horizontal);
+                    int fit = group.ClientSize.Width - group.Padding.Horizontal >= 2 * columnWidth ? 2 : 1;
+                    if (grid.ColumnCount == fit)
+                        return;
+
+                    grid.SuspendLayout();
+                    grid.ColumnCount = fit;
+                    for (int index = 0; index < buttons.Length; index++)
+                        grid.SetCellPosition(buttons[index], new TableLayoutPanelCellPosition(index % fit, index / fit));
+                    grid.ResumeLayout(performLayout: true);
+                }
+            }
+            return group;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                sourceHints.Dispose();
+            base.Dispose(disposing);
         }
 
         private void SelectPendingSource(int id)

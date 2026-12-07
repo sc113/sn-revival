@@ -197,8 +197,8 @@ namespace sweepnet
             {
                 site.Discover();
                 site.Login(user, password, askForCode, remember);
-                if (!site.CanReview())
-                    throw new InvalidOperationException("The session lacks the review right. Check the bot password grants and your wiki rights.".T());
+                if (!site.CheckSession())
+                    throw new InvalidOperationException("The wiki did not confirm the sign-in.".T());
 
                 mysite = site;
                 domain = site.SiteRoot;

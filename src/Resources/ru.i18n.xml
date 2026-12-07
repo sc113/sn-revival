@@ -260,7 +260,7 @@
   <phrase><orig>The update will be authomatically downloaded and applied.</orig><new>Оно будет загружено и установлено автоматически.</new></phrase>
   <phrase><orig>Enter a valid HTTPS URL for the wiki.</orig><new>Укажите действительный HTTPS-адрес вики.</new></phrase>
   <phrase><orig>MediaWiki API not found. Specify the HTTPS address of api.php.</orig><new>API MediaWiki не найден. Укажите HTTPS-адрес api.php.</new></phrase>
-  <phrase><orig>The session lacks the review right. Check the bot password grants and your wiki rights.</orig><new>Нет права на патрулирование. Проверьте разрешения пароля бота и свои права в вики.</new></phrase>
+  <phrase><orig>The wiki did not confirm the sign-in.</orig><new>Вики не подтвердила вход в учётную запись.</new></phrase>
   <phrase><orig>A new version is available. Open the releases page?</orig><new>Доступна новая версия. Открыть страницу выпусков?</new></phrase>
   <phrase><orig>Sign in to the wiki</orig><new>Вход в вики</new></phrase>
   <phrase><orig>Project</orig><new>Проект</new></phrase>
@@ -464,7 +464,16 @@
   <phrase><orig>Only adds a template, category or file</orig><new>Только шаблон, категория или файл</new></phrase>
   <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не удалось использовать текущий сеанс Википедии.</new></phrase>
   <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Чтобы продолжить, войдите в выбранную вики.</new></phrase>
-  <phrase><orig>Your account does not have patrol rights on this wiki.</orig><new>У вашей учётной записи нет прав патрулирования в этом разделе.</new></phrase>
+  <phrase><orig>Read-only · no patrol rights</orig><new>Только чтение · нет прав патрулирования</new></phrase>
+  <phrase><orig>You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki.</orig><new>Потоки и диффы доступны. Патрулирование, редактирование и отмена правок в этом разделе отключены.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the shortest time.</orig><new>Первыми покажет страницы, где непроверенные правки появились недавно.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the longest time.</orig><new>Первыми покажет страницы, которые дольше всего ждут перепроверки.</new></phrase>
+  <phrase><orig>Start at the specified date and time in UTC.</orig><new>Начнёт с указанной даты и времени по UTC.</new></phrase>
+  <phrase><orig>Start at a random point among the pending edits.</orig><new>Начнёт со случайной позиции в списке непроверенных правок.</new></phrase>
+  <phrase><orig>Show only pending pages on your watchlist.</orig><new>Покажет только страницы из вашего списка наблюдения, которые ждут перепроверки.</new></phrase>
+  <phrase><orig>Show only pending pages in the specified category.</orig><new>Покажет только страницы указанной категории, которые ждут перепроверки.</new></phrase>
+  <phrase><orig>Show pending disambiguation pages from the alphabetical category.</orig><new>Покажет страницы, которые ждут перепроверки, из категории «Страницы значений по алфавиту».</new></phrase>
+  <phrase><orig>Show pages where the first unreviewed edit added exactly one template, category or file without other changes.</orig><new>Покажет страницы, где первая непроверенная правка добавила ровно один шаблон, категорию или файл без других изменений.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Страницы значений</new></phrase>
   <phrase><orig>Page details</orig><new>Сведения о странице</new></phrase>
   <phrase><orig>File details</orig><new>Сведения о файле</new></phrase>

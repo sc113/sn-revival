@@ -260,7 +260,7 @@
   <phrase><orig>The update will be authomatically downloaded and applied.</orig><new>Його буде завантажено і встановлено автоматично.</new></phrase>
   <phrase><orig>Enter a valid HTTPS URL for the wiki.</orig><new>Вкажіть дійсну HTTPS-адресу вікі.</new></phrase>
   <phrase><orig>MediaWiki API not found. Specify the HTTPS address of api.php.</orig><new>API MediaWiki не знайдено. Вкажіть HTTPS-адресу api.php.</new></phrase>
-  <phrase><orig>The session lacks the review right. Check the bot password grants and your wiki rights.</orig><new>Немає права патрулювати. Перевірте дозволи пароля бота та свої права у вікі.</new></phrase>
+  <phrase><orig>The wiki did not confirm the sign-in.</orig><new>Вікі не підтвердила вхід до облікового запису.</new></phrase>
   <phrase><orig>A new version is available. Open the releases page?</orig><new>Доступна нова версія. Відкрити сторінку випусків?</new></phrase>
   <phrase><orig>Sign in to the wiki</orig><new>Вхід до вікі</new></phrase>
   <phrase><orig>Project</orig><new>Проєкт</new></phrase>
@@ -464,7 +464,16 @@
   <phrase><orig>Only adds a template, category or file</orig><new>Лише шаблон, категорія або файл</new></phrase>
   <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не вдалося використати поточний сеанс Вікіпедії.</new></phrase>
   <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Щоб продовжити, увійдіть у вибрану вікі.</new></phrase>
-  <phrase><orig>Your account does not have patrol rights on this wiki.</orig><new>Ваш обліковий запис не має прав патрулювання в цьому розділі.</new></phrase>
+  <phrase><orig>Read-only · no patrol rights</orig><new>Лише читання · немає прав патрулювання</new></phrase>
+  <phrase><orig>You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki.</orig><new>Стрічки та різниці версій доступні. Патрулювання, редагування й скасування редагувань у цьому розділі вимкнено.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the shortest time.</orig><new>Першими покаже сторінки, де неперевірені редагування з’явилися нещодавно.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the longest time.</orig><new>Першими покаже сторінки, які найдовше чекають на повторну перевірку.</new></phrase>
+  <phrase><orig>Start at the specified date and time in UTC.</orig><new>Почне з указаної дати й часу за UTC.</new></phrase>
+  <phrase><orig>Start at a random point among the pending edits.</orig><new>Почне з випадкової позиції у списку неперевірених редагувань.</new></phrase>
+  <phrase><orig>Show only pending pages on your watchlist.</orig><new>Покаже лише сторінки з вашого списку спостереження, які чекають на повторну перевірку.</new></phrase>
+  <phrase><orig>Show only pending pages in the specified category.</orig><new>Покаже лише сторінки вказаної категорії, які чекають на повторну перевірку.</new></phrase>
+  <phrase><orig>Show pending disambiguation pages from the alphabetical category.</orig><new>Покаже сторінки неоднозначностей з алфавітної категорії, які чекають на повторну перевірку.</new></phrase>
+  <phrase><orig>Show pages where the first unreviewed edit added exactly one template, category or file without other changes.</orig><new>Покаже сторінки, де перше неперевірене редагування додало рівно один шаблон, категорію або файл без інших змін.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Сторінки неоднозначності</new></phrase>
   <phrase><orig>Page details</orig><new>Відомості про сторінку</new></phrase>
   <phrase><orig>File details</orig><new>Відомості про файл</new></phrase>
