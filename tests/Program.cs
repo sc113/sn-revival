@@ -108,7 +108,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 break;
             case "query":
                 if (data["meta"] == "siteinfo")
-                    response = "<query><general/><namespaces><ns id='6' canonical='File'>File</ns></namespaces></query>";
+                    response = "<query><general/><namespaces><ns id='6' canonical='File'>Файл</ns>" +
+                        "<ns id='14' canonical='Category'>Категория</ns></namespaces>" +
+                        "<namespacealiases><ns id='6'>Image</ns></namespacealiases></query>";
                 else if (data["meta"] == "userinfo")
                     response = "<query><userinfo><rights><r>read</r><r>review</r></rights></userinfo></query>";
                 else if (data["meta"] == "tokens")
@@ -298,11 +300,86 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 "retry the same edit without the tag after " + rejection);
         }
 
-        Check(TemplateAddition.IsOnlyChange("Lead\n\n[[Category:Example]]", "Lead\n{{предки}}\n[[Category:Example]]") &&
-            TemplateAddition.IsOnlyChange("Lead text", "Lead {{template|value={{nested}}}} text") &&
-            !TemplateAddition.IsOnlyChange("Lead", "Another lead\n{{example}}") &&
-            !TemplateAddition.IsOnlyChange("Lead", "Lead\n{{one}}\n{{two}}") &&
-            !TemplateAddition.IsOnlyChange("Lead", "Lead\n{{{parameter}}}"), "only one added template and no other substantive changes");
+        using var markupSite = new MediaWikiSite("https://test.invalid/wiki/w/api.php", new SweepNetFixture());
+        markupSite.Discover();
+        bool Only(string addition) => MarkupAddition.IsOnlyChange(markupSite, "Lead", "Lead\n" + addition);
+        Check(MarkupAddition.IsOnlyChange(markupSite, "Lead\n\n[[Category:Example]]", "Lead\n{{предки}}\n[[Category:Example]]") &&
+            MarkupAddition.IsOnlyChange(markupSite, "Lead text", "Lead {{template|value={{nested}}}} text") &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Lead", "Another lead\n{{example}}") &&
+            !Only("{{one}}\n{{two}}") && !Only("{{{parameter}}}"), "only one added template and no other substantive changes");
+        Check(Only("[[Категория:Пример|Сортировка]]") && Only("[[Category:Example]]") &&
+            Only("[[Image:Example.jpg|thumb|A [[link]] and {{caption}}]]") && Only("[[Файл:Пример.png]]") &&
+            !Only("[[:Категория:Пример]]") && !Only("[[Ordinary article]]") && !Only("[[en:File:Example.png]]") &&
+            !Only("[[File:Example.png]]\n[[Category:Example]]") && !Only("[[Category:Example]]\nNew text") &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Lead\n[[Category:Old]]", "Lead\n[[Category:New]]"),
+            "one inserted category or file, with localized namespaces and no unrelated edits");
+
+        TestWikipediaSession();
+    }
+
+    private static void TestWikipediaSession()
+    {
+        var fixture = new WikipediaSessionFixture();
+        using var ru = new MediaWikiSite("https://ru.wikipedia.org", fixture);
+        using var uk = new MediaWikiSite("https://uk.wikipedia.org", fixture);
+        using var external = new MediaWikiSite("https://wikipedia.org.example.invalid/w/api.php", fixture);
+        ru.Discover();
+        uk.Discover();
+        external.Discover();
+        Check(!external.ReuseWikipediaSession(ru) && fixture.Issued == 0, "no CentralAuth requests for unrelated hosts");
+        Check(uk.ReuseWikipediaSession(ru) && fixture.Issued == 1, "reuse a Wikipedia account and check the local patrol right");
+        uk.Review(91, false, "Review fixture");
+        Check(fixture.Issued == 3 && fixture.Used == 3, "separate single-use credentials for permission check, CSRF and patrol POST");
+
+        using var expired = new MediaWikiSite("https://uk.wikipedia.org", fixture);
+        expired.Discover();
+        fixture.CanReview = false;
+        bool denied = false;
+        try { expired.ReuseWikipediaSession(ru); }
+        catch (InvalidOperationException error) { denied = error.Message.Contains("patrol rights"); }
+        Check(denied, "a shared account still needs patrol rights at the destination");
+        fixture.Available = false;
+        Check(!expired.ReuseWikipediaSession(ru), "request a sign-in when the original session expires");
+    }
+
+    private sealed class WikipediaSessionFixture : HttpMessageHandler
+    {
+        public int Issued { get; private set; }
+        public int Used { get; private set; }
+        public bool CanReview { get; set; } = true;
+        public bool Available { get; set; } = true;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            Uri uri = request.RequestUri;
+            var query = HttpUtility.ParseQueryString(uri.Query);
+            var body = request.Method == HttpMethod.Post
+                ? HttpUtility.ParseQueryString(await request.Content.ReadAsStringAsync(cancellation)) : query;
+            string response;
+            if (query["meta"] == "siteinfo")
+                response = "<query><general/><namespaces/></query>";
+            else if (query["action"] == "centralauthtoken")
+            {
+                Check(uri.Host == "ru.wikipedia.org" && query["assert"] == "user", "CentralAuth token comes from the signed-in project");
+                response = Available ? $"<centralauthtoken centralauthtoken='token-{++Issued}'/>" :
+                    "<error code='assertuserfailed' info='Session expired'/>";
+            }
+            else
+            {
+                Check(uri.Host == "uk.wikipedia.org" && query["centralauthtoken"] == $"token-{++Used}" && Used == Issued,
+                    "fresh CentralAuth token on the target API URL");
+                response = body["action"] switch
+                {
+                    "review" when request.Method == HttpMethod.Post && body["token"] == "CSRF" &&
+                        body["revid"] == "91" && body["assert"] == "user" && body["centralauthtoken"] == null => "<review result='Success'/>",
+                    "query" when query["meta"] == "userinfo" && query["assert"] == "user" =>
+                        "<query><userinfo><rights>" + (CanReview ? "<r>review</r>" : "<r>read</r>") + "</rights></userinfo></query>",
+                    "query" when query["meta"] == "tokens" => "<query><tokens csrftoken='CSRF'/></query>",
+                    _ => throw new InvalidOperationException("Unexpected Wikimedia session fixture action")
+                };
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
+        }
     }
 
     private sealed class EditTagFixture(string rejection) : HttpMessageHandler
@@ -408,7 +485,7 @@ internal static class Program
         Require(redirectBatch.Length > 0 && redirectInfo.Length == redirectBatch.Length &&
             redirectInfo.All(page => page.Attribute("redirect") != null), "Redirect-only feed returns only redirects");
 
-        Require(TemplateAddition.IsFirstPendingChange(site,
+        Require(MarkupAddition.IsFirstPendingChange(site,
             new XElement("p", new XAttribute("pageid", 1930928), new XAttribute("stable_revid", 154329149)),
             CancellationToken.None), "The reported Peruvian viceroy revision only adds the genealogy template");
         Require(site.Query("action=query&list=oldreviewedpages&ornamespace=0&orlimit=2&orcategory=" +
@@ -668,11 +745,11 @@ internal static class Program
                 Enumerable.Range(0, modes.TabCount).All(i => modes.GetTabRect(i).Right <= modes.ClientSize.Width),
                 $"Stream modes do not fit at {stream.DeviceDpi} DPI: {modes.Size}, parent {modes.Parent.Size}, window {stream.ClientSize}, tabs {string.Join(", ", Enumerable.Range(0, modes.TabCount).Select(i => modes.TabPages[i].Text + " " + modes.GetTabRect(i).Right))}");
             modes.SelectedIndex = 1;
-            var pending = Field<ComboBox>(stream, "pending");
-            pending.SelectedIndex = 2;
+            var pending = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
+            pending[2].PerformClick();
             Require(Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                 !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Date field should follow the pending source");
-            pending.SelectedIndex = 5;
+            pending[5].PerformClick();
             Require(!Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                 Field<TableLayoutPanel>(stream, "categoryField").Visible, "Category field should follow the pending source");
             Field<TextBox>(stream, "category").Text = "Sample category";
@@ -808,8 +885,19 @@ internal static class Program
                     using var stream = new StreamConf(hasDisambiguation: true);
                     PrepareWindow(stream);
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
-                    Require(Field<ComboBox>(stream, "pending").Items.Count == 8,
-                        "Russian Wikipedia has both new pending-review sources");
+                    var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
+                    Require(pendingChoices.Count == 8 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
+                        "Russian Wikipedia has eight pending-review choices grouped in three rows.");
+                    Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.DatedArticles;
+                    pendingChoices[2].PerformClick();
+                    Require(pendingChoices[2].Checked && Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
+                        !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Date selection opens its input only.");
+                    pendingChoices[5].PerformClick();
+                    Require(pendingChoices[5].Checked && !Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
+                        Field<TableLayoutPanel>(stream, "categoryField").Visible, "Category selection opens its input only.");
+                    pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
+                    Require(pendingChoices.Values.Single(button => button.Checked) == pendingChoices[StreamConfig.PendingMarkupAddition] &&
+                        !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
                     var created = DateTimeOffset.Parse("2026-11-23T23:30:00Z");
                     using var details = new LinkDetailsForm(new WikiLinkDetails(
                         "A title long enough to wrap across the page information card " + new string('x', 90),

@@ -5,7 +5,7 @@ using System.Xml.Linq;
 
 namespace sweepnet
 {
-    internal static class TemplateAddition
+    internal static class MarkupAddition
     {
         internal static bool IsFirstPendingChange(MediaWikiSite site, XElement page, CancellationToken cancellation)
         {
@@ -24,7 +24,7 @@ namespace sweepnet
 
             string before = ReadText(revisions[0]);
             string after = ReadText(revisions[1]);
-            return before != null && after != null && IsOnlyChange(before, after);
+            return before != null && after != null && IsOnlyChange(site, before, after);
         }
 
         private static string ReadText(XElement revision)
@@ -35,7 +35,7 @@ namespace sweepnet
                 ((string)slot.Attribute("contentmodel") is null or "wikitext") ? slot.Value : null;
         }
 
-        internal static bool IsOnlyChange(string before, string after)
+        internal static bool IsOnlyChange(MediaWikiSite site, string before, string after)
         {
             before = WithoutBlankLines(before);
             after = WithoutBlankLines(after);
@@ -54,7 +54,7 @@ namespace sweepnet
             for (int position = end; position <= start; position++)
             {
                 ReadOnlySpan<char> insertion = after.AsSpan(position, added).Trim();
-                if (IsSingleTemplate(insertion))
+                if (IsSingleTemplate(insertion) || IsSingleCategoryOrFile(site, insertion))
                     return true;
             }
             return false;
@@ -62,6 +62,41 @@ namespace sweepnet
 
         private static string WithoutBlankLines(string text) => string.Join('\n',
             text.ReplaceLineEndings("\n").Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)));
+
+        private static bool IsSingleCategoryOrFile(MediaWikiSite site, ReadOnlySpan<char> text)
+        {
+            if (!text.StartsWith("[[") || !text.EndsWith("]]"))
+                return false;
+
+            var link = text[2..^2];
+            int colon = link.IndexOf(':');
+            if (colon <= 0 || site.NamespaceId(link[..colon].Trim().ToString().Replace('_', ' ')) is not ("6" or "14"))
+                return false;
+
+            ReadOnlySpan<char> target = link[(colon + 1)..];
+            int pipe = target.IndexOf('|');
+            if (pipe >= 0)
+                target = target[..pipe];
+            if (target.Trim().IsEmpty || target.IndexOfAny('[', ']', '\n') >= 0)
+                return false;
+
+            int depth = 1;
+            for (int index = 2; index < text.Length - 1; index++)
+            {
+                if (text[index] == '[' && text[index + 1] == '[')
+                {
+                    depth++;
+                    index++;
+                }
+                else if (text[index] == ']' && text[index + 1] == ']')
+                {
+                    if (--depth == 0)
+                        return index == text.Length - 2;
+                    index++;
+                }
+            }
+            return false;
+        }
 
         private static bool IsSingleTemplate(ReadOnlySpan<char> text)
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -10,7 +11,8 @@ namespace sweepnet
     public sealed class StreamConf : Form
     {
         private readonly DialogTabs modes = new();
-        private readonly ComboBox pending = Choice();
+        private readonly Dictionary<int, RadioButton> pendingChoices = new();
+        private int pendingSource;
         private readonly ComboBox unreviewed = Choice();
         private readonly ComboBox contribution = Choice();
         private readonly ComboBox direction = Choice();
@@ -82,16 +84,25 @@ namespace sweepnet
             pendingTab.Controls.Add(pendingBody);
             pendingBody.Controls.Add(DialogLayout.Heading("Pending review"));
             pendingBody.Controls.Add(Hint("These pages have a reviewed version and newer changes waiting for review."));
-            AddChoices(pending, "Newest first", "Oldest first", "Starting from a date (UTC)", "From your watchlist",
-                "Starting from a random position", "From a category", "First pending edit adds a template");
-            if (hasDisambiguation)
-                pending.Items.Add("Disambiguation pages".T());
-            pendingBody.Controls.Add(Field("Source", pending));
+            var order = PendingGroup("Order", (0, "Newest first"), (1, "Oldest first"),
+                (2, "From a date"), (4, "Random position"));
+            pendingBody.Controls.Add(order);
             pendingDate.PlaceholderText = "23.11.2026 14:30";
             pendingDateField = Field("Date and time (UTC)", pendingDate);
-            pendingBody.Controls.Add(pendingDateField);
+            pendingDateField.Margin = new Padding(0, 5, 0, 0);
+            order.Controls.Add(pendingDateField);
+
+            var subsets = new List<(int, string)> { (3, "From your watchlist"), (5, "From a category") };
+            if (hasDisambiguation)
+                subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages"));
+            var pagesGroup = PendingGroup("Page selection", subsets.ToArray());
+            pendingBody.Controls.Add(pagesGroup);
             categoryField = Field("Category name", category, "Enter the name without the category prefix.");
-            pendingBody.Controls.Add(categoryField);
+            categoryField.Margin = new Padding(0, 5, 0, 0);
+            pagesGroup.Controls.Add(categoryField);
+
+            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Only adds a template, category or file"));
+            pendingBody.Controls.Add(change);
 
             TabPage newTab = NewTab("Never reviewed");
             var newBody = DialogLayout.Column(DockStyle.Top);
@@ -189,7 +200,6 @@ namespace sweepnet
 
             LoadConfig();
             modes.SelectedIndexChanged += (_, _) => UpdateFields();
-            pending.SelectedIndexChanged += (_, _) => UpdateFields();
             unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
@@ -199,6 +209,51 @@ namespace sweepnet
         }
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
+
+        private TableLayoutPanel PendingGroup(string title, params (int Id, string Label)[] choices)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = true,
+                Margin = Padding.Empty };
+            foreach (var (id, label) in choices)
+            {
+                var button = new RadioButton
+                {
+                    Text = label.T(), AutoSize = true, AutoCheck = false, Appearance = Appearance.Button,
+                    TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(9, 0, 9, 0),
+                    MinimumSize = new Size(0, 32), Margin = new Padding(0, 0, 6, 5)
+                };
+                if (!SystemInformation.HighContrast)
+                {
+                    button.UseVisualStyleBackColor = false;
+                    button.FlatStyle = FlatStyle.Flat;
+                }
+                button.Click += (_, _) =>
+                {
+                    SelectPendingSource(id);
+                    UpdateFields();
+                };
+                row.Controls.Add(button);
+                pendingChoices.Add(id, button);
+            }
+            return Group(title, row);
+        }
+
+        private void SelectPendingSource(int id)
+        {
+            pendingSource = id;
+            foreach (var (choice, button) in pendingChoices)
+            {
+                button.Checked = choice == id;
+                if (SystemInformation.HighContrast)
+                    continue;
+                Color fill = button.Checked ? DesktopTheme.AccentFill : DesktopTheme.Surface;
+                button.BackColor = button.FlatAppearance.CheckedBackColor = fill;
+                button.ForeColor = button.Checked ? Color.White : DesktopTheme.Text;
+                button.FlatAppearance.BorderColor = button.Checked ? DesktopTheme.Accent : DesktopTheme.Border;
+                button.FlatAppearance.MouseOverBackColor = button.Checked ? DesktopTheme.AccentHover : DesktopTheme.Hover;
+                button.FlatAppearance.MouseDownBackColor = button.Checked ? DesktopTheme.AccentHover : DesktopTheme.Hover;
+            }
+        }
 
         private static ComboBox Choice() => new DialogChoice();
 
@@ -269,8 +324,8 @@ namespace sweepnet
             bool fixedReviewMode = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             unreviewedPages.Checked = fixedReviewMode || StreamConfig.IsArticlesEnabled();
             pendingDiffs.Checked = fixedReviewMode || StreamConfig.IsDiffsEnabled();
-            int pendingSource = StreamConfig.GetSubmode_1();
-            pending.SelectedIndex = pendingSource >= 0 && pendingSource < pending.Items.Count ? pendingSource : 0;
+            int savedPendingSource = StreamConfig.GetSubmode_1();
+            SelectPendingSource(pendingChoices.ContainsKey(savedPendingSource) ? savedPendingSource : 0);
             pendingDate.Text = StreamConfig.GetStart_1();
             category.Text = StreamConfig.GetParamCategory();
             unreviewed.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_2(), 0, unreviewed.Items.Count - 1);
@@ -283,16 +338,16 @@ namespace sweepnet
 
         private void UpdateFields()
         {
-            pendingDateField.Visible = pending.SelectedIndex == 2;
-            categoryField.Visible = pending.SelectedIndex == 5;
+            pendingDateField.Visible = pendingSource == 2;
+            categoryField.Visible = pendingSource == 5;
             startPageField.Visible = unreviewed.SelectedIndex == 1;
             contributionDateField.Visible = contribution.SelectedIndex == 1;
 
             pageTypes.Visible = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             reviewTypes.Visible = Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles);
             sortDirection.Visible = Mode == WorkMode.Contribution ||
-                (Mode == WorkMode.DatedArticles && pending.SelectedIndex is
-                    2 or 3 or 5 or StreamConfig.PendingTemplate or StreamConfig.PendingDisambiguation);
+                (Mode == WorkMode.DatedArticles && pendingSource is
+                    2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation);
             error.Visible = false;
         }
 
@@ -312,11 +367,11 @@ namespace sweepnet
             switch (Mode)
             {
                 case WorkMode.DatedArticles:
-                    if (pending.SelectedIndex == 2 && !StreamConfig.IsValidDate(pendingDate.Text))
+                    if (pendingSource == 2 && !StreamConfig.IsValidDate(pendingDate.Text))
                     { ShowError("Incorrect date!", pendingDate); return; }
-                    if (pending.SelectedIndex == 5 && InvalidName(category.Text))
+                    if (pendingSource == 5 && InvalidName(category.Text))
                     { ShowError("Incorrect category!", category); return; }
-                    StreamConfig.SetOption("smode_1", pending.SelectedIndex);
+                    StreamConfig.SetOption("smode_1", pendingSource);
                     StreamConfig.SetOption("start_1", pendingDate.Text.Trim());
                     StreamConfig.SetOption("category", category.Text.Trim());
                     break;

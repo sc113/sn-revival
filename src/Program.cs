@@ -28,6 +28,7 @@ namespace sweepnet
         private static bool RunWorkspace(CoreOperations connection)
         {
             var projects = new Dictionary<string, CoreOperations> { [connection.ProjectKey] = connection };
+            var connections = new List<CoreOperations> { connection };
             try
             {
                 while (true)
@@ -48,12 +49,11 @@ namespace sweepnet
                     string selected = main.RequestedProject;
                     if (!projects.TryGetValue(selected, out CoreOperations next))
                     {
-                        using var signIn = new AuthForm(restoreSignIn: false, selectedProject: selected);
+                        using var signIn = new AuthForm(restoreSignIn: false, selectedProject: selected, previousProject: connection);
                         if (signIn.ShowDialog() == DialogResult.OK)
                         {
                             next = signIn.Connection;
-                            if (projects.TryGetValue(next.ProjectKey, out CoreOperations previous))
-                                previous.mysite.Dispose();
+                            connections.Add(next);
                             projects[next.ProjectKey] = next;
                         }
                     }
@@ -63,7 +63,7 @@ namespace sweepnet
             }
             finally
             {
-                foreach (CoreOperations project in projects.Values)
+                foreach (CoreOperations project in connections)
                     project.mysite.Dispose();
             }
         }

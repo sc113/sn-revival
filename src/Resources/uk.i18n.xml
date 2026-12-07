@@ -446,7 +446,15 @@
   <phrase><orig>To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.</orig><new>У налаштуваннях потоку можна вибрати, які сторінки перевіряти. Щоб відкрити сторінку за назвою, скористайтеся кнопкою відкриття сторінки для патрулювання на панелі огляду.</new></phrase>
   <phrase><orig>Created: {0}</orig><new>Дата створення: {0}</new></phrase>
   <phrase><orig>Creator: {0}</orig><new>Автор першої версії: {0}</new></phrase>
-  <phrase><orig>First pending edit adds a template</orig><new>Перше редагування додає шаблон</new></phrase>
+  <phrase><orig>Order</orig><new>Порядок</new></phrase>
+  <phrase><orig>From a date</orig><new>З дати</new></phrase>
+  <phrase><orig>Random position</orig><new>Випадкова позиція</new></phrase>
+  <phrase><orig>Page selection</orig><new>Добірка сторінок</new></phrase>
+  <phrase><orig>First pending edit</orig><new>Перше неперевірене редагування</new></phrase>
+  <phrase><orig>Only adds a template, category or file</orig><new>Лише шаблон, категорія або файл</new></phrase>
+  <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не вдалося використати поточний сеанс Вікіпедії.</new></phrase>
+  <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Щоб продовжити, увійдіть у вибрану вікі.</new></phrase>
+  <phrase><orig>Your account does not have patrol rights on this wiki.</orig><new>Ваш обліковий запис не має прав патрулювання в цьому розділі.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Сторінки неоднозначності</new></phrase>
   <phrase><orig>Page details</orig><new>Відомості про сторінку</new></phrase>
   <phrase><orig>File details</orig><new>Відомості про файл</new></phrase>

@@ -22,6 +22,7 @@ namespace sweepnet
         private readonly Uri configuredUrl;
         private readonly Dictionary<string, string> namespaces = new(StringComparer.OrdinalIgnoreCase);
         private Uri apiUrl;
+        private MediaWikiSite wikipediaSessionSource;
         private long received;
         private long sent;
 
@@ -31,6 +32,12 @@ namespace sweepnet
         public long BytesReceived { get { return Interlocked.Read(ref received); } }
         public long BytesSent { get { return Interlocked.Read(ref sent); } }
         internal string NamespaceId(string prefix) => namespaces.GetValueOrDefault(prefix);
+
+        internal bool CanUseWikipediaSession => IsWikipediaApi(apiUrl);
+
+        private static bool IsWikipediaApi(Uri address) => address != null && address.Scheme == Uri.UriSchemeHttps &&
+            address.IsDefaultPort && address.AbsolutePath == "/w/api.php" &&
+            address.IdnHost.EndsWith(".wikipedia.org", StringComparison.Ordinal);
 
         public MediaWikiSite(string address) : this(address, new HttpClientHandler
         {
@@ -187,6 +194,26 @@ namespace sweepnet
             catch (MediaWikiException error) when (error.Code == "assertuserfailed") { return false; }
         }
 
+        internal bool ReuseWikipediaSession(MediaWikiSite source)
+        {
+            if (!CanUseWikipediaSession || !source.CanUseWikipediaSession || apiUrl == source.apiUrl)
+                return false;
+
+            wikipediaSessionSource = source.wikipediaSessionSource ?? source;
+            try
+            {
+                if (!CanReview())
+                    throw new InvalidOperationException("Your account does not have patrol rights on this wiki.".T());
+                return true;
+            }
+            catch (MediaWikiException error) when (error.Code is "assertuserfailed" or "badtoken" or "badcentralauth" or
+                "badsession" or "notattached" or "notloggedin" or "unknown_action")
+            {
+                wikipediaSessionSource = null;
+                return false;
+            }
+        }
+
         internal string PageUrl(string title) => SiteRoot + ScriptPath + "index.php?title=" +
             Uri.EscapeDataString(title.Trim().Replace(' ', '_'));
 
@@ -329,7 +356,18 @@ namespace sweepnet
             {
                 try
                 {
-                    return ParseApi(Request(target, parameters, cancellation));
+                    Uri requestUrl = target;
+                    if (wikipediaSessionSource != null)
+                    {
+                        // CentralAuth tokens are single-use, including on retries and POST requests.
+                        var token = (string)wikipediaSessionSource.Query("action=centralauthtoken&assert=user", cancellation)
+                            .Element("centralauthtoken")?.Attribute("centralauthtoken");
+                        if (string.IsNullOrEmpty(token))
+                            throw new MediaWikiException("badcentralauth", "Could not reuse your Wikipedia session.".T());
+                        requestUrl = new Uri(target.AbsoluteUri + (target.Query.Length == 0 ? "?" : "&") +
+                            "centralauthtoken=" + Encode(token));
+                    }
+                    return ParseApi(Request(requestUrl, parameters, cancellation));
                 }
                 catch (HttpRequestException error) when (attempt == 0 && parameters == null &&
                     error.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.BadGateway or

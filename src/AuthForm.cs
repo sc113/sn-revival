@@ -38,7 +38,7 @@ namespace sweepnet
 
         public AuthForm() : this(restoreSignIn: true) { }
 
-        internal AuthForm(bool restoreSignIn, string selectedProject = null)
+        internal AuthForm(bool restoreSignIn, string selectedProject = null, CoreOperations previousProject = null)
         {
             switchingProject = selectedProject != null;
             SuspendLayout();
@@ -157,6 +157,9 @@ namespace sweepnet
                 username.Focus();
                 if (restoreSignIn)
                     await RestoreSignInAsync();
+                else if (previousProject?.SignedInUser is { } user && !user.Contains('@') &&
+                    previousProject.mysite.CanUseWikipediaSession && project.SelectedItem as string == selectedProject)
+                    await ReuseWikipediaSessionAsync(previousProject);
             };
             ResumeLayout(performLayout: true);
         }
@@ -344,7 +347,7 @@ namespace sweepnet
             try
             {
                 var connection = new CoreOperations();
-                if (!await Task.Run(() => connection.TryRestore(address, saved.Session)))
+                if (!await Task.Run(() => connection.TryRestore(address, saved)))
                 {
                     if (Version.single)
                         RememberedSignIn.Forget();
@@ -361,6 +364,40 @@ namespace sweepnet
                     try { RememberedSignIn.Save(saved with { Session = connection.mysite.ExportSession() }); }
                     catch (Exception error) { Logging.AddLog(error.Message); }
                 }
+                DialogResult = DialogResult.OK;
+            }
+            catch (Exception error)
+            {
+                SetNotice(error.Message, true);
+            }
+            finally
+            {
+                busy = false;
+                SetInputsEnabled(true);
+            }
+        }
+
+        private async Task ReuseWikipediaSessionAsync(CoreOperations previousProject)
+        {
+            string address = Address;
+            string key = (string)project.SelectedItem;
+            if (string.IsNullOrWhiteSpace(address))
+                return;
+
+            busy = true;
+            SetInputsEnabled(false);
+            SetNotice("Connecting to the wiki…".T());
+            try
+            {
+                var connection = new CoreOperations();
+                if (!await Task.Run(() => connection.TryReuseWikipediaSession(address, previousProject)))
+                {
+                    SetNotice("Sign in to the selected wiki to continue.".T());
+                    return;
+                }
+
+                connection.ProjectKey = key;
+                Connection = connection;
                 DialogResult = DialogResult.OK;
             }
             catch (Exception error)

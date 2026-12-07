@@ -446,7 +446,15 @@
   <phrase><orig>To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.</orig><new>В «Настройках потока» можно выбрать, какие страницы проверять. Чтобы открыть страницу по названию, нажмите «Открыть страницу для патрулирования» на панели «Обзор».</new></phrase>
   <phrase><orig>Created: {0}</orig><new>Дата создания: {0}</new></phrase>
   <phrase><orig>Creator: {0}</orig><new>Автор первой версии: {0}</new></phrase>
-  <phrase><orig>First pending edit adds a template</orig><new>Первая правка добавляет шаблон</new></phrase>
+  <phrase><orig>Order</orig><new>Порядок</new></phrase>
+  <phrase><orig>From a date</orig><new>С даты</new></phrase>
+  <phrase><orig>Random position</orig><new>Случайная позиция</new></phrase>
+  <phrase><orig>Page selection</orig><new>Подборка страниц</new></phrase>
+  <phrase><orig>First pending edit</orig><new>Первая непроверенная правка</new></phrase>
+  <phrase><orig>Only adds a template, category or file</orig><new>Только шаблон, категория или файл</new></phrase>
+  <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не удалось использовать текущий сеанс Википедии.</new></phrase>
+  <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Чтобы продолжить, войдите в выбранную вики.</new></phrase>
+  <phrase><orig>Your account does not have patrol rights on this wiki.</orig><new>У вашей учётной записи нет прав патрулирования в этом разделе.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Страницы значений</new></phrase>
   <phrase><orig>Page details</orig><new>Сведения о странице</new></phrase>
   <phrase><orig>File details</orig><new>Сведения о файле</new></phrase>

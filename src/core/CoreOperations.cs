@@ -21,6 +21,7 @@ namespace sweepnet
     {
         public MediaWikiSite mysite;
         internal string ProjectKey { get; set; }
+        internal string SignedInUser { get; private set; }
         public ConcurrentStack<string> events = new ConcurrentStack<string>();
         public ElementSet list;
         private CancellationTokenSource feedCancellation;
@@ -201,6 +202,7 @@ namespace sweepnet
 
                 mysite = site;
                 domain = site.SiteRoot;
+                SignedInUser = user;
             }
             catch
             {
@@ -209,16 +211,22 @@ namespace sweepnet
             }
         }
 
-        internal bool TryRestore(string address, WikiSession saved)
+        internal bool TryRestore(string address, SavedSignIn saved) => TryConnect(address, saved.User, site => site.RestoreSession(saved.Session));
+
+        internal bool TryReuseWikipediaSession(string address, CoreOperations source) =>
+            TryConnect(address, source.SignedInUser, site => site.ReuseWikipediaSession(source.mysite));
+
+        private bool TryConnect(string address, string user, Func<MediaWikiSite, bool> authenticate)
         {
             var site = new MediaWikiSite(address);
             try
             {
                 site.Discover();
-                if (!site.RestoreSession(saved))
+                if (!authenticate(site))
                     return false;
                 mysite = site;
                 domain = site.SiteRoot;
+                SignedInUser = user;
                 return true;
             }
             finally
@@ -286,9 +294,9 @@ namespace sweepnet
                     AddFromList(StreamConfig.list);
                     return true;
                 case WorkMode.DatedArticles:
-                    bool templates = StreamConfig.GetSubmode_1() == StreamConfig.PendingTemplate;
+                    bool onlyMarkup = StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
                     UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
-                        backgr, fin, thr, templates ? (item, token) => TemplateAddition.IsFirstPendingChange(mysite, item, token) : null);
+                        backgr, fin, thr, onlyMarkup ? (item, token) => MarkupAddition.IsFirstPendingChange(mysite, item, token) : null);
                     return true;
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
@@ -341,7 +349,7 @@ namespace sweepnet
             if (mode == StreamConfig.PendingDisambiguation && mysite.IsRussianWikipedia)
                 options = "&orcategory=" + MediaWikiSite.Encode("Страницы_значений_по_алфавиту");
 
-            int limit = mode == StreamConfig.PendingTemplate ? Math.Min(12, count_p) : count_p;
+            int limit = mode == StreamConfig.PendingMarkupAddition ? Math.Min(12, count_p) : count_p;
             return filters + "&orlimit=" + limit + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
         }
 
