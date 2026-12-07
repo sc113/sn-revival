@@ -28,7 +28,8 @@ namespace sweepnet
         private static bool RunWorkspace(CoreOperations connection)
         {
             var projects = new Dictionary<string, CoreOperations> { [connection.ProjectKey] = connection };
-            var connections = new List<CoreOperations> { connection };
+            // A linked project's API can still use the original site's session.
+            var sites = new List<MediaWikiSite> { connection.mysite };
             try
             {
                 while (true)
@@ -53,7 +54,7 @@ namespace sweepnet
                         if (signIn.ShowDialog() == DialogResult.OK)
                         {
                             next = signIn.Connection;
-                            connections.Add(next);
+                            sites.Add(next.mysite);
                             projects[next.ProjectKey] = next;
                         }
                     }
@@ -63,8 +64,8 @@ namespace sweepnet
             }
             finally
             {
-                foreach (CoreOperations project in connections)
-                    project.mysite.Dispose();
+                foreach (MediaWikiSite site in sites)
+                    site.Dispose();
             }
         }
     }

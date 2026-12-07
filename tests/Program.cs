@@ -746,6 +746,11 @@ internal static class Program
                 $"Stream modes do not fit at {stream.DeviceDpi} DPI: {modes.Size}, parent {modes.Parent.Size}, window {stream.ClientSize}, tabs {string.Join(", ", Enumerable.Range(0, modes.TabCount).Select(i => modes.TabPages[i].Text + " " + modes.GetTabRect(i).Right))}");
             modes.SelectedIndex = 1;
             var pending = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
+            var markup = pending[StreamConfig.PendingMarkupAddition];
+            markup.PerformClick();
+            Require(modes.SelectedTab.ClientRectangle.Contains(modes.SelectedTab.PointToClient(
+                markup.PointToScreen(new Point(markup.Width - 1, markup.Height - 1)))),
+                "The third group is visible without scrolling at the default dialog size.");
             pending[2].PerformClick();
             Require(Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                 !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Date field should follow the pending source");

@@ -212,15 +212,23 @@ namespace sweepnet
 
         private TableLayoutPanel PendingGroup(string title, params (int Id, string Label)[] choices)
         {
-            var row = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = true,
-                Margin = Padding.Empty };
-            foreach (var (id, label) in choices)
+            int columns = choices.Length == 1 ? 1 : 2;
+            var grid = new TableLayoutPanel
             {
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Top,
+                ColumnCount = columns, Margin = Padding.Empty
+            };
+            for (int column = 0; column < columns; column++)
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int index = 0; index < choices.Length; index++)
+            {
+                var (id, label) = choices[index];
                 var button = new RadioButton
                 {
                     Text = label.T(), AutoSize = true, AutoCheck = false, Appearance = Appearance.Button,
                     TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(9, 0, 9, 0),
-                    MinimumSize = new Size(0, 32), Margin = new Padding(0, 0, 6, 5)
+                    MinimumSize = new Size(0, 32), Margin = new Padding(0, 0, 6, 5),
+                    Anchor = columns == 1 ? AnchorStyles.Left : AnchorStyles.Left | AnchorStyles.Right
                 };
                 if (!SystemInformation.HighContrast)
                 {
@@ -232,10 +240,10 @@ namespace sweepnet
                     SelectPendingSource(id);
                     UpdateFields();
                 };
-                row.Controls.Add(button);
+                grid.Controls.Add(button, index % columns, index / columns);
                 pendingChoices.Add(id, button);
             }
-            return Group(title, row);
+            return Group(title, grid);
         }
 
         private void SelectPendingSource(int id)

@@ -300,8 +300,8 @@
   <phrase><orig>These pages have a reviewed version and newer changes waiting for review.</orig><new>Ці сторінки вже патрулювали, але відтоді їх відредагували.</new></phrase>
   <phrase><orig>These pages have no reviewed version yet.</orig><new>Ці сторінки ще не мають перевіреної версії.</new></phrase>
   <phrase><orig>Review pages that the selected user has edited.</orig><new>Перевіряйте сторінки, які редагував указаний користувач.</new></phrase>
-  <phrase><orig>Newest first</orig><new>Спочатку найсвіжіші</new></phrase>
-  <phrase><orig>Oldest first</orig><new>Спочатку найдавніші</new></phrase>
+  <phrase><orig>Newest first</orig><new>Спочатку свіжі</new></phrase>
+  <phrase><orig>Oldest first</orig><new>Спочатку давні</new></phrase>
   <phrase><orig>From a category</orig><new>З категорії</new></phrase>
   <phrase><orig>Source</orig><new>Джерело</new></phrase>
   <phrase><orig>Date and time (UTC)</orig><new>Дата й час (UTC)</new></phrase>

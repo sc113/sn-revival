@@ -300,8 +300,8 @@
   <phrase><orig>These pages have a reviewed version and newer changes waiting for review.</orig><new>Эти страницы уже патрулировали, но с тех пор в них внесли правки.</new></phrase>
   <phrase><orig>These pages have no reviewed version yet.</orig><new>У этих страниц ещё нет проверенной версии.</new></phrase>
   <phrase><orig>Review pages that the selected user has edited.</orig><new>Проверяйте страницы, которые редактировал указанный участник.</new></phrase>
-  <phrase><orig>Newest first</orig><new>Сначала самые свежие</new></phrase>
-  <phrase><orig>Oldest first</orig><new>Сначала самые старые</new></phrase>
+  <phrase><orig>Newest first</orig><new>Сначала свежие</new></phrase>
+  <phrase><orig>Oldest first</orig><new>Сначала старые</new></phrase>
   <phrase><orig>From a category</orig><new>Из категории</new></phrase>
   <phrase><orig>Source</orig><new>Источник</new></phrase>
   <phrase><orig>Date and time (UTC)</orig><new>Дата и время (UTC)</new></phrase>
