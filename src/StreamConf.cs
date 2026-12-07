@@ -150,17 +150,27 @@ namespace sweepnet
             listBody.Controls.Add(fileButtons, 0, 3);
 
             TabPage userTab = NewTab("Contributions");
-            var userBody = DialogLayout.Column(DockStyle.Top);
+            userTab.AutoScroll = false;
+            userTab.Padding = new Padding(18, 14, 18, 12);
+            var userBody = DialogLayout.Column(DockStyle.Fill);
+            userBody.AutoSize = false;
+            for (int i = 0; i < 3; i++)
+                userBody.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            userBody.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             userTab.Controls.Add(userBody);
             userBody.Controls.Add(DialogLayout.Heading("User's contributions"));
-            userBody.Controls.Add(Hint("Review pages that the selected user has edited."));
             contributorPicker = new ContributionPicker(contributor, connection);
             userBody.Controls.Add(contributorPicker);
             AddChoices(contribution, "Full contribution", "Starting from a date (UTC)");
-            userBody.Controls.Add(Field("Period", contribution));
+            var periodRow = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty };
+            periodRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+            periodRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            periodRow.Controls.Add(Field("Period", contribution), 0, 0);
             contributionDate.PlaceholderText = pendingDate.PlaceholderText;
             contributionDateField = Field("Date and time (UTC)", contributionDate);
-            userBody.Controls.Add(contributionDateField);
+            contributionDateField.Margin = new Padding(10, 0, 0, 8);
+            periodRow.Controls.Add(contributionDateField, 1, 0);
+            userBody.Controls.Add(periodRow);
             userBody.Controls.Add(contributorPicker.CreateRankings());
 
             var filterScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = DesktopTheme.Surface, Margin = Padding.Empty };
@@ -213,7 +223,8 @@ namespace sweepnet
             CancelButton = close;
 
             LoadConfig();
-            modes.SelectedIndexChanged += (_, _) => UpdateFields();
+            modes.SelectedIndexChanged += (_, _) => { UpdateFields(); ApplyModeMinimumSize(); };
+            Shown += (_, _) => { ApplyModeMinimumSize(); contributorPicker.ShowChips(); };
             unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
@@ -223,6 +234,9 @@ namespace sweepnet
         }
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
+
+        private void ApplyModeMinimumSize() =>
+            MinimumSize = LogicalToDeviceUnits(new Size(750, Mode == WorkMode.Contribution ? 550 : 470));
 
         private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices)
         {

@@ -600,11 +600,13 @@ internal static class Program
             "The personal ranking counts current manual patrol marks by other authors, including first reviews.");
     }
 
-    private sealed class RankingsFixture : HttpMessageHandler
+    private sealed class RankingsFixture(Task continuation = null) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
         {
             var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (continuation != null && q["rccontinue"] != null)
+                await continuation.WaitAsync(cancellation);
             string response = q["list"] switch
             {
                 "allusers" => "<query><allusers><u userid='1'/></allusers></query>",
@@ -622,7 +624,7 @@ internal static class Program
                     "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev></revisions></page></pages></query>",
                 _ => throw new InvalidOperationException("Unexpected ranking query.")
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
         }
 
         private static string Log(string action, int id) => $"<item action='{action}'><params><param _idx='0'>{id}</param></params></item>";
@@ -732,6 +734,73 @@ internal static class Program
         Require(dialog.ShowDialog(owner) == DialogResult.Cancel && handled, $"{dialog.Text} closes with Escape");
     }
 
+    private static void TestContributionLayout()
+    {
+        var releaseQuery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(releaseQuery.Task));
+        site.Discover();
+        using var stream = new StreamConf(hasDisambiguation: false, new CoreOperations { mysite = site });
+        PrepareWindow(stream);
+        var modes = Field<TabControl>(stream, "modes");
+        modes.SelectedIndex = 4;
+        var tab = modes.SelectedTab;
+        var picker = Field<ContributionPicker>(stream, "contributorPicker");
+        var contributor = Field<TextBox>(stream, "contributor");
+        contributor.Text = "Test editor";
+        picker.Remember();
+        var group = tab.Controls[0].Controls.OfType<TableLayoutPanel>().Last();
+        Button[] headings = group.Controls.OfType<Button>().ToArray();
+        TableLayoutPanel[] sections = group.Controls.OfType<TableLayoutPanel>().ToArray();
+        var results = sections[0].Controls.OfType<ListBox>().Single();
+        var month = sections[0].Controls[0].Controls.OfType<Button>().Last();
+        var progress = sections[0].Controls[1].Controls.OfType<Label>().Single();
+        var cancel = sections[0].Controls[1].Controls.OfType<Button>().Single();
+        try
+        {
+            Require(sections[0].Visible && !sections[1].Visible && cancel.Parent == progress.Parent,
+                "The active ranking starts expanded with its own progress and cancel button.");
+            month.PerformClick();
+            PumpUntil(() => progress.Text.StartsWith("Обработано записей"));
+            Require(progress.Visible && cancel.Visible && !sections[1].Visible &&
+                sections[1].Controls[1].Controls.OfType<Label>().Single().Text == "",
+                "Monthly progress and cancellation appear only under the active ranking controls.");
+            headings[1].PerformClick();
+            Require(!sections[0].Visible && sections[1].Visible, "Only the selected ranking panel expands.");
+            releaseQuery.TrySetResult();
+            PumpUntil(() => results.Items.Count == 2 && month.Enabled);
+            headings[0].PerformClick();
+            foreach (Size size in new[] { stream.Size, stream.MinimumSize })
+            {
+                stream.Size = size;
+                Application.DoEvents();
+                Point edge = tab.PointToClient(results.PointToScreen(new Point(results.Width - 1, results.Height - 1)));
+                Require(!tab.AutoScroll && results.Visible && tab.ClientRectangle.Contains(edge) &&
+                    results.Width < tab.Width && results.Height > results.ItemHeight,
+                    $"Results remain inside the tab with their own scroll area at {stream.DeviceDpi} DPI. List {results.Size}, tab {tab.Size}.");
+            }
+            results.SelectedIndex = 0;
+            Require(contributor.Text == "Active", "Selecting a ranked member fills in the name.");
+            headings[0].PerformClick();
+            Require(headings.All(button => button.Visible) && sections.All(section => !section.Visible),
+                "A second click collapses the active panel and keeps both headings in view.");
+        }
+        finally
+        {
+            releaseQuery.TrySetResult();
+            Field<FlowLayoutPanel>(picker, "chips").Controls[0].Controls.OfType<Button>().Last().PerformClick();
+        }
+
+        static void PumpUntil(Func<bool> ready)
+        {
+            for (int attempt = 0; attempt < 160 && !ready(); attempt++)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+            Require(ready(), "The contribution ranking UI updates after the fixture response.");
+        }
+    }
+
     private static void TestDialogLayouts()
     {
         Type options = typeof(AuthForm).Assembly.GetType("sweepnet.Options");
@@ -807,6 +876,7 @@ internal static class Program
         }
 
         i18n.LoadLanguage("ru");
+        TestContributionLayout();
         using (var stream = new StreamConf())
         {
             PrepareWindow(stream);
@@ -823,6 +893,9 @@ internal static class Program
             var savedButtons = chips.Controls[0].Controls.OfType<Button>().ToArray();
             Require(contributor.Text == "Test fixture" && chips.Visible && savedButtons[0].Text == contributor.Text,
                 "Remembered names appear without a prefix");
+            Require(savedButtons[1].Width <= stream.LogicalToDeviceUnits(20) &&
+                savedButtons[0].Right == savedButtons[1].Left && chips.Height == chips.Controls[0].Height,
+                "The thin remove glyph shares the outer chip and a single row needs no reserved scrollbar gap.");
             contributor.Clear();
             savedButtons[0].PerformClick();
             Require(contributor.Text == "Test fixture", "Clicking the saved name fills the contribution field");
@@ -1147,6 +1220,25 @@ internal static class Program
         form.Shown += (_, _) =>
         {
             Require(form.Text == "Sweep-Net 3.2", "The main window displays the release version");
+            var lookup = Field<PageLookupButton>(form, "open_page_button");
+            var feedSettings = Field<Button>(form, "feedSettings");
+            var pixels = new Rectangle(Point.Empty, feedSettings.Size);
+            using var guided = new Bitmap(pixels.Width, pixels.Height);
+            using var ordinary = new Bitmap(pixels.Width, pixels.Height);
+            feedSettings.DrawToBitmap(guided, pixels);
+            Require(!lookup.Guided, "The empty workspace guides to the visible feed settings.");
+            form.SwitchListbox(false);
+            Require(lookup.Guided, "When the feed is hidden, the empty workspace guides to opening a page.");
+            form.current_revision = new Element();
+            form.ActivateAll();
+            Require(!lookup.Guided, "The empty-state guidance disappears after opening an article.");
+            form.current_revision = null;
+            form.SwitchListbox(true);
+            form.current_revision = new Element();
+            feedSettings.DrawToBitmap(ordinary, pixels);
+            form.current_revision = null;
+            Require(guided.GetPixel(2, pixels.Height / 2) != ordinary.GetPixel(2, pixels.Height / 2),
+                "Feed guidance renders a distinct glowing outline.");
             var menus = Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripMenuItem>().ToArray();
             Require(menus.Select(menu => menu.Text).SequenceEqual(["Программа", "Информация"]) &&
                 menus[0].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
@@ -2090,8 +2182,8 @@ internal static class Program
         Send("OnMouseLeave");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Color fill = image.GetPixel(6, toggle.Height / 2);
-        Require(fill.B > fill.R && fill.B > fill.G && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
-            $"The enabled {toggle.AccessibleName} toggle has blue fill and rounded corners.");
+        Require(fill.G > fill.R && fill.G > fill.B && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
+            $"The enabled {toggle.AccessibleName} toggle has emerald fill and rounded corners.");
         Send("OnMouseEnter");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Send("OnMouseLeave");

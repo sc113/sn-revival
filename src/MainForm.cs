@@ -821,7 +821,7 @@ namespace sweepnet
                 button.Size = FeedButtonSize;
                 button.Text = "";
             }
-            PaintFeedSymbol(feedSettings, FeedIcon.Settings);
+            PaintFeedSymbol(feedSettings, FeedIcon.Settings, () => list_visible && ShowStartHint);
             PaintFeedSymbol(feedRestart, FeedIcon.Restart);
             PaintFeedSymbol(reload, FeedIcon.Refresh);
             PaintFeedSymbol(start, FeedIcon.Play);
@@ -875,7 +875,7 @@ namespace sweepnet
             return toggle;
         }
 
-        private static void PaintFeedSymbol(Button button, FeedIcon icon)
+        private static void PaintFeedSymbol(Button button, FeedIcon icon, Func<bool> showHint = null)
         {
             button.Paint += (_, e) =>
             {
@@ -887,7 +887,7 @@ namespace sweepnet
                     using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
                     e.Graphics.FillRectangle(backdrop, button.ClientRectangle);
                     DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle, DesktopTheme.Accent, button.Enabled,
-                        active: false, hover, pressed);
+                        active: false, hover, pressed, guided: showHint?.Invoke() == true);
                     if (button.Focused && button.TabStop)
                         ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(button.ClientRectangle, -4, -4));
                 }
@@ -1167,6 +1167,7 @@ namespace sweepnet
             reload.Enabled = feedRestart.Enabled = value || running;
             show_user_info_button.Enabled = value;
             open_page_button.Enabled = !openingPage;
+            UpdateStartHint();
             if (value == false) { pro_mode.Enabled = value; }
         }
 
@@ -1365,8 +1366,18 @@ namespace sweepnet
             UpdateFeedMinimumWidth();
             listbox.Visible = s;
             feedVisibility.Checked = s;
+            UpdateStartHint();
             if (s)
                 wl?.UpdateItems(aw, current_revision);
+        }
+
+        private bool ShowStartHint => current_revision == null && !openingPage;
+
+        private void UpdateStartHint()
+        {
+            open_page_button.Guided = ShowStartHint && !list_visible;
+            open_page_button.Invalidate();
+            feedSettings.Invalidate();
         }
 
 
@@ -2000,6 +2011,7 @@ namespace sweepnet
 
             openingPage = true;
             open_page_button.Enabled = false;
+            UpdateStartHint();
             SetStatus(T("Loading revision…"));
             try
             {
@@ -2027,7 +2039,10 @@ namespace sweepnet
             {
                 openingPage = false;
                 if (!closing && !IsDisposed)
+                {
                     open_page_button.Enabled = true;
+                    UpdateStartHint();
+                }
             }
         }
 

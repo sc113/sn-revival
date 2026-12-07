@@ -14,6 +14,12 @@ namespace sweepnet
         Visited, Back, Check, Next, Undo, Cross, Minus
     }
 
+    internal sealed class PageLookupButton : ToolStripButton
+    {
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal bool Guided { get; set; }
+    }
+
     public class ThemedListBox : ListBox
     {
         internal virtual void RefreshNativeTheme()
@@ -55,7 +61,7 @@ namespace sweepnet
             Invalidate();
         }
 
-        internal static Color MetadataAccent => DesktopTheme.IsDark ? Color.FromArgb(141, 214, 221) : Color.FromArgb(22, 111, 120);
+        internal static Color MetadataAccent => DesktopTheme.VisualAccent;
 
         protected override void OnMouseEnter(EventArgs e)
         {
@@ -153,6 +159,7 @@ namespace sweepnet
         public static Color Text => Tone(0x182333, 0xe6edf7);
         public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
         public static Color Accent => Tone(0x245bae, 0xa4c9ff);
+        internal static Color VisualAccent => Tone(0x107656, 0x8ce3c2);
         internal static Color AccentFill => Tone(0x245bae, 0x315a92);
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);
@@ -326,12 +333,15 @@ namespace sweepnet
             (int)(background.B + (tint.B - background.B) * amount));
 
         internal static void DrawGlassButton(Graphics graphics, Rectangle area, Color color,
-            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0)
+            bool enabled, bool active, bool hover, bool pressed, float tintBoost = 0, bool guided = false)
         {
             var bounds = Rectangle.Inflate(area, -2, -2);
             if (bounds.Width < 8 || bounds.Height < 8)
                 return;
             var corner = new Size(5, 5);
+            guided &= enabled;
+            if (guided)
+                tintBoost += IsDark ? .19f : .14f;
             Color top, bottom, edge;
             if (!enabled)
             {
@@ -357,6 +367,11 @@ namespace sweepnet
 
             GraphicsState state = graphics.Save();
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            if (guided)
+            {
+                using var glow = new Pen(Color.FromArgb(IsDark ? 115 : 80, color), 2f);
+                graphics.DrawRoundedRectangle(glow, Rectangle.Inflate(bounds, 1, 1), new Size(6, 6));
+            }
             if (enabled && !pressed)
             {
                 using var shadow = new SolidBrush(Color.FromArgb(IsDark ? 85 : 28, Color.Black));
@@ -366,7 +381,7 @@ namespace sweepnet
             }
             using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
             graphics.FillRoundedRectangle(fill, bounds, corner);
-            using var outline = new Pen(edge);
+            using var outline = new Pen(guided ? Mix(edge, color, .62f) : edge);
             graphics.DrawRoundedRectangle(outline, bounds, corner);
             if (enabled && !pressed)
             {
@@ -510,8 +525,8 @@ namespace sweepnet
                 "reject_button" => Error,
                 "cancel_button" => Warning,
                 "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
-                "diff_view_color" or "diff_view_wiki" or "diff_view_inline" => Tone(0x456183, 0x92afd3),
-                "show_user_info_button" or "pro_mode" or "p_gmc" => Tone(0x166f78, 0x8dd6dd),
+                "diff_view_color" or "diff_view_wiki" or "diff_view_inline" or "show_user_info_button" or
+                    "pro_mode" or "p_gmc" or SidebarButton or ThemeButton => VisualAccent,
                 _ => Accent
             };
 
@@ -526,7 +541,8 @@ namespace sweepnet
                 Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 float tintBoost = e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f;
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
-                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, tintBoost);
+                    e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, tintBoost,
+                    guided: e.Item is PageLookupButton { Guided: true });
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };

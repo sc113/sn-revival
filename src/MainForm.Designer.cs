@@ -62,7 +62,7 @@
             this.cancel_button = new System.Windows.Forms.ToolStripButton();
             this.reject_button = new System.Windows.Forms.ToolStripButton();
             this.toolStripSeparator4 = new System.Windows.Forms.ToolStripSeparator();
-            this.open_page_button = new System.Windows.Forms.ToolStripButton();
+            this.open_page_button = new PageLookupButton();
             this.show_user_info_button = new System.Windows.Forms.ToolStripButton();
             this.d_diff = new System.Windows.Forms.ToolStripButton();
             this.d_view = new System.Windows.Forms.ToolStripButton();
@@ -751,7 +751,7 @@
         private System.Windows.Forms.Panel panel3;
         private System.Windows.Forms.ToolStripMenuItem restore_old_v_and_review;
         private System.Windows.Forms.ToolStripButton show_user_info_button;
-        private System.Windows.Forms.ToolStripButton open_page_button;
+        private PageLookupButton open_page_button;
        // private System.Windows.Forms.ContextMenuStrip contextMenuStrip1;
     }
 }
