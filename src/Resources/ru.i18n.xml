@@ -192,7 +192,7 @@
   <phrase><orig>Alphabetically</orig><new>С начала алфавита</new></phrase>
   <phrase><orig>Starting from</orig><new>Начиная с</new></phrase>
   <phrase><orig>(prefixes are allowed)</orig><new>(можно префикс)</new></phrase>
-  <phrase><orig>Enter a list of pages you want to work with (page per line).</orig><new>Построчно введите список статей, с которыми хотите работать</new></phrase>
+  <phrase><orig>Enter a list of pages you want to work with (page per line).</orig><new>Введите названия страниц по одному в строке.</new></phrase>
   
   <phrase><orig>(without the "User:" prefix)</orig><new>(без префикса, только имя)</new></phrase>
   <phrase><orig>Full contribution</orig><new>По всему вкладу</new></phrase>  

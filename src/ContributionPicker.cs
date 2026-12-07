@@ -124,14 +124,25 @@ namespace sweepnet
             group.AutoSize = false;
             var active = AddSection("Active editors without autopatrol", ("24 hours", 1), ("7 days", 7), ("30 days", 30));
             var personal = AddSection("My patrol activity", ("Authors of edits I reviewed", 0));
-            var spacer = new RowStyle(SizeType.Absolute);
-            group.RowStyles.Add(spacer);
-            group.RowCount = 5;
-            RankingSection expanded = null;
-            active.Heading.Click += (_, _) => Expand(active == expanded ? null : active);
-            personal.Heading.Click += (_, _) => Expand(personal == expanded ? null : personal);
-            Expand(active);
+            group.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            group.RowCount = 9;
+            group.SizeChanged += (_, _) => ResizeTables();
+            group.VisibleChanged += (_, _) => ResizeTables();
+            active.ContentsChanged += ResizeTables;
+            personal.ContentsChanged += ResizeTables;
             return group;
+
+            void ResizeTables()
+            {
+                if (!group.Visible)
+                    return;
+                int room = Math.Max(0, group.ClientSize.Height - active.ReservedHeight - personal.ReservedHeight);
+                int activeHeight = Math.Min(active.PreferredResultHeight, Math.Max(room / 2, room - personal.PreferredResultHeight));
+                group.SuspendLayout();
+                active.FitResults(activeHeight);
+                personal.FitResults(Math.Min(personal.PreferredResultHeight, room - activeHeight));
+                group.ResumeLayout(performLayout: true);
+            }
 
             RankingSection AddSection(string title, params (string Title, int Days)[] buttons)
             {
@@ -143,22 +154,12 @@ namespace sweepnet
                     if (section.Results.SelectedItem is ContributorCount editor)
                         input.Text = editor.Name;
                 };
-                group.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                group.Controls.Add(section.Heading);
-                group.RowStyles.Add(section.BodyRow);
-                group.Controls.Add(section.Body);
+                foreach (Control row in new Control[] { section.Heading, section.Actions, section.Info, section.Results })
+                {
+                    group.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                    group.Controls.Add(row);
+                }
                 return section;
-            }
-
-            void Expand(RankingSection section)
-            {
-                group.SuspendLayout();
-                expanded = section;
-                active.ShowBody(section == active);
-                personal.ShowBody(section == personal);
-                spacer.SizeType = section == null ? SizeType.Percent : SizeType.Absolute;
-                spacer.Height = section == null ? 100 : 0;
-                group.ResumeLayout(performLayout: true);
             }
         }
 
@@ -177,7 +178,7 @@ namespace sweepnet
         private static Button SmallButton(string text)
         {
             var button = new DialogButton { Text = text.T(), AutoSize = true, Padding = new Padding(7, 0, 7, 0),
-                MinimumSize = new Size(32, 29), Margin = new Padding(0, 0, 5, 0), UseMnemonic = false };
+                MinimumSize = new Size(32, 26), MaximumSize = new Size(4096, 28), Margin = new Padding(0, 0, 5, 0), UseMnemonic = false };
             DesktopTheme.StyleButton(button);
             return button;
         }
@@ -195,8 +196,7 @@ namespace sweepnet
             request = operation;
             foreach (Button button in rankingButtons)
                 button.Enabled = false;
-            section.Cancel.Visible = true;
-            section.Results.Visible = false;
+            section.BeginLoading();
             section.ShowStatus("Loading editor ranking…".T());
             var progress = new Progress<int>(count =>
             {
@@ -228,7 +228,7 @@ namespace sweepnet
                 request = null;
                 if (!IsDisposed)
                 {
-                    section.Cancel.Visible = false;
+                    section.EndLoading();
                     foreach (Button button in rankingButtons)
                         button.Enabled = true;
                 }
@@ -307,12 +307,13 @@ namespace sweepnet
         private sealed class RankingSection
         {
             private readonly string title;
+            private bool resultsExpanded;
             internal readonly Button Heading;
-            internal readonly RowStyle BodyRow = new(SizeType.Absolute);
-            internal readonly TableLayoutPanel Body = DialogLayout.Column(DockStyle.Fill);
             internal readonly FlowLayoutPanel Actions = DialogLayout.ActionRow(AnchorStyles.Left);
+            internal readonly FlowLayoutPanel Info;
             internal readonly Button Cancel = SmallButton("Cancel loading");
             internal readonly ListBox Results = new RankingList();
+            internal event Action ContentsChanged;
             internal readonly Label Status = new()
             {
                 AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0),
@@ -325,7 +326,7 @@ namespace sweepnet
                 Heading = new Button
                 {
                     AccessibleName = this.title, AutoEllipsis = true, Anchor = AnchorStyles.Left | AnchorStyles.Right,
-                    TextAlign = ContentAlignment.MiddleLeft, Height = 29,
+                    TextAlign = ContentAlignment.MiddleLeft, Height = 27,
                     Font = new Font(SystemFonts.MessageBoxFont, FontStyle.Bold), Margin = new Padding(0, 0, 0, 3)
                 };
                 DesktopTheme.StyleButton(Heading);
@@ -335,32 +336,68 @@ namespace sweepnet
                     Heading.BackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.VisualAccent, .08f);
                     Heading.FlatAppearance.MouseOverBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.VisualAccent, .16f);
                 }
-                Body.AutoSize = false;
-                Body.Padding = new Padding(8, 0, 0, 5);
-                Body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                Body.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-                Actions.Margin = new Padding(0, 0, 0, 4);
+                Actions.Margin = new Padding(8, 0, 0, 5);
                 Cancel.Visible = Status.Visible = false;
-                var info = DialogLayout.ActionRow(AnchorStyles.Left, Status, Cancel);
-                Body.Controls.Add(Actions, 0, 0);
-                Body.Controls.Add(info, 0, 1);
+                Info = DialogLayout.ActionRow(AnchorStyles.Left, Status, Cancel);
+                Info.Margin = new Padding(8, 0, 0, 0);
                 Results.AccessibleName = this.title;
-                Body.Controls.Add(Results, 0, 2);
+                Heading.Click += (_, _) =>
+                {
+                    if (Results.Items.Count == 0)
+                        return;
+                    resultsExpanded = !resultsExpanded;
+                    UpdateResults();
+                };
+                UpdateResults();
             }
 
-            internal void ShowBody(bool visible)
+            internal int ReservedHeight => Heading.Height + Heading.Margin.Vertical + Actions.Margin.Vertical +
+                Actions.GetPreferredSize(Size.Empty).Height + Info.GetPreferredSize(Size.Empty).Height;
+
+            internal int PreferredResultHeight => resultsExpanded
+                ? Math.Min(6, Results.Items.Count) * Results.ItemHeight + Results.LogicalToDeviceUnits(2) + Results.Margin.Vertical
+                : 0;
+
+            internal void FitResults(int space)
             {
-                Heading.Text = (visible ? "▾  " : "▸  ") + title;
-                BodyRow.SizeType = visible ? SizeType.Percent : SizeType.Absolute;
-                BodyRow.Height = visible ? 100 : 0;
-                Body.Visible = visible;
+                if (!resultsExpanded)
+                    return;
+                int height = Math.Max(2, space - Results.Margin.Vertical);
+                if (Results.Height != height)
+                    Results.Height = height;
+            }
+
+            private void UpdateResults()
+            {
+                bool hasResults = Results.Items.Count > 0;
+                Heading.Text = (hasResults ? (resultsExpanded ? "▾  " : "▸  ") : "") + title;
+                Heading.TabStop = hasResults;
+                Results.Visible = hasResults && resultsExpanded;
+                ContentsChanged?.Invoke();
+            }
+
+            internal void BeginLoading()
+            {
+                Results.Items.Clear();
+                resultsExpanded = false;
+                Cancel.Visible = true;
+                UpdateResults();
+            }
+
+            internal void EndLoading()
+            {
+                Cancel.Visible = false;
+                ContentsChanged?.Invoke();
             }
 
             internal void ShowStatus(string message)
             {
                 Status.Text = message;
-                Status.Visible = true;
+                if (!Status.Visible)
+                {
+                    Status.Visible = true;
+                    ContentsChanged?.Invoke();
+                }
             }
 
             internal void Display(Button source, ContributorCount[] ranking)
@@ -371,11 +408,12 @@ namespace sweepnet
                 Results.Items.Clear();
                 Results.Items.AddRange(ranking);
                 Results.EndUpdate();
-                Results.Visible = ranking.Length > 0;
+                resultsExpanded = ranking.Length > 0;
                 if (ranking.Length == 0)
                     ShowStatus("No editors found.".T());
                 else
                     Status.Visible = false;
+                UpdateResults();
             }
         }
 
@@ -386,9 +424,9 @@ namespace sweepnet
 
             internal RankingList()
             {
-                Dock = DockStyle.Fill;
+                Dock = DockStyle.Top;
                 MaximumSize = new Size(360, 4096);
-                Margin = new Padding(0, 3, 0, 0);
+                Margin = new Padding(8, 0, 0, 5);
                 Visible = false;
                 IntegralHeight = false;
                 BorderStyle = BorderStyle.FixedSingle;

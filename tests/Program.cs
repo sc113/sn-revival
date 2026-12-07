@@ -739,65 +739,96 @@ internal static class Program
         var releaseQuery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var site = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(releaseQuery.Task));
         site.Discover();
-        using var stream = new StreamConf(hasDisambiguation: false, new CoreOperations { mysite = site });
-        PrepareWindow(stream);
+        var connection = new CoreOperations { mysite = site };
+        typeof(CoreOperations).GetProperty("SignedInUser", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(connection, "Reviewer");
+        using var stream = new StreamConf(hasDisambiguation: false, connection);
         var modes = Field<TabControl>(stream, "modes");
-        modes.SelectedIndex = 4;
-        var tab = modes.SelectedTab;
+        var tab = modes.TabPages[(int)WorkMode.Contribution];
         var picker = Field<ContributionPicker>(stream, "contributorPicker");
         var contributor = Field<TextBox>(stream, "contributor");
-        contributor.Text = "Test editor";
-        picker.Remember();
         var group = tab.Controls[0].Controls.OfType<TableLayoutPanel>().Last();
         Button[] headings = group.Controls.OfType<Button>().ToArray();
-        TableLayoutPanel[] sections = group.Controls.OfType<TableLayoutPanel>().ToArray();
-        var results = sections[0].Controls.OfType<ListBox>().Single();
-        var month = sections[0].Controls[0].Controls.OfType<Button>().Last();
-        var progress = sections[0].Controls[1].Controls.OfType<Label>().Single();
-        var cancel = sections[0].Controls[1].Controls.OfType<Button>().Single();
-        try
+        FlowLayoutPanel[] rows = group.Controls.OfType<FlowLayoutPanel>().ToArray();
+        ListBox[] lists = group.Controls.OfType<ListBox>().ToArray();
+        var results = lists[0];
+        var personalResults = lists[1];
+        var month = rows[0].Controls.OfType<Button>().Last();
+        var personal = rows[2].Controls.OfType<Button>().Single();
+        var progress = rows[1].Controls.OfType<Label>().Single();
+        var cancel = rows[1].Controls.OfType<Button>().Single();
+        var personalStatus = rows[3].Controls.OfType<Label>().Single();
+        Exception failure = null;
+        stream.ShowInTaskbar = false;
+        stream.Opacity = 0;
+        stream.Shown += async (_, _) =>
         {
-            Require(sections[0].Visible && !sections[1].Visible && cancel.Parent == progress.Parent,
-                "The active ranking starts expanded with its own progress and cancel button.");
+            try { await CheckRankings(); }
+            catch (Exception error) { failure = error; }
+            finally
+            {
+                releaseQuery.TrySetResult();
+                Field<FlowLayoutPanel>(picker, "chips").Controls.Cast<Control>()
+                    .FirstOrDefault()?.Controls.OfType<Button>().Last().PerformClick();
+                stream.Close();
+            }
+        };
+        stream.ShowDialog();
+        if (failure != null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+
+        async Task CheckRankings()
+        {
+            modes.SelectedTab = tab;
+            contributor.Text = "Test editor";
+            picker.Remember();
+            int space = headings[1].PointToScreen(Point.Empty).Y - month.PointToScreen(new Point(0, month.Height)).Y;
+            Require(month.Visible && personal.Visible && !results.Visible && !personalResults.Visible &&
+                space >= 0 && space <= stream.LogicalToDeviceUnits(15),
+                "Both search rows are visible and adjacent before results arrive.");
             month.PerformClick();
-            PumpUntil(() => progress.Text.StartsWith("Обработано записей"));
-            Require(progress.Visible && cancel.Visible && !sections[1].Visible &&
-                sections[1].Controls[1].Controls.OfType<Label>().Single().Text == "",
+            await WaitUntil(() => progress.Text.StartsWith("Обработано записей"));
+            Require(progress.Visible && cancel.Visible && personal.Visible &&
+                personalStatus.Text == "",
                 "Monthly progress and cancellation appear only under the active ranking controls.");
-            headings[1].PerformClick();
-            Require(!sections[0].Visible && sections[1].Visible, "Only the selected ranking panel expands.");
             releaseQuery.TrySetResult();
-            PumpUntil(() => results.Items.Count == 2 && month.Enabled);
-            headings[0].PerformClick();
+            await WaitUntil(() => results.Items.Count == 2 && results.Visible && month.Enabled);
+            personal.PerformClick();
+            await WaitUntil(() => personalResults.Items.Count == 1 && personalResults.Visible && personal.Enabled,
+                () => $"Personal results {personalResults.Items.Count}, visible {personalResults.Visible}, " +
+                    $"buttons {string.Join(", ", Field<List<Button>>(picker, "rankingButtons").Select(button => button.Enabled))}, " +
+                    $"group {group.Size}, status {personalStatus.Text}.");
             foreach (Size size in new[] { stream.Size, stream.MinimumSize })
             {
                 stream.Size = size;
-                Application.DoEvents();
-                Point edge = tab.PointToClient(results.PointToScreen(new Point(results.Width - 1, results.Height - 1)));
-                Require(!tab.AutoScroll && results.Visible && tab.ClientRectangle.Contains(edge) &&
-                    results.Width < tab.Width && results.Height > results.ItemHeight,
-                    $"Results remain inside the tab with their own scroll area at {stream.DeviceDpi} DPI. List {results.Size}, tab {tab.Size}.");
+                await Task.Delay(20);
+                foreach (ListBox list in new[] { results, personalResults })
+                {
+                    var edge = new Point(group.Parent.Left + group.Left + list.Right - 1,
+                        group.Parent.Top + group.Top + list.Bottom - 1);
+                    Require(!tab.AutoScroll && list.Visible && tab.ClientRectangle.Contains(edge) &&
+                        list.Width < tab.Width && list.ClientSize.Height >= list.ItemHeight,
+                        $"Both results fit at {stream.DeviceDpi} DPI. List {list.ClientSize}, row height {list.ItemHeight}, edge {edge}, " +
+                            $"tab {tab.Size}, group {group.Bounds}, rows {string.Join(", ", group.GetRowHeights())}.");
+                }
             }
             results.SelectedIndex = 0;
             Require(contributor.Text == "Active", "Selecting a ranked member fills in the name.");
             headings[0].PerformClick();
-            Require(headings.All(button => button.Visible) && sections.All(section => !section.Visible),
-                "A second click collapses the active panel and keeps both headings in view.");
+            Require(!results.Visible && personalResults.Visible && month.Visible && personal.Visible,
+                "Collapsing the active results keeps both search controls and the personal results visible.");
+            headings[1].PerformClick();
+            Require(!results.Visible && !personalResults.Visible && month.Visible && personal.Visible,
+                "The personal results can also be collapsed independently.");
+            headings[0].PerformClick();
+            Require(results.Visible && results.Items.Count == 2 && !personalResults.Visible,
+                "Expanding the active results restores them without refreshing or expanding the other list.");
         }
-        finally
+        static async Task WaitUntil(Func<bool> ready, Func<string> detail = null)
         {
-            releaseQuery.TrySetResult();
-            Field<FlowLayoutPanel>(picker, "chips").Controls[0].Controls.OfType<Button>().Last().PerformClick();
-        }
-
-        static void PumpUntil(Func<bool> ready)
-        {
-            for (int attempt = 0; attempt < 160 && !ready(); attempt++)
-            {
-                Application.DoEvents();
-                Thread.Sleep(10);
-            }
-            Require(ready(), "The contribution ranking UI updates after the fixture response.");
+            for (int attempt = 0; attempt < 200 && !ready(); attempt++)
+                await Task.Delay(25);
+            Require(ready(), "The contribution ranking UI updates after the fixture response. " + detail?.Invoke());
         }
     }
 
@@ -926,6 +957,19 @@ internal static class Program
             var tabs = Field<TabControl>(settings, "tabControl1");
             Require(tabs.TabPages.Cast<TabPage>().Any(tab => tab.Text == "Горячие клавиши" &&
                 tab.Controls[0].Controls.Count == 12), "Keyboard shortcut table inside Settings");
+        }
+        using (var stream = new StreamConf())
+        {
+            PrepareWindow(stream);
+            TabControl tabs = Field<TabControl>(stream, "modes");
+            tabs.SelectedIndex = (int)WorkMode.List;
+            string[] titles = ["Статья", "Шаблон:Пример", "Категория:Пример", "Файл:Пример.jpg"];
+            Field<TextBox>(stream, "pages").Lines = titles;
+            Require(tabs.SelectedTab.Controls[0].Controls.OfType<Label>().Any(label =>
+                label.Text == "Введите названия страниц по одному в строке."), "The help text refers to pages.");
+            typeof(StreamConf).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stream, null);
+            Require(StreamConfig.GetMode() == (int)WorkMode.List && StreamConfig.list.SequenceEqual(titles),
+                "The page list preserves template, category and file titles.");
         }
         using (var lookup = TextInputForm.ForPageReview())
             RequireEscapeCloses(lookup);
@@ -2182,8 +2226,8 @@ internal static class Program
         Send("OnMouseLeave");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Color fill = image.GetPixel(6, toggle.Height / 2);
-        Require(fill.G > fill.R && fill.G > fill.B && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
-            $"The enabled {toggle.AccessibleName} toggle has emerald fill and rounded corners.");
+        Require(fill.B > fill.G && fill.G > fill.R && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
+            $"The enabled {toggle.AccessibleName} toggle has slate-blue fill and rounded corners.");
         Send("OnMouseEnter");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Send("OnMouseLeave");
@@ -2262,6 +2306,13 @@ internal static class Program
         await WaitFor("document.documentElement.dataset.sweepDiff === 'inline' && " +
             "Boolean(document.querySelector('.sweep-inline-diff .mw-diff-inline-header')) && " +
             "getComputedStyle(document.querySelector('.sweep-diff')).display === 'none'");
+        form.DoViewClick();
+        Require(!modes.Visible && review.Visible && buttons[2].Checked,
+            "The preview hides the entire Display group and keeps the selected format.");
+        await WaitFor("Boolean(document.querySelector('.sweep-preview'))");
+        form.DoDiffClick();
+        Require(modes.Visible && buttons[2].Checked, "Returning to the diff restores the same format controls.");
+        await WaitFor("Boolean(document.querySelector('.sweep-inline-diff .mw-diff-inline-header'))");
         buttons[0].PerformClick();
         await WaitFor("document.documentElement.dataset.sweepDiff === 'color' && " +
             "getComputedStyle(document.querySelector('.sweep-diff')).display === 'table'");

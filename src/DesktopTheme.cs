@@ -159,7 +159,7 @@ namespace sweepnet
         public static Color Text => Tone(0x182333, 0xe6edf7);
         public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
         public static Color Accent => Tone(0x245bae, 0xa4c9ff);
-        internal static Color VisualAccent => Tone(0x107656, 0x8ce3c2);
+        internal static Color VisualAccent => Tone(0x456183, 0x92afd3);
         internal static Color AccentFill => Tone(0x245bae, 0x315a92);
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);

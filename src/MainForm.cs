@@ -677,7 +677,7 @@ namespace sweepnet
                     int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
                         diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);
                     int available = actions.Left + pages_tool_panel.Left - row.LogicalToDeviceUnits(8);
-                    bool secondRow = available < modeWidth;
+                    bool secondRow = diffViewButtons.Visible && available < modeWidth;
                     diffViewButtons.Bounds = new Rectangle(0, secondRow ? height : 0, modeWidth, height);
                     row.Height = secondRow ? height + row.LogicalToDeviceUnits(37) : height;
                 }
@@ -690,6 +690,7 @@ namespace sweepnet
             splitContainer1.SplitterMoved += (_, _) => Arrange();
             splitContainer2.SplitterMoved += (_, _) => Arrange();
             pages_tool_panel.LayoutCompleted += (_, _) => Arrange();
+            diffViewButtons.VisibleChanged += (_, _) => Arrange();
             Arrange();
         }
 
@@ -1335,6 +1336,7 @@ namespace sweepnet
             aw.rrc.ClearList();
             previousComparison = null;
             revisionPreviewOverride = null;
+            UpdateDiffViewVisibility();
             contextRevision = revisionFocus = curr2a = curr2b = null;
             p_gmc.Enabled = p_back.Enabled = p_next.Enabled = p_review.Enabled = false;
             rl?.Clear();
@@ -1561,6 +1563,7 @@ namespace sweepnet
             {
                 d_view.Checked = preview;
                 d_diff.Checked = !preview;
+                UpdateDiffViewVisibility();
                 current_diff = null;
                 if (preview)
                     aw.dc.SwitchToView();
@@ -1681,12 +1684,15 @@ namespace sweepnet
 
         private bool IsRevisionPreview => revisionPreviewOverride ?? d_view.Checked;
 
+        private void UpdateDiffViewVisibility() => diffViewButtons.Visible = !IsRevisionPreview;
+
         private void ShowRevisionSelection(RevisionNode first, RevisionNode second, RevisionNode focus, bool? preview = null)
         {
             first ??= second;
             (curr2a, curr2b) = first.revision.revid > second.revision.revid ? (second, first) : (first, second);
             revisionFocus = focus;
             revisionPreviewOverride = preview;
+            UpdateDiffViewVisibility();
             rl.Highlight(focus, curr2a, curr2b);
             DoProfCheckReviewButton();
 
