@@ -16,7 +16,7 @@ namespace sweepnet
     public sealed class MediaWikiSite : IDisposable
     {
         public static readonly string UserAgent = $"{Version.GetName()}/{Version.GetVersion()} (https://github.com/sweep-net-wiki/sweep-net)";
-        private const string EditTag = "sweep-net";
+        internal const string EditTag = "sweep-net";
         private readonly HttpClient client;
         private readonly CookieContainer cookies;
         private readonly Uri configuredUrl;
@@ -287,13 +287,23 @@ namespace sweepnet
 
         public void Review(long revision, bool unapprove, string summary)
         {
-            string comment = summary?.Trim() ?? "";
-            if (apiUrl.IdnHost == "uk.wikipedia.org" && !comment.Contains("Sweep-Net", StringComparison.OrdinalIgnoreCase))
-                comment = comment.Length == 0 ? "Через Sweep-Net" : comment + " (через Sweep-Net)";
+            string comment = ReviewComment(apiUrl.IdnHost, summary);
             XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(comment) +
                 (unapprove ? "&unapprove=1" : "")).Element("review");
             if ((string)result?.Attribute("result") != "Success")
                 throw new InvalidOperationException("MediaWiki did not confirm the review.");
+        }
+
+        internal static string ReviewComment(string host, string summary)
+        {
+            string credit = host is "ru.wikipedia.org" or "uk.wikipedia.org" ? "через Sweep-Net" : "via Sweep-Net";
+            string comment = summary?.Trim() ?? "";
+            if (comment.Length == 0)
+                return char.ToUpperInvariant(credit[0]) + credit[1..];
+
+            string suffix = " (" + credit + ")";
+            return comment.Equals(credit, StringComparison.OrdinalIgnoreCase) ||
+                comment.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? comment : comment + suffix;
         }
 
         public long Edit(string title, long baseRevision, string summary, bool minor, string changes)

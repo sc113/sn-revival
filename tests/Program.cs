@@ -70,8 +70,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             case "review":
                 reviewRequests++;
                 bool uk = request.RequestUri.IdnHost == "uk.wikipedia.org";
-                string expectedComment = reviewRequests == 3 ? (uk ? "Через Sweep-Net" : "") :
-                    (uk ? "A & B (через Sweep-Net)" : "A & B");
+                string expectedComment = reviewRequests == 3 ? (uk ? "Через Sweep-Net" : "Via Sweep-Net") :
+                    (uk ? "A & B (через Sweep-Net)" : "A & B (via Sweep-Net)");
                 Check(data["assert"] == "user" && data["revid"] == "4294967298" &&
                     data["comment"] == expectedComment && data["tags"] == null,
                     "review and unreview summaries, including bad-token retry");
@@ -371,7 +371,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 response = body["action"] switch
                 {
                     "review" when request.Method == HttpMethod.Post && body["token"] == "CSRF" &&
-                        body["revid"] == "91" && body["assert"] == "user" && body["centralauthtoken"] == null => "<review result='Success'/>",
+                        body["revid"] == "91" && body["assert"] == "user" && body["centralauthtoken"] == null &&
+                        body["comment"] == "Review fixture (через Sweep-Net)" && body["tags"] == null => "<review result='Success'/>",
                     "query" when query["meta"] == "userinfo" && query["assert"] == "user" =>
                         "<query><userinfo><rights>" + (CanReview ? "<r>review</r>" : "<r>read</r>") + "</rights></userinfo></query>",
                     "query" when query["meta"] == "tokens" => "<query><tokens csrftoken='CSRF'/></query>",
@@ -430,6 +431,7 @@ internal static class Program
         }
         i18n.LoadLanguage("en");
         SweepNetFixture.Run();
+        TestReleaseVersion();
         TestUnreviewedFeed();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
 
@@ -451,8 +453,23 @@ internal static class Program
             TestLive(args.Contains("--ui"));
     }
 
+    private static void TestReleaseVersion()
+    {
+        Require(WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("{{Программа\r\n| последняя версия = 3.2\r\n}}")) == 0 &&
+            WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("{{Карточка программы\n| latest_release_version = 3.2.0\n}}")) == 0,
+            "Both infobox fields accept the current release and equivalent trailing zeros.");
+        Require(WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.10")) > 0 &&
+            WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.1.1")) < 0 &&
+            WikiRelease.ReadVersion("Sweep-Net 9.0\n| дата последней версии = 2026") == null,
+            "The published release compares numerically and historical text is ignored.");
+        Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == "Через Sweep-Net" &&
+            MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (через Sweep-Net)") == "Проверено (через Sweep-Net)",
+            "Russian patrol comments include the application signature exactly once.");
+    }
+
     private static void TestLive(bool verifyUi)
     {
+        Console.WriteLine($"Published version on Wikipedia: {WikiRelease.Latest()}.");
         using var site = new MediaWikiSite("https://ru.wikipedia.org");
         site.Discover();
         foreach (var feed in new (string Module, string Parameters)[]
@@ -690,7 +707,7 @@ internal static class Program
         {
             PrepareWindow(about);
             var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
-            Require(labels.Any(label => label.Text == "Sweep-Net 3.1.1"),
+            Require(labels.Any(label => label.Text == "Sweep-Net 3.2") && labels.All(label => !label.Text.Contains("Base")),
                 "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
@@ -702,7 +719,7 @@ internal static class Program
         {
             PrepareWindow(auth);
             dpi = auth.DeviceDpi;
-            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.1.1", "The sign-in heading displays the release version");
+            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.2", "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
                 Field<CheckBox>(auth, "remember").Text == "Запомнить вход", "Remember option and icon on account login");
@@ -1053,7 +1070,17 @@ internal static class Program
         i18n.LoadLanguage("ru");
 
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
-        form.Shown += (_, _) => Require(form.Text == "Sweep-Net 3.1.1", "The main window displays the release version");
+        form.Shown += (_, _) =>
+        {
+            Require(form.Text == "Sweep-Net 3.2", "The main window displays the release version");
+            var menus = Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripMenuItem>().ToArray();
+            Require(menus.Select(menu => menu.Text).SequenceEqual(["Программа", "Информация"]) &&
+                menus[0].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
+                    .SequenceEqual(["Настройки", "Сменить учётную запись"]) &&
+                menus[1].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
+                    .SequenceEqual(["Проверить новую версию", "Правки с меткой Sweep-Net", "Журнал патрулирования", "О программе"]),
+                "The Russian Wikipedia workspace groups settings and information in separate menus.");
+        };
         typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public)
             .SetValue(form, true);
         StreamConfig.SetOption("mode", 3);

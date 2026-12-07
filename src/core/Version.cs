@@ -5,9 +5,7 @@ namespace sweepnet
 {
     public static class Version
     {
-        public const int major = 3;
-        public const int minor = 1;
-        public const int patch = 1;
+        internal const string Release = "3.2";
         public static bool single = false;
 
         public static String GetName()
@@ -16,7 +14,7 @@ namespace sweepnet
         }
         public static String GetVersion()
         {
-            return $"{major}.{minor}.{patch}";
+            return Release;
         }
 
         public static bool IsSingleInstance()

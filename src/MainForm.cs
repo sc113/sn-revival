@@ -9,6 +9,7 @@ using System.Text;
 using System.Diagnostics;
 using System.Windows.Forms;
 using System.Threading;
+using System.Threading.Tasks;
 
 using System.Xml;
 using sweepnet.core;
@@ -402,7 +403,7 @@ namespace sweepnet
             revs_tool_panel.Items.AddRange([p_back, p_review, p_next, p_gmc]);
             revs_tool_panel.Visible = false;
 
-            main_menu.ShowItemToolTips = true;
+            ConfigureMainMenu();
             themeToggle = new ToolStripButton
             {
                 Name = DesktopTheme.ThemeButton, Alignment = ToolStripItemAlignment.Right,
@@ -416,13 +417,9 @@ namespace sweepnet
                 DesktopTheme.Apply(this, recolor: true, borderlessStrips: [pages_tool_panel, revs_tool_panel, diffViewButtons]);
                 ApplyWorkspaceColors();
             };
-            var account = new ToolStripMenuItem(T("Change account")) { Alignment = ToolStripItemAlignment.Right };
-            account.Click += (_, _) => ChangeAccount();
             reviewedCount = CreateProgressBadge(reviewed: true);
             viewedCount = CreateProgressBadge(reviewed: false);
-            actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
             diffViewButtons = CreateDiffViewButtons();
-            main_menu.Items.AddRange([account, actionStatus]);
             ApplyDiffView();
             feedVisibility = new ToolStripButton(T("Page list"))
             {
@@ -435,6 +432,66 @@ namespace sweepnet
             feedVisibility.Click += (_, _) => SwitchListbox(!list_visible);
             viewTools.Items.AddRange([feedVisibility, themeToggle, viewedCount, reviewedCount]);
             UpdateStatistics();
+        }
+
+        private void ConfigureMainMenu()
+        {
+            MainMenuStrip = main_menu;
+            main_menu.ShowItemToolTips = true;
+            var application = new ToolStripMenuItem(T("Application"));
+            application.DropDownItems.Add(new ToolStripMenuItem(T("Options"), null, (_, _) => DoOpenSettings()));
+            application.DropDownItems.Add(new ToolStripMenuItem(T("Change account"), null, (_, _) => ChangeAccount()));
+
+            var information = new ToolStripMenuItem(T("Information"));
+            var checkVersion = new ToolStripMenuItem(T("Check for a new version"));
+            checkVersion.Click += async (_, _) => await CheckVersionAsync(checkVersion);
+            information.DropDownItems.Add(checkVersion);
+            if (aw.mysite.IsRussianWikipedia)
+            {
+                information.DropDownItems.Add(new ToolStripMenuItem(T("Edits tagged Sweep-Net"), null, (_, _) =>
+                    OpenUrl("https://ru.wikipedia.org/wiki/Служебная:Свежие_правки?days=30&limit=500&tagfilter=" + MediaWikiSite.EditTag)));
+            }
+            information.DropDownItems.Add(new ToolStripMenuItem(T("Patrol log"), null, (_, _) =>
+                OpenUrl("https://ru.wikipedia.org/wiki/Служебная:Журналы?type=review")));
+            information.DropDownItems.Add(new ToolStripSeparator());
+            information.DropDownItems.Add(new ToolStripMenuItem(T("About"), null, (_, _) => DoOpenAboutForm()));
+
+            actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
+            main_menu.Items.AddRange([application, information, actionStatus]);
+        }
+
+        private async Task CheckVersionAsync(ToolStripMenuItem command)
+        {
+            command.Enabled = false;
+            string title = command.Text;
+            try
+            {
+                System.Version published = await Task.Run(WikiRelease.Latest);
+                if (closing || IsDisposed)
+                    return;
+
+                int comparison = WikiRelease.CompareToInstalled(published);
+                string message = comparison switch
+                {
+                    > 0 => string.Format(T("Sweep-Net {0} is available."), published),
+                    < 0 => string.Format(T("Wikipedia lists Sweep-Net {0}. Your version {1} is newer."), published, Version.Release),
+                    _ => string.Format(T("You have the latest version of Sweep-Net ({0})."), Version.Release)
+                };
+                MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (comparison != 0 && !closing)
+                    OpenUrl(WikiRelease.ArticleUrl);
+            }
+            catch (Exception error)
+            {
+                if (!closing && !IsDisposed)
+                    MessageBox.Show(this, T("Could not check the latest version.") + "\n\n" + error.Message,
+                        title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                if (!closing && !IsDisposed)
+                    command.Enabled = true;
+            }
         }
 
         private ToolStrip CreateDiffViewButtons()
@@ -624,6 +681,9 @@ namespace sweepnet
         private void ChangeAccount()
         {
             if (!de.CanLeave())
+                return;
+            if (MessageBox.Show(this, T("Sign out of Sweep-Net and switch to another account?"), T("Change account"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             try
             {
@@ -1313,9 +1373,6 @@ namespace sweepnet
 
         public void UpdateLanguage()
         {
-            // Main Menu
-            TranslateControls(настройкиToolStripMenuItem, оПрограммеToolStripMenuItem);
-
             // Toolbar
             pro_mode.Text = T("Revisions");
             pro_mode.ToolTipText = T("Show page revisions");
@@ -1791,16 +1848,6 @@ namespace sweepnet
                 return;
             Stop_Work();
             Start_Work();
-        }
-
-        private void SettingsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DoOpenSettings();
-        }
-
-        private void AboutToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DoOpenAboutForm();
         }
 
         private void KeyPressHandler(object sender, KeyPressEventArgs e)

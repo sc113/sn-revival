@@ -33,7 +33,7 @@ using System.Runtime.InteropServices;
 // используя "*", как показано ниже:
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.1.1.0")]
-[assembly: AssemblyInformationalVersion("3.1.1")]
+[assembly: AssemblyFileVersion(sweepnet.Version.Release + ".0.0")]
+[assembly: AssemblyInformationalVersion(sweepnet.Version.Release)]
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows10.0.17763.0")]
 [assembly: InternalsVisibleTo("SweepNet.Smoke")]

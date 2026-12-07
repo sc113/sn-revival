@@ -339,7 +339,6 @@
   <phrase><orig>GPL-3.0 or later</orig><new>Лицензия GPL-3.0 или новее</new></phrase>
   <phrase><orig>Original author — Haffman</orig><new>Автор оригинала — Haffman</new></phrase>
   <phrase><orig>Redesign — Solidest</orig><new>Переработка — Solidest</new></phrase>
-  <phrase><orig>Ukrainian translation — Base</orig><new>Украинский перевод — Base</new></phrase>
   <phrase><orig>Wikitext of the first revision</orig><new>Исходный текст первой версии</new></phrase>
   <phrase><orig>Temporary account</orig><new>Временная учётная запись</new></phrase>
   <phrase><orig>File uploader</orig><new>Загружающий файлы</new></phrase>
@@ -352,6 +351,17 @@
   <phrase><orig>Restoring your session…</orig><new>Восстанавливаем сеанс…</new></phrase>
   <phrase><orig>Your session has expired. Sign in again.</orig><new>Сеанс истёк. Войдите снова.</new></phrase>
   <phrase><orig>Change account</orig><new>Сменить учётную запись</new></phrase>
+  <phrase><orig>Application</orig><new>Программа</new></phrase>
+  <phrase><orig>Information</orig><new>Информация</new></phrase>
+  <phrase><orig>Sign out of Sweep-Net and switch to another account?</orig><new>Выйти из Sweep-Net и сменить учётную запись?</new></phrase>
+  <phrase><orig>Check for a new version</orig><new>Проверить новую версию</new></phrase>
+  <phrase><orig>Edits tagged Sweep-Net</orig><new>Правки с меткой Sweep-Net</new></phrase>
+  <phrase><orig>Patrol log</orig><new>Журнал патрулирования</new></phrase>
+  <phrase><orig>Sweep-Net {0} is available.</orig><new>Вышла новая версия Sweep-Net {0}.</new></phrase>
+  <phrase><orig>Wikipedia lists Sweep-Net {0}. Your version {1} is newer.</orig><new>На странице Википедии указана версия Sweep-Net {0}. У вас установлена более новая версия {1}.</new></phrase>
+  <phrase><orig>You have the latest version of Sweep-Net ({0}).</orig><new>У вас актуальная версия Sweep-Net {0}.</new></phrase>
+  <phrase><orig>Could not check the latest version.</orig><new>Не удалось проверить версию Sweep-Net.</new></phrase>
+  <phrase><orig>The release version is missing from the Wikipedia page.</orig><new>На странице Википедии не найден номер последней версии.</new></phrase>
   <phrase><orig>Review tools</orig><new>Проверка</new></phrase>
   <phrase><orig>Overview</orig><new>Обзор</new></phrase>
   <phrase><orig>Info</orig><new>Инфо</new></phrase>

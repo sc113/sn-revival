@@ -339,7 +339,6 @@
   <phrase><orig>GPL-3.0 or later</orig><new>Ліцензія GPL-3.0 або новіша</new></phrase>
   <phrase><orig>Original author — Haffman</orig><new>Автор оригіналу — Haffman</new></phrase>
   <phrase><orig>Redesign — Solidest</orig><new>Переробка — Solidest</new></phrase>
-  <phrase><orig>Ukrainian translation — Base</orig><new>Український переклад — Base</new></phrase>
   <phrase><orig>Wikitext of the first revision</orig><new>Вікітекст першої версії</new></phrase>
   <phrase><orig>Temporary account</orig><new>Тимчасовий обліковий запис</new></phrase>
   <phrase><orig>File uploader</orig><new>Завантажувач файлів</new></phrase>
@@ -352,6 +351,17 @@
   <phrase><orig>Restoring your session…</orig><new>Відновлюємо сеанс…</new></phrase>
   <phrase><orig>Your session has expired. Sign in again.</orig><new>Термін дії сеансу минув. Увійдіть знову.</new></phrase>
   <phrase><orig>Change account</orig><new>Змінити обліковий запис</new></phrase>
+  <phrase><orig>Application</orig><new>Програма</new></phrase>
+  <phrase><orig>Information</orig><new>Інформація</new></phrase>
+  <phrase><orig>Sign out of Sweep-Net and switch to another account?</orig><new>Вийти зі Sweep-Net і змінити обліковий запис?</new></phrase>
+  <phrase><orig>Check for a new version</orig><new>Перевірити наявність нової версії</new></phrase>
+  <phrase><orig>Edits tagged Sweep-Net</orig><new>Редагування з міткою Sweep-Net</new></phrase>
+  <phrase><orig>Patrol log</orig><new>Журнал патрулювання</new></phrase>
+  <phrase><orig>Sweep-Net {0} is available.</orig><new>Вийшла нова версія Sweep-Net {0}.</new></phrase>
+  <phrase><orig>Wikipedia lists Sweep-Net {0}. Your version {1} is newer.</orig><new>На сторінці Вікіпедії вказано версію Sweep-Net {0}. У вас установлено новішу версію {1}.</new></phrase>
+  <phrase><orig>You have the latest version of Sweep-Net ({0}).</orig><new>У вас актуальна версія Sweep-Net {0}.</new></phrase>
+  <phrase><orig>Could not check the latest version.</orig><new>Не вдалося перевірити версію Sweep-Net.</new></phrase>
+  <phrase><orig>The release version is missing from the Wikipedia page.</orig><new>На сторінці Вікіпедії не знайдено номер останньої версії.</new></phrase>
   <phrase><orig>Review tools</orig><new>Перевірка</new></phrase>
   <phrase><orig>Overview</orig><new>Огляд</new></phrase>
   <phrase><orig>Info</orig><new>Інфо</new></phrase>

@@ -40,11 +40,11 @@ namespace sweepnet
                 ForeColor = DesktopTheme.Muted
             });
             content.Controls.Add(Link("Source code on GitHub".T(), "https://github.com/sweep-net-wiki/sweep-net"));
-            content.Controls.Add(Link("Википедия:Sweep-Net", "https://ru.wikipedia.org/wiki/Википедия:Sweep-Net"));
+            content.Controls.Add(Link("Википедия:Sweep-Net", WikiRelease.ArticleUrl));
             content.Controls.Add(Link("GPL-3.0 or later".T(), "https://www.gnu.org/licenses/gpl-3.0.html"));
             content.Controls.Add(new Label
             {
-                Text = string.Join("\n", "Original author — Haffman".T(), "Redesign — Solidest".T(), "Ukrainian translation — Base".T()),
+                Text = string.Join("\n", "Original author — Haffman".T(), "Redesign — Solidest".T()),
                 AutoSize = true, MaximumSize = new Size(368, 0), Margin = new Padding(0, 8, 0, 14),
                 ForeColor = DesktopTheme.Muted
             });
