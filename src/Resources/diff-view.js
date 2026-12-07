@@ -249,6 +249,7 @@
         link.replaceWith(button);
     });
     const post = message => window.chrome.webview.postMessage(message);
+    document.addEventListener('pointerdown', () => post({ type: 'pointer' }), true);
     const authors = () => document.getElementById('authors');
     let editOptions = null;
     const edits = new Map();

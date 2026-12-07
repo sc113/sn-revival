@@ -294,19 +294,27 @@ namespace sweepnet
 
         public void Review(long revision, bool unapprove, string summary)
         {
-            string comment = ReviewComment(apiUrl.IdnHost, summary);
+            string comment = ReviewComment(apiUrl.IdnHost, summary, unapprove);
             XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(comment) +
                 (unapprove ? "&unapprove=1" : "")).Element("review");
             if ((string)result?.Attribute("result") != "Success")
                 throw new InvalidOperationException("MediaWiki did not confirm the review.");
         }
 
-        internal static string ReviewComment(string host, string summary)
+        internal static string ReviewComment(string host, string summary, bool unapprove = false)
         {
-            string credit = host is "ru.wikipedia.org" or "uk.wikipedia.org" ? "через Sweep-Net" : "via Sweep-Net";
+            string credit = (host, unapprove) switch
+            {
+                ("ru.wikipedia.org", false) => "проверено через Sweep-Net",
+                ("ru.wikipedia.org", true) => "отметка снята через Sweep-Net",
+                ("uk.wikipedia.org", false) => "перевірено через Sweep-Net",
+                ("uk.wikipedia.org", true) => "позначку знято через Sweep-Net",
+                (_, false) => "reviewed via Sweep-Net",
+                _ => "unreviewed via Sweep-Net"
+            };
             string comment = summary?.Trim() ?? "";
             if (comment.Length == 0)
-                return char.ToUpperInvariant(credit[0]) + credit[1..];
+                return credit;
 
             string suffix = " (" + credit + ")";
             return comment.Equals(credit, StringComparison.OrdinalIgnoreCase) ||

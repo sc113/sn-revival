@@ -55,6 +55,8 @@ namespace sweepnet
             Invalidate();
         }
 
+        internal static Color MetadataAccent => DesktopTheme.IsDark ? Color.FromArgb(141, 214, 221) : Color.FromArgb(22, 111, 120);
+
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
@@ -89,13 +91,13 @@ namespace sweepnet
             {
                 using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
                 e.Graphics.FillRectangle(backdrop, ClientRectangle);
-                DesktopTheme.DrawGlassButton(e.Graphics, ClientRectangle, DesktopTheme.Accent, Enabled,
+                DesktopTheme.DrawGlassButton(e.Graphics, ClientRectangle, MetadataAccent, Enabled,
                     active, hovered, hovered && pressed);
                 if (Focused && ShowFocusCues)
                     ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4));
             }
             DesktopTheme.DrawFeedIcon(e.Graphics, ClientRectangle, icon, active ? Color.White
-                : !Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : DesktopTheme.Accent);
+                : !Enabled ? SystemColors.GrayText : SystemInformation.HighContrast ? SystemColors.ControlText : MetadataAccent);
         }
     }
 
@@ -234,9 +236,8 @@ namespace sweepnet
                     graphics.FillRectangle(brush, 5, 10, 2, 4);
                     break;
                 case FeedIcon.Restart:
-                    graphics.DrawLine(pen, 2.5f, 3, 2.5f, 13);
-                    graphics.DrawLine(pen, 5.5f, 8, 13.5f, 8);
-                    graphics.DrawLines(pen, new PointF[] { new(8.5f, 5), new(5.5f, 8), new(8.5f, 11) });
+                    graphics.DrawArc(pen, 3, 3, 10, 10, 215, 285);
+                    graphics.DrawLines(pen, [new PointF(3, 3), new(3, 7), new(7, 7)]);
                     break;
                 case FeedIcon.Refresh:
                     graphics.DrawArc(pen, 3, 3, 10, 10, 190, 140);

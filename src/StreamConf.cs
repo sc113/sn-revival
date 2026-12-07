@@ -21,6 +21,7 @@ namespace sweepnet
         private readonly TextBox category = new();
         private readonly TextBox startPage = new();
         private readonly TextBox contributor = new();
+        private readonly ContributionPicker contributorPicker;
         private readonly TextBox contributionDate = new();
         private readonly TextBox pages = new() { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical };
         private readonly CheckBox[] namespaces = new[]
@@ -45,7 +46,9 @@ namespace sweepnet
 
         public StreamConf() : this(SiteManagerClass.current == "ru.wiki") { }
 
-        internal StreamConf(bool hasDisambiguation)
+        internal StreamConf(bool hasDisambiguation) : this(hasDisambiguation, null) { }
+
+        internal StreamConf(bool hasDisambiguation, CoreOperations connection)
         {
             SuspendLayout();
             Text = "Stream configuration".T();
@@ -151,12 +154,14 @@ namespace sweepnet
             userTab.Controls.Add(userBody);
             userBody.Controls.Add(DialogLayout.Heading("User's contributions"));
             userBody.Controls.Add(Hint("Review pages that the selected user has edited."));
-            userBody.Controls.Add(Field("Wiki username", contributor, "Enter the name without the user prefix."));
+            contributorPicker = new ContributionPicker(contributor, connection);
+            userBody.Controls.Add(contributorPicker);
             AddChoices(contribution, "Full contribution", "Starting from a date (UTC)");
             userBody.Controls.Add(Field("Period", contribution));
             contributionDate.PlaceholderText = pendingDate.PlaceholderText;
             contributionDateField = Field("Date and time (UTC)", contributionDate);
             userBody.Controls.Add(contributionDateField);
+            userBody.Controls.Add(contributorPicker.CreateRankings());
 
             var filterScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = DesktopTheme.Surface, Margin = Padding.Empty };
             content.Controls.Add(filterScroll, 1, 0);
@@ -445,12 +450,14 @@ namespace sweepnet
                     StreamConfig.list.AddRange(pageTitles);
                     break;
                 case WorkMode.Contribution:
-                    if (InvalidName(contributor.Text)) { ShowError("Incorrect user!", contributor); return; }
+                    string user = contributorPicker.User;
+                    if (!ContributionPicker.IsValid(user)) { ShowError("Incorrect user!", contributor); return; }
                     if (contribution.SelectedIndex == 1 && !StreamConfig.IsValidDate(contributionDate.Text))
                     { ShowError("Incorrect date!", contributionDate); return; }
                     StreamConfig.SetOption("smode_4", contribution.SelectedIndex);
-                    StreamConfig.SetOption("user", contributor.Text.Trim());
+                    StreamConfig.SetOption("user", user);
                     StreamConfig.SetOption("user_time", contributionDate.Text.Trim());
+                    contributorPicker.Remember();
                     break;
             }
 

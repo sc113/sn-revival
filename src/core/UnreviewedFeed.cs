@@ -16,13 +16,12 @@ namespace sweepnet
             internal bool Finished;
 
             // FlaggedRevs sorts on page_title, without the namespace prefix.
-            internal string NextTitle
+            internal string NextTitle => SortTitle(Pages.Peek());
+
+            internal string SortTitle(XElement page)
             {
-                get
-                {
-                    string title = (string)Pages.Peek().Attribute("title") ?? "";
-                    return (Namespace == "0" ? title : title[(title.IndexOf(':') + 1)..]).Replace(' ', '_');
-                }
+                string title = (string)page.Attribute("title") ?? "";
+                return (Namespace == "0" ? title : title[(title.IndexOf(':') + 1)..]).Replace(' ', '_');
             }
         }
 
@@ -36,7 +35,7 @@ namespace sweepnet
             this.namespaces = namespaces.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Distinct().Select(ns => new NamespaceCursor(ns)).ToArray();
             this.redirectFilter = redirectFilter;
-            this.start = string.IsNullOrEmpty(start) ? "" : "&urstart=" + MediaWikiSite.Encode(start.Trim().Replace(' ', '_'));
+            this.start = string.IsNullOrEmpty(start) ? "" : "&gurstart=" + MediaWikiSite.Encode(start.Trim().Replace(' ', '_'));
         }
 
         internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken cancellation)
@@ -66,19 +65,21 @@ namespace sweepnet
 
         private void Fill(MediaWikiSite site, int limit, NamespaceCursor cursor, CancellationToken cancellation)
         {
-            XElement response = site.Query("action=query&list=unreviewedpages&urnamespace=" + cursor.Namespace +
-                "&urfilterlevel=0&urfilterredir=" + redirectFilter + "&urlimit=" + limit +
+            XElement response = site.Query("action=query&generator=unreviewedpages&prop=info|flagged&gurnamespace=" + cursor.Namespace +
+                "&gurfilterlevel=0&gurfilterredir=" + redirectFilter + "&gurlimit=" + limit +
                 (cursor.Continuation ?? start), cancellation);
-            XElement pages = response.Element("query")?.Element("unreviewedpages");
-            if (pages == null)
-                throw new InvalidOperationException("MediaWiki did not return the requested list.");
 
             cancellation.ThrowIfCancellationRequested();
             string next = MediaWikiSite.ContinueWith(response);
             cursor.Finished = next == null || next == cursor.Continuation;
             cursor.Continuation = next;
-            foreach (XElement page in pages.Elements("p"))
+            var pages = response.Element("query")?.Element("pages")?.Elements("page") ?? Enumerable.Empty<XElement>();
+            foreach (XElement page in pages.Where(page => page.Element("flagged")?.Attribute("stable_revid") == null &&
+                (long?)page.Attribute("lastrevid") > 0).OrderBy(cursor.SortTitle, StringComparer.Ordinal))
+            {
+                page.SetAttributeValue("revid", (long)page.Attribute("lastrevid"));
                 cursor.Pages.Enqueue(page);
+            }
         }
     }
 }

@@ -405,6 +405,7 @@ namespace sweepnet
         private void UpdateFeed(Func<CancellationToken, (XElement[] Items, bool Finished)> read,
             bool background, bool finish, bool threaded)
         {
+            bool unreviewedOnly = StreamConfig.GetWMode() == WorkMode.UnreviewedArticles;
             updating = true;
             var cancellation = new CancellationTokenSource();
             feedCancellation = cancellation;
@@ -438,6 +439,7 @@ namespace sweepnet
                                     ns = (int)item.Attribute("ns"),
                                     curr_id = revision,
                                     stable_id = (long?)item.Attribute("stable_revid") ?? -1,
+                                    UnreviewedOnly = unreviewedOnly,
                                     diff_size = (int?)item.Attribute("diff_size") ?? -1,
                                     check = true
                                 };

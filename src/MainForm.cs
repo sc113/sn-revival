@@ -340,6 +340,7 @@ namespace sweepnet
             diff_browser.EditRequested += de.Apply;
             diff_browser.DraftChanged += de.ReloadSavedDiff;
             diff_browser.ShortcutPressed += key => HandleShortcut(key);
+            diff_browser.PointerPressed += CloseMainMenu;
             diff_browser.UserClicked += name =>
             {
                 if (!string.IsNullOrWhiteSpace(name))
@@ -441,6 +442,8 @@ namespace sweepnet
             var application = new ToolStripMenuItem(T("Application"));
             application.DropDownItems.Add(new ToolStripMenuItem(T("Options"), null, (_, _) => DoOpenSettings()));
             application.DropDownItems.Add(new ToolStripMenuItem(T("Change account"), null, (_, _) => ChangeAccount()));
+            application.DropDownItems.Add(new ToolStripSeparator());
+            application.DropDownItems.Add(new ToolStripMenuItem(T("Exit"), null, (_, _) => Close()));
 
             var information = new ToolStripMenuItem(T("Information"));
             var checkVersion = new ToolStripMenuItem(T("Check for a new version"));
@@ -465,6 +468,13 @@ namespace sweepnet
                 Margin = new Padding(8, 1, 4, 1)
             };
             main_menu.Items.AddRange([application, information, readOnly, actionStatus]);
+        }
+
+        private void CloseMainMenu()
+        {
+            foreach (var item in main_menu.Items.OfType<ToolStripMenuItem>())
+                if (item.DropDown.Visible)
+                    item.HideDropDown();
         }
 
         private async Task CheckVersionAsync(ToolStripMenuItem command)
@@ -1400,7 +1410,7 @@ namespace sweepnet
             p_review.Text = T("Review the selected changes");
             feedHints = new ToolTip(components);
             AddHint(feedHints, feedSettings, "Stream configuration");
-            AddHint(feedHints, feedRestart, "Restart the stream");
+            AddHint(feedHints, feedRestart, "Start the feed from the beginning");
             AddHint(feedHints, reload, "Refresh feed");
             AddHint(feedHints, start, "Resume feed");
             AddHint(feedHints, pause, "Pause feed");
@@ -1444,7 +1454,7 @@ namespace sweepnet
         {
             if (!de.CanLeave())
                 return;
-            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia);
+            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia, aw);
             if (configuration.ShowDialog(this) == DialogResult.OK && de.CanLeave())
             {
                 Stop_Work();

@@ -71,8 +71,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
             case "review":
                 reviewRequests++;
                 bool uk = request.RequestUri.IdnHost == "uk.wikipedia.org";
-                string expectedComment = reviewRequests == 3 ? (uk ? "Через Sweep-Net" : "Via Sweep-Net") :
-                    (uk ? "A & B (через Sweep-Net)" : "A & B (via Sweep-Net)");
+                string expectedComment = reviewRequests == 3 ? (uk ? "позначку знято через Sweep-Net" : "unreviewed via Sweep-Net") :
+                    (uk ? "A & B (перевірено через Sweep-Net)" : "A & B (reviewed via Sweep-Net)");
                 Check(data["assert"] == "user" && data["revid"] == "4294967298" &&
                     data["comment"] == expectedComment && data["tags"] == null,
                     "review and unreview summaries, including bad-token retry");
@@ -376,7 +376,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 {
                     "review" when request.Method == HttpMethod.Post && body["token"] == "CSRF" &&
                         body["revid"] == "91" && body["assert"] == "user" && body["centralauthtoken"] == null &&
-                        body["comment"] == "Review fixture (через Sweep-Net)" && body["tags"] == null => "<review result='Success'/>",
+                        body["comment"] == "Review fixture (перевірено через Sweep-Net)" && body["tags"] == null => "<review result='Success'/>",
                     "query" when query["meta"] == "userinfo" && query["assert"] == "user" =>
                         "<query><userinfo><rights>" + (CanReview ? "<r>review</r>" : "<r>read</r>") + "</rights></userinfo></query>",
                     "query" when query["meta"] == "tokens" => "<query><tokens csrftoken='CSRF'/></query>",
@@ -438,6 +438,7 @@ internal static class Program
         SweepNetFixture.Run();
         TestReleaseVersion();
         TestUnreviewedFeed();
+        TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
 
         if (args.Contains("--ui") || args.Contains("--layouts"))
@@ -468,8 +469,8 @@ internal static class Program
             WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.1.1")) < 0 &&
             WikiRelease.ReadVersion("Sweep-Net 9.0\n| дата последней версии = 2026") == null,
             "The published release compares numerically and historical text is ignored.");
-        Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == "Через Sweep-Net" &&
-            MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (через Sweep-Net)") == "Проверено (через Sweep-Net)",
+        Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == "проверено через Sweep-Net" &&
+            MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (проверено через Sweep-Net)") == "Проверено (проверено через Sweep-Net)",
             "Russian patrol comments include the application signature exactly once.");
     }
 
@@ -565,20 +566,66 @@ internal static class Program
                 response = "<query><general/></query>";
             else
             {
-                Require(query["list"] == "unreviewedpages" && query["urfilterredir"] == "redirects" && query["urlimit"] == "2",
+                Require(query["generator"] == "unreviewedpages" && query["prop"] == "info|flagged" &&
+                    query["gurfilterredir"] == "redirects" && query["gurlimit"] == "2",
                     "Namespace queries retain the redirects filter and page limit");
-                response = (query["urnamespace"], query.GetValues("urstart")?.SingleOrDefault()) switch
+                response = (query["gurnamespace"], query.GetValues("gurstart")?.SingleOrDefault()) switch
                 {
-                    ("0", "A_name") => "<continue urstart='E' continue='-||'/><query><unreviewedpages>" +
-                        "<p ns='0' title='A name'/><p ns='0' title='C'/></unreviewedpages></query>",
-                    ("10", "A_name") => "<query><unreviewedpages><p ns='10' title='Template:B'/>" +
-                        "<p ns='10' title='Template:D'/></unreviewedpages></query>",
-                    ("0", "E") => "<query><unreviewedpages><p ns='0' title='E'/></unreviewedpages></query>",
+                    ("0", "A_name") => "<continue gurstart='E' continue='-||'/><query><pages>" +
+                        "<page ns='0' title='C' lastrevid='3'/><page ns='0' title='A name' lastrevid='1'/>" +
+                        "<page ns='0' title='Already reviewed' lastrevid='9'><flagged stable_revid='8'/></page></pages></query>",
+                    ("10", "A_name") => "<query><pages><page ns='10' title='Template:B' lastrevid='2'/>" +
+                        "<page ns='10' title='Template:D' lastrevid='4'/></pages></query>",
+                    ("0", "E") => "<query><pages><page ns='0' title='E' lastrevid='5'/></pages></query>",
                     _ => throw new Exception("Unexpected unreviewed namespace or continuation")
                 };
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
         }
+    }
+
+    private static void TestContributionRankings()
+    {
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture());
+        site.Discover();
+        foreach (string input in new[] { " Example_Name ", "User:Example_Name", "u:Example_Name", "Участник: Example_Name",
+            "Участница:Example_Name", "Користувачка:Example_Name" })
+            Require(ContributionRankings.NormalizeUser(input, site) == "Example Name", "Normalise supported username prefixes.");
+        foreach (int days in new[] { 1, 7, 30 })
+            Require(ContributionRankings.ActiveEditors(site, days, null, CancellationToken.None)
+                .SequenceEqual([new ContributorCount("Active", 2), new ContributorCount("Second", 1)]),
+                "Active-editor rankings follow continuation and exclude autopatrollers and temporary accounts.");
+        Require(ContributionRankings.MyReviewedAuthors(site, "input name", null, CancellationToken.None)
+            .SequenceEqual([new ContributorCount("Active", 2)]),
+            "The personal ranking counts current manual patrol marks by other authors, including first reviews.");
+    }
+
+    private sealed class RankingsFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response = q["list"] switch
+            {
+                "allusers" => "<query><allusers><u userid='1'/></allusers></query>",
+                "recentchanges" when q["rccontinue"] == null => "<continue rccontinue='next'/><query><recentchanges>" +
+                    "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5'/></recentchanges></query>",
+                "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/></recentchanges></query>",
+                "logevents" when q["leuser"] == "Reviewer" => "<query><logevents>" +
+                    Log("approve", 10) + Log("approve-i", 11) + Log("approve", 12) + Log("unapprove", 13) + Log("approve", 10) +
+                    "</logevents></query>",
+                null when q["meta"] == "siteinfo" => "<query><general/><namespaces><ns id='2'>Користувачка</ns></namespaces></query>",
+                null when q["meta"] == "userinfo" => "<query><userinfo name='Reviewer'/></query>",
+                null when q["revids"] == "10|11|12" => "<query><pages><page><revisions>" +
+                    "<rev revid='10' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
+                    "<rev revid='11' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
+                    "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev></revisions></page></pages></query>",
+                _ => throw new InvalidOperationException("Unexpected ranking query.")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
+
+        private static string Log(string action, int id) => $"<item action='{action}'><params><param _idx='0'>{id}</param></params></item>";
     }
 
     private static void CheckReportedEditComment(MediaWikiSite site)
@@ -767,6 +814,20 @@ internal static class Program
             Require(modes.TabCount == 5 && modes.TabPages.Cast<TabPage>().All(page => page.Text.Length > 1) &&
                 Enumerable.Range(0, modes.TabCount).All(i => modes.GetTabRect(i).Right <= modes.ClientSize.Width),
                 $"Stream modes do not fit at {stream.DeviceDpi} DPI: {modes.Size}, parent {modes.Parent.Size}, window {stream.ClientSize}, tabs {string.Join(", ", Enumerable.Range(0, modes.TabCount).Select(i => modes.TabPages[i].Text + " " + modes.GetTabRect(i).Right))}");
+            modes.SelectedIndex = 4;
+            var contributor = Field<TextBox>(stream, "contributor");
+            var picker = Field<ContributionPicker>(stream, "contributorPicker");
+            var chips = Field<FlowLayoutPanel>(picker, "chips");
+            contributor.Text = "Участница: Test_fixture";
+            picker.Remember();
+            var savedButtons = chips.Controls[0].Controls.OfType<Button>().ToArray();
+            Require(contributor.Text == "Test fixture" && chips.Visible && savedButtons[0].Text == contributor.Text,
+                "Remembered names appear without a prefix");
+            contributor.Clear();
+            savedButtons[0].PerformClick();
+            Require(contributor.Text == "Test fixture", "Clicking the saved name fills the contribution field");
+            savedButtons[1].PerformClick();
+            Require(chips.Controls.Count == 0, "The cross removes the saved name");
             modes.SelectedIndex = 1;
             var pending = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
             var markup = pending[StreamConfig.PendingMarkupAddition];
@@ -1089,7 +1150,7 @@ internal static class Program
             var menus = Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripMenuItem>().ToArray();
             Require(menus.Select(menu => menu.Text).SequenceEqual(["Программа", "Информация"]) &&
                 menus[0].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
-                    .SequenceEqual(["Настройки", "Сменить учётную запись"]) &&
+                    .SequenceEqual(["Настройки", "Сменить учётную запись", "Выход"]) &&
                 menus[1].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
                     .SequenceEqual(["Проверить новую версию", "Правки с меткой Sweep-Net", "Журнал патрулирования", "О программе"]),
                 "The Russian Wikipedia workspace groups settings and information in separate menus.");
@@ -1149,6 +1210,13 @@ internal static class Program
                     return;
                 }
                 int contentHeight = int.Parse(state);
+                var menu = Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripMenuItem>().First();
+                menu.ShowDropDown();
+                Require(menu.DropDown.Visible, "The application menu opens before testing a click on the viewer.");
+                await (Task<string>)evaluate.Invoke(viewer, ["document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))"]);
+                for (int attempt = 0; menu.DropDown.Visible && attempt < 20; attempt++)
+                    await Task.Delay(25);
+                Require(!menu.DropDown.Visible, "Clicking in the WebView2 workspace closes the open menu.");
                 Require(contentHeight >= 250, $"WebView2 viewport is only {contentHeight} CSS pixels tall");
                 Require(await (Task<string>)evaluate.Invoke(viewer, new object[] { """
                     Boolean(document.querySelector('.sweep-summary h1')?.textContent.trim() &&
@@ -1800,9 +1868,10 @@ internal static class Program
     {
         using var image = new Bitmap(button.Width, button.Height);
         button.DrawToBitmap(image, button.ClientRectangle);
+        Color ink = button is FeedOptionButton ? FeedOptionButton.MetadataAccent : DesktopTheme.Accent;
         var pixels = (from y in Enumerable.Range(0, image.Height)
                       from x in Enumerable.Range(0, image.Width)
-                      where image.GetPixel(x, y).ToArgb() == DesktopTheme.Accent.ToArgb()
+                      where image.GetPixel(x, y).ToArgb() == ink.ToArgb()
                       select new Point(x, y)).ToArray();
         Require(pixels.Length > 4 &&
             Math.Abs(pixels.Min(p => p.X) + pixels.Max(p => p.X) + 1 - image.Width) <= 3 &&

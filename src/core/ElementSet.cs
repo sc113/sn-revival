@@ -78,6 +78,7 @@ namespace sweepnet
         public bool reviewed = false, rejected = false, showed = false, loaded = false;
         public bool skipped = false, error = false;
         internal bool OpenedManually;
+        internal bool UnreviewedOnly;
         internal FeedEditDetails FeedEdit;
         internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
 
@@ -133,7 +134,7 @@ namespace sweepnet
             if (reviewed) { delete_me = true; skip_me = true; return; }
 
             if (stable_id < 1 && !StreamConfig.IsArticlesEnabled()) { delete_me = true; return; }
-            if (stable_id > 0 && !StreamConfig.IsDiffsEnabled()) { delete_me = true; return; }
+            if (stable_id > 0 && (UnreviewedOnly || !StreamConfig.IsDiffsEnabled())) { delete_me = true; return; }
         }
 
         public void MakeRevisions()

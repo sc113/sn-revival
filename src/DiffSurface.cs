@@ -39,6 +39,7 @@ namespace sweepnet
         public event Action<JsonElement> EditRequested;
         public event Action DraftChanged;
         public event Action<Keys> ShortcutPressed;
+        public event Action PointerPressed;
         public bool IsEditing { get; private set; }
         public bool HasDraft { get; private set; }
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -143,6 +144,9 @@ namespace sweepnet
                 return;
             switch (type.GetString())
             {
+                case "pointer":
+                    PointerPressed?.Invoke();
+                    break;
                 case "link":
                     LinkCheck?.Invoke(data.GetProperty("id").GetString(), data.GetProperty("title").GetString(),
                         data.TryGetProperty("open", out JsonElement open) && open.GetBoolean());

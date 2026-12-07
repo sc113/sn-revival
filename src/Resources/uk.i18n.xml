@@ -484,4 +484,25 @@
   <phrase><orig>Not found</orig><new>Не знайдено</new></phrase>
   <phrase><orig>Creation date</orig><new>Дата створення</new></phrase>
   <phrase><orig>First revision author</orig><new>Автор першої версії</new></phrase>
+  <phrase><orig>Exit</orig><new>Вихід</new></phrase>
+  <phrase><orig>Wiki connection</orig><new>Підключення до Вікі</new></phrase>
+  <phrase><orig>Interface settings</orig><new>Інтерфейс</new></phrase>
+  <phrase><orig>Start the feed from the beginning</orig><new>Почати потік спочатку</new></phrase>
+  <phrase><orig>Use a bare username or a prefix such as User: or u:.</orig><new>Введіть ім’я з префіксом «Користувач:», «Користувачка:», User: або u: чи лише ім’я.</new></phrase>
+  <phrase><orig>Remember this username</orig><new>Запам’ятати ім’я учасника</new></phrase>
+  <phrase><orig>Remove {0} from saved usernames</orig><new>Прибрати «{0}» зі збережених учасників</new></phrase>
+  <phrase><orig>Active editors without autopatrol</orig><new>Активні учасники без автопатрулювання</new></phrase>
+  <phrase><orig>24 hours</orig><new>За добу</new></phrase>
+  <phrase><orig>7 days</orig><new>За тиждень</new></phrase>
+  <phrase><orig>30 days</orig><new>За місяць</new></phrase>
+  <phrase><orig>Editors I reviewed most</orig><new>Кого я патрулював найчастіше</new></phrase>
+  <phrase><orig>Cancel loading</orig><new>Скасувати завантаження</new></phrase>
+  <phrase><orig>My patrol activity</orig><new>Мої перевірки</new></phrase>
+  <phrase><orig>Count current manual patrol marks by your account, grouped by the revision author.</orig><new>Покаже авторів редагувань, на яких залишилися ваші ручні позначки патрулювання.</new></phrase>
+  <phrase><orig>Rank registered editors by recent edits. The wiki may take time to return the full period.</orig><new>Покаже зареєстрованих учасників за кількістю редагувань. Завантаження всіх редагувань за період може тривати певний час.</new></phrase>
+  <phrase><orig>Loading editor ranking…</orig><new>Завантажуємо добірку учасників…</new></phrase>
+  <phrase><orig>Entries read: {0:N0}</orig><new>Опрацьовано записів: {0:N0}</new></phrase>
+  <phrase><orig>Loading cancelled.</orig><new>Завантаження скасовано.</new></phrase>
+  <phrase><orig>Could not load the editor ranking.</orig><new>Не вдалося завантажити добірку учасників.</new></phrase>
+  <phrase><orig>No editors found.</orig><new>Учасників не знайдено.</new></phrase>
 </dictionary>

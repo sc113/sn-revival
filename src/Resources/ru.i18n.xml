@@ -484,4 +484,25 @@
   <phrase><orig>Not found</orig><new>Не найдено</new></phrase>
   <phrase><orig>Creation date</orig><new>Дата создания</new></phrase>
   <phrase><orig>First revision author</orig><new>Автор первой версии</new></phrase>
+  <phrase><orig>Exit</orig><new>Выход</new></phrase>
+  <phrase><orig>Wiki connection</orig><new>Подключение к Вики</new></phrase>
+  <phrase><orig>Interface settings</orig><new>Интерфейс</new></phrase>
+  <phrase><orig>Start the feed from the beginning</orig><new>Начать поток заново</new></phrase>
+  <phrase><orig>Use a bare username or a prefix such as User: or u:.</orig><new>Введите имя с префиксом «Участник:», «Участница:», User: или u: либо только имя.</new></phrase>
+  <phrase><orig>Remember this username</orig><new>Запомнить имя участника</new></phrase>
+  <phrase><orig>Remove {0} from saved usernames</orig><new>Убрать «{0}» из сохранённых участников</new></phrase>
+  <phrase><orig>Active editors without autopatrol</orig><new>Активные участники без автопатрулирования</new></phrase>
+  <phrase><orig>24 hours</orig><new>За сутки</new></phrase>
+  <phrase><orig>7 days</orig><new>За неделю</new></phrase>
+  <phrase><orig>30 days</orig><new>За месяц</new></phrase>
+  <phrase><orig>Editors I reviewed most</orig><new>Кого я патрулировал чаще всего</new></phrase>
+  <phrase><orig>Cancel loading</orig><new>Отменить загрузку</new></phrase>
+  <phrase><orig>My patrol activity</orig><new>Мои проверки</new></phrase>
+  <phrase><orig>Count current manual patrol marks by your account, grouped by the revision author.</orig><new>Покажет авторов правок, на которых остались ваши ручные отметки патрулирования.</new></phrase>
+  <phrase><orig>Rank registered editors by recent edits. The wiki may take time to return the full period.</orig><new>Покажет зарегистрированных участников по числу правок. Загрузка всех правок за период может занять время.</new></phrase>
+  <phrase><orig>Loading editor ranking…</orig><new>Загружаем подборку участников…</new></phrase>
+  <phrase><orig>Entries read: {0:N0}</orig><new>Обработано записей: {0:N0}</new></phrase>
+  <phrase><orig>Loading cancelled.</orig><new>Загрузка отменена.</new></phrase>
+  <phrase><orig>Could not load the editor ranking.</orig><new>Не удалось загрузить подборку участников.</new></phrase>
+  <phrase><orig>No editors found.</orig><new>Участники не найдены.</new></phrase>
 </dictionary>

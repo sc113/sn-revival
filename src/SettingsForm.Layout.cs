@@ -45,11 +45,10 @@ namespace sweepnet
             shell.Controls.Add(tabControl1, 0, 0);
 
             var common = AddPage("Common");
-            var workspace = Section(common, "Language and project");
+            var workspace = Section(common, "Wiki connection");
             language.DisplayMember = nameof(Language.med_name);
             language.Items.AddRange(i18n.GetLanguages());
             project.Items.AddRange(SiteManagerClass.table.Keys.Cast<string>().Order(StringComparer.Ordinal).ToArray());
-            workspace.Controls.Add(ValueRow("Language", language));
             workspace.Controls.Add(ValueRow("Project", project));
             var monitoring = Section(common, "Real-time changes");
             monitoring.Controls.Add(ValueRow("Control the state of ", recent_count, "recent edits"));
@@ -58,6 +57,7 @@ namespace sweepnet
             diff_style.Items.AddRange(T("New///Old").Split("///", StringSplitOptions.None));
             pages.Controls.Add(ValueRow("Diff style", diff_style));
             pages.Controls.Add(auto_scroll);
+            Section(common, "Interface settings").Controls.Add(ValueRow("Language", language));
 
             var details = AddPage("Detailed");
             var reviewing = Section(details, "Reviewing");
