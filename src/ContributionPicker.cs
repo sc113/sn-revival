@@ -22,6 +22,7 @@ namespace sweepnet
         private ContributionRankings.ReviewHistory personalHistory;
         private PersonalRanking? personalRanking;
         private Button morePatrols;
+        private bool arrangingRankings;
         private CancellationTokenSource request;
 
         internal ContributionPicker(TextBox input, CoreOperations connection)
@@ -123,8 +124,11 @@ namespace sweepnet
 
         internal Control CreateRankings()
         {
-            var group = DialogLayout.Column(DockStyle.Fill);
+            var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Margin = Padding.Empty };
+            var group = DialogLayout.Column(DockStyle.None);
             group.AutoSize = false;
+            group.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            viewport.Controls.Add(group);
             var active = AddSection("Active editors without autopatrol", ("24 hours", 1), ("7 days", 7), ("30 days", 30));
             var personal = AddSection("My patrol activity", ("Authors of edits I reviewed", 0));
             Button personalSource = personal.Actions.Controls.OfType<Button>().Single();
@@ -136,27 +140,39 @@ namespace sweepnet
             rankingButtons.Add(morePatrols);
             group.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             group.RowCount = 9;
-            group.SizeChanged += (_, _) => ResizeTables();
-            group.VisibleChanged += (_, _) => ResizeTables();
+            viewport.SizeChanged += (_, _) => ResizeTables();
+            viewport.VisibleChanged += (_, _) => ResizeTables();
             active.ContentsChanged += ResizeTables;
             personal.ContentsChanged += ResizeTables;
-            return group;
+            return viewport;
 
             void ResizeTables()
             {
-                if (!group.Visible)
+                if (!viewport.Visible || arrangingRankings)
                     return;
-                int room = Math.Max(0, group.ClientSize.Height - active.ReservedHeight - personal.ReservedHeight);
-                int activeHeight = Math.Min(active.PreferredResultHeight, Math.Max(room / 2, room - personal.PreferredResultHeight));
-                group.SuspendLayout();
-                active.FitResults(activeHeight);
-                personal.FitResults(Math.Min(personal.PreferredResultHeight, room - activeHeight));
-                group.ResumeLayout(performLayout: true);
+                arrangingRankings = true;
+                try
+                {
+                    int reserved = active.ReservedHeight + personal.ReservedHeight;
+                    int needed = reserved + active.MinimumResultHeight + personal.MinimumResultHeight;
+                    group.Size = new Size(viewport.ClientSize.Width, Math.Max(viewport.Height, needed));
+                    int room = group.ClientSize.Height - reserved;
+                    int activeHeight = Math.Min(active.PreferredResultHeight,
+                        Math.Clamp(Math.Max(room / 2, room - personal.PreferredResultHeight),
+                            active.MinimumResultHeight, room - personal.MinimumResultHeight));
+                    group.SuspendLayout();
+                    active.FitResults(activeHeight);
+                    personal.FitResults(Math.Min(personal.PreferredResultHeight, room - activeHeight));
+                    group.ResumeLayout(performLayout: true);
+                }
+                finally { arrangingRankings = false; }
             }
 
             RankingSection AddSection(string title, params (string Title, int Days)[] buttons)
             {
                 var section = new RankingSection(title);
+                if (buttons[0].Days == 0)
+                    section.Heading.Margin = new Padding(0, 8, 0, 3);
                 section.Actions.Controls.AddRange(buttons.Select(option => RankingButton(section, option.Title, option.Days)).ToArray());
                 section.Cancel.Click += (_, _) => request?.Cancel();
                 section.Results.SelectedIndexChanged += (_, _) =>
@@ -216,10 +232,14 @@ namespace sweepnet
             if (days == 0)
                 morePatrols.Visible = false;
             section.BeginLoading(keepResults: extend);
-            var progress = new Progress<int>(count =>
+            var progress = new Progress<RankingProgress>(value =>
             {
                 if (request == operation && !IsDisposed)
-                    section.ShowStatus(string.Format("Entries read: {0:N0}".T(), count));
+                    section.ShowStatus(value.EntryLimit is int limit
+                        ? string.Format("This batch: {0:N0} of up to {1:N0}".T(), value.Entries, limit)
+                        : value.Days == 1
+                            ? string.Format("Read {0:N0} · {1:0.#} / 24 h".T(), value.Entries, value.Scanned.TotalHours)
+                            : string.Format("Read {0:N0} · {1:0.#} / {2} d".T(), value.Entries, value.Scanned.TotalDays, value.Days));
             });
             try
             {
@@ -353,7 +373,8 @@ namespace sweepnet
         private sealed class RankingSection
         {
             private readonly string title;
-            private bool resultsExpanded;
+            private bool expanded = true;
+            private bool hasStatus;
             internal readonly Button Heading;
             internal readonly FlowLayoutPanel Actions = DialogLayout.ActionRow(AnchorStyles.Left);
             internal readonly FlowLayoutPanel Info;
@@ -390,25 +411,25 @@ namespace sweepnet
                 Results.AccessibleName = this.title;
                 Heading.Click += (_, _) =>
                 {
-                    if (Results.Items.Count == 0)
-                        return;
-                    resultsExpanded = !resultsExpanded;
+                    expanded = !expanded;
                     UpdateResults();
                 };
                 UpdateResults();
             }
 
-            internal int ReservedHeight => Heading.Height + Heading.Margin.Vertical + Actions.Margin.Vertical +
-                Actions.GetPreferredSize(Size.Empty).Height +
-                (Info.Visible ? Info.GetPreferredSize(Size.Empty).Height + Info.Margin.Vertical : 0);
+            internal int ReservedHeight => Heading.Height + Heading.Margin.Vertical + (expanded
+                ? Actions.GetPreferredSize(Size.Empty).Height + Actions.Margin.Vertical +
+                    (hasStatus ? Info.GetPreferredSize(Size.Empty).Height + Info.Margin.Vertical : 0)
+                : 0);
 
-            internal int PreferredResultHeight => resultsExpanded
-                ? Results.Items.Count * Results.ItemHeight + Results.LogicalToDeviceUnits(2) + Results.Margin.Vertical
-                : 0;
+            internal int MinimumResultHeight => expanded && Results.Items.Count > 0
+                ? Results.ItemHeight + Results.LogicalToDeviceUnits(2) + Results.Margin.Vertical : 0;
+            internal int PreferredResultHeight => MinimumResultHeight > 0
+                ? MinimumResultHeight + (Results.Items.Count - 1) * Results.ItemHeight : 0;
 
             internal void FitResults(int space)
             {
-                if (!resultsExpanded)
+                if (MinimumResultHeight == 0)
                     return;
                 int height = Math.Max(2, space - Results.Margin.Vertical);
                 if (Results.Height != height)
@@ -417,20 +438,17 @@ namespace sweepnet
 
             private void UpdateResults()
             {
-                bool hasResults = Results.Items.Count > 0;
-                Heading.Text = (hasResults ? (resultsExpanded ? "▾  " : "▸  ") : "") + title;
-                Heading.TabStop = hasResults;
-                Results.Visible = hasResults && resultsExpanded;
+                Heading.Text = (expanded ? "▾  " : "▸  ") + title;
+                Actions.Visible = expanded;
+                Info.Visible = expanded && hasStatus;
+                Results.Visible = expanded && Results.Items.Count > 0;
                 ContentsChanged?.Invoke();
             }
 
             internal void BeginLoading(bool keepResults)
             {
                 if (!keepResults)
-                {
                     Results.Items.Clear();
-                    resultsExpanded = false;
-                }
                 Cancel.Visible = true;
                 ShowStatus("Loading editor ranking…".T());
                 UpdateResults();
@@ -445,10 +463,10 @@ namespace sweepnet
             internal void ShowStatus(string message)
             {
                 Status.Text = message;
-                if (!Info.Visible)
+                if (!hasStatus)
                 {
-                    Info.Visible = true;
-                    ContentsChanged?.Invoke();
+                    hasStatus = true;
+                    UpdateResults();
                 }
             }
 
@@ -460,13 +478,12 @@ namespace sweepnet
                 Results.Items.Clear();
                 Results.Items.AddRange(ranking);
                 Results.EndUpdate();
-                resultsExpanded = ranking.Length > 0;
                 if (ranking.Length == 0)
                     ShowStatus(notice == null ? "No editors found.".T() : "No editors found.".T() + " " + notice);
                 else if (notice != null)
                     ShowStatus(notice);
                 else
-                    Info.Visible = false;
+                    hasStatus = false;
                 UpdateResults();
             }
         }

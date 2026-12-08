@@ -548,7 +548,7 @@ internal static class Program
         Require(redirectBatch.Length > 0 && redirectInfo.Length == redirectBatch.Length &&
             redirectInfo.All(page => page.Attribute("redirect") != null), "Redirect-only feed returns only redirects");
 
-        Require(MarkupAddition.IsFirstPendingChange(site,
+        Require(MarkupAddition.MatchesFirstPendingEdits(site,
             new XElement("p", new XAttribute("pageid", 1930928), new XAttribute("stable_revid", 154329149)),
             CancellationToken.None), "The reported Peruvian viceroy revision only adds the genealogy template");
         Require(site.Query("action=query&list=oldreviewedpages&ornamespace=0&orlimit=2&orcategory=" +
@@ -726,9 +726,9 @@ internal static class Program
     {
         Require(StreamConfig.TechnicalEditFilter == TechnicalEditOptions.Default,
             "Saved setups without the new settings use all criteria and the one-character limit.");
-        StreamConfig.TechnicalEditFilter = new(TechnicalChange.Category, 7);
-        Require(StreamConfig.TechnicalEditFilter == new TechnicalEditOptions(TechnicalChange.Category, 7),
-            "The criteria mask and character limit round-trip together.");
+        StreamConfig.TechnicalEditFilter = new(TechnicalChange.Category, 7, 3);
+        Require(StreamConfig.TechnicalEditFilter == new TechnicalEditOptions(TechnicalChange.Category, 7, 3),
+            "The criteria mask, character limit and revision count round-trip together.");
         StreamConfig.TechnicalEditFilter = TechnicalEditOptions.Default;
         var fixture = new BatchMarkupFixture();
         using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
@@ -737,9 +737,37 @@ internal static class Program
         var matches = MarkupAddition.FindFirstPendingChanges(site, candidates, CancellationToken.None);
         Require(matches.SequenceEqual([candidates[0], candidates[2], candidates[3]]) &&
             fixture.ApiCalls == 3, "The filter batches single changes and still checks the first revision in a longer history.");
+        var consecutive = TechnicalEditOptions.Default with { Revisions = 2 };
+        Require(MarkupAddition.FindFirstPendingChanges(site, candidates, CancellationToken.None, consecutive)
+            .SequenceEqual([candidates[2]]), "The first two edits must each be technical, including across continuation.");
+        Require(!MarkupAddition.MatchesFirstPendingEdits(site, candidates[2], CancellationToken.None, consecutive with { Revisions = 3 }),
+            "A substantive edit in the checked range disqualifies the page.");
+        TestPendingRevisionRange(site);
 
         static XElement Candidate(int page, int stable, int latest) =>
             new("p", new XAttribute("pageid", page), new XAttribute("stable_revid", stable), new XAttribute("revid", latest));
+    }
+
+    private static void TestPendingRevisionRange(MediaWikiSite site)
+    {
+        StreamConfig.LoadDefault();
+        StreamConfig.PendingRevisions = new(2, 4);
+        try
+        {
+            foreach (int pending in new[] { 1, 2, 4, 5 })
+            {
+                var article = new Element
+                {
+                    page = new SweepNetPage(site, "Fixture") { ns = "0", flagged_rev = 1, maxid = 10, unflagged_count = pending }
+                };
+                article.Check();
+                Require(article.delete_me == (pending is < 2 or > 4),
+                    $"The inclusive pending revision range filters {pending} versions.");
+            }
+            Require(new PendingRevisionRange(2, 0).Includes(1000) && new PendingRevisionRange(0, 0).Includes(1),
+                "Zero in either field leaves that end of the pending revision range open.");
+        }
+        finally { StreamConfig.PendingRevisions = default; }
     }
 
     private sealed class BatchMarkupFixture(bool timeOutOnFirstHistory = false) : HttpMessageHandler
@@ -773,6 +801,10 @@ internal static class Program
                     Revision(10, 9, "Lead") + Revision(11, 10, "Lead {{example}}") +
                     Revision(20, 19, "Lead") + Revision(21, 20, "Changed") +
                     Revision(40, 39, "Lead") + Revision(41, 40, "Lead\n[[File:Example.jpg]]")),
+                _ when q["pageids"] == "3" && q["rvcontinue"] == "next" =>
+                    Revisions(Revision(32, 31, "Lead! {{example}}") + Revision(33, 32, "Substantive new text")),
+                _ when q["pageids"] == "3" && q["rvstartid"] == "30" && q["rvlimit"] != "2" =>
+                    "<continue rvcontinue='next'/>" + Revisions(Revision(30, 29, "Lead") + Revision(31, 30, "Lead {{example}}")),
                 _ when q["pageids"] == "3" && q["rvstartid"] == "30" =>
                     Revisions(Revision(30, 29, "Lead") + Revision(31, 30, "Lead {{example}}")),
                 _ => throw new InvalidOperationException("Unexpected markup-filter query.")
@@ -862,7 +894,9 @@ internal static class Program
             {
                 "allusers" => "<query><allusers><u userid='1'/></allusers></query>",
                 "recentchanges" when q["rccontinue"] == null => "<continue rccontinue='next'/><query><recentchanges>" +
-                    "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5'/></recentchanges></query>",
+                    "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5' timestamp='" +
+                    DateTimeOffset.Parse(q["rcstart"]).AddTicks((DateTimeOffset.Parse(q["rcend"]) -
+                        DateTimeOffset.Parse(q["rcstart"])).Ticks / 4).ToString("O") + "'/></recentchanges></query>",
                 "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/>" +
                     string.Concat(extraIds.Select(id => $"<rc user='Editor {id}' userid='{id}'/>")) + "</recentchanges></query>",
                 "logevents" when q["leuser"] == "Reviewer" => ReviewLog(q),
@@ -1053,7 +1087,8 @@ internal static class Program
         var tab = modes.TabPages[(int)WorkMode.Contribution];
         var picker = Field<ContributionPicker>(stream, "contributorPicker");
         var contributor = Field<TextBox>(stream, "contributor");
-        var group = tab.Controls[0].Controls.OfType<TableLayoutPanel>().Last();
+        var viewport = tab.Controls[0].Controls.OfType<Panel>().Last();
+        var group = viewport.Controls.OfType<TableLayoutPanel>().Single();
         Button[] headings = group.Controls.OfType<Button>().ToArray();
         FlowLayoutPanel[] rows = group.Controls.OfType<FlowLayoutPanel>().ToArray();
         ListBox[] lists = group.Controls.OfType<ListBox>().ToArray();
@@ -1086,17 +1121,17 @@ internal static class Program
 
         async Task CheckRankings()
         {
+            Rectangle initialBounds = stream.Bounds;
             modes.SelectedTab = tab;
-            Require(stream.Height >= Math.Min(Screen.FromControl(stream).WorkingArea.Height, stream.LogicalToDeviceUnits(730)),
-                "The contribution tab opens with room for its results.");
+            Require(stream.Bounds == initialBounds, "Switching to Contributions keeps the window the same size and position.");
             contributor.Text = "Test editor";
             picker.Remember();
             int space = headings[1].PointToScreen(Point.Empty).Y - month.PointToScreen(new Point(0, month.Height)).Y;
             Require(month.Visible && personal.Visible && !more.Visible && !results.Visible && !personalResults.Visible &&
-                space >= 0 && space <= stream.LogicalToDeviceUnits(15),
+                space >= stream.LogicalToDeviceUnits(8) && space <= stream.LogicalToDeviceUnits(22),
                 "Both search rows are visible and adjacent before results arrive.");
             month.PerformClick();
-            await WaitUntil(() => progress.Text.StartsWith("Обработано записей"));
+            await WaitUntil(() => progress.Text == string.Format("Обработано 3 · {0:0.#} из 30 дн.", 7.5));
             int spaceAboveCancel = rows[1].Top + cancel.Top - rows[0].Top - month.Bottom;
             int spaceBelowCancel = headings[1].Top - rows[1].Top - cancel.Bottom;
             Require(progress.Visible && cancel.Visible && personal.Visible &&
@@ -1116,34 +1151,39 @@ internal static class Program
                 personalResults.Items[0] is ContributorCount { Count: 3 });
             var originalHeights = lists.Select(list => list.ClientSize.Height).ToArray();
             Size defaultSize = stream.Size;
-            foreach (Size size in new[] { defaultSize + new Size(0, stream.LogicalToDeviceUnits(160)), stream.MinimumSize })
+            foreach (Size size in new[] { defaultSize + new Size(0, stream.LogicalToDeviceUnits(260)), stream.MinimumSize })
             {
                 stream.Size = size;
                 await Task.Delay(20);
                 foreach (ListBox list in new[] { results, personalResults })
                 {
-                    var edge = new Point(group.Parent.Left + group.Left + list.Right - 1,
-                        group.Parent.Top + group.Top + list.Bottom - 1);
-                    Require(!tab.AutoScroll && list.Visible && tab.ClientRectangle.Contains(edge) &&
+                    Require(!tab.AutoScroll && list.Visible && list.Bottom <= group.Height && !viewport.HorizontalScroll.Visible &&
                         list.Width < tab.Width && list.ClientSize.Height >= list.ItemHeight,
-                        $"Both results fit at {stream.DeviceDpi} DPI. List {list.ClientSize}, row height {list.ItemHeight}, edge {edge}, " +
-                            $"tab {tab.Size}, group {group.Bounds}, rows {string.Join(", ", group.GetRowHeights())}.");
+                        $"Both results fit at {stream.DeviceDpi} DPI. List {list.ClientSize}, row height {list.ItemHeight}, " +
+                            $"tab {tab.Size}, group {group.Bounds}, viewport {viewport.ClientSize}, " +
+                            $"scroll horizontal {viewport.HorizontalScroll.Visible}, vertical {viewport.VerticalScroll.Visible}, " +
+                            $"list bottom {list.Bottom}, rows {string.Join(", ", group.GetRowHeights())}.");
                 }
                 Require(rows[3].Left + more.Right <= group.ClientSize.Width,
                     "The button for an earlier period fits at the minimum width.");
                 if (size.Height > defaultSize.Height)
+                {
+                    Require(!viewport.VerticalScroll.Visible, "The expanded window scrolls inside the results only.");
                     Require(lists.Zip(originalHeights).All(pair => pair.First.ClientSize.Height > pair.Second &&
                         pair.First.ClientSize.Height > 6 * pair.First.ItemHeight),
-                        "Both expanded rankings grow beyond six visible rows when the dialog grows.");
+                        $"Both expanded rankings grow beyond six visible rows when the dialog grows. " +
+                        $"Was {string.Join(", ", originalHeights)}, now {string.Join(", ", lists.Select(list => list.Height))}.");
+                }
             }
             results.SelectedIndex = 0;
             Require(contributor.Text == "Active", "Selecting a ranked member fills in the name.");
             headings[0].PerformClick();
-            Require(!results.Visible && personalResults.Visible && month.Visible && personal.Visible,
-                "Collapsing the active results keeps both search controls and the personal results visible.");
+            Require(!results.Visible && personalResults.Visible && !month.Visible && !rows[1].Visible && personal.Visible &&
+                headings[1].Top - headings[0].Bottom <= stream.LogicalToDeviceUnits(15),
+                "Collapsing the active section hides all its controls and closes the gap.");
             headings[1].PerformClick();
-            Require(!results.Visible && !personalResults.Visible && month.Visible && personal.Visible,
-                "The personal results can also be collapsed independently.");
+            Require(!results.Visible && !personalResults.Visible && !month.Visible && !personal.Visible && !more.Visible &&
+                !rows[3].Visible, "Collapsing the personal section leaves only its heading.");
             headings[0].PerformClick();
             Require(results.Visible && results.Items.Count == extraEditors + 2 && !personalResults.Visible,
                 "Expanding the active results restores them without refreshing or expanding the other list.");
@@ -1438,21 +1478,23 @@ internal static class Program
                         !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
                     var gear = Field<Button>(stream, "technicalSettings");
                     var technicalChoice = pendingChoices[StreamConfig.PendingMarkupAddition];
-                    Require(gear.Visible && gear.Left >= technicalChoice.Right && gear.Height == technicalChoice.Height &&
+                    Require(gear.Visible && gear.Left == technicalChoice.Right && gear.Height == technicalChoice.Height &&
                         sourceHints.GetToolTip(gear).Length > 0, "The filter settings gear sits beside the source and has a tooltip.");
                     using var technical = new TechnicalEditSettingsForm(TechnicalEditOptions.Default);
                     PrepareWindow(technical);
                     var technicalBody = technical.Controls.OfType<TableLayoutPanel>().Single();
                     var criteria = technicalBody.Controls.OfType<CheckBox>().ToArray();
                     var symbols = Field<NumericUpDown>(technical, "maxSymbols");
-                    Require(criteria.Length == 6 && criteria.All(box => box.Checked) && symbols.Value == 1 &&
+                    var revisions = Field<NumericUpDown>(technical, "revisions");
+                    Require(criteria.Length == 6 && criteria.All(box => box.Checked) && symbols.Value == 1 && revisions.Value == 1 &&
                         technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
                             control.Bottom <= technical.ClientSize.Height),
                         $"All six technical criteria and the one-character default fit in {language}, dark={dark}. " +
                         $"Window {technical.ClientSize}, controls {string.Join(", ", technicalBody.Controls.Cast<Control>().Select(control => control.Bounds))}.");
                     criteria[0].Checked = false;
                     symbols.Value = 3;
-                    Require(technical.Options == new TechnicalEditOptions(TechnicalChange.All & ~TechnicalChange.Template, 3),
+                    revisions.Value = 2;
+                    Require(technical.Options == new TechnicalEditOptions(TechnicalChange.All & ~TechnicalChange.Template, 3, 2),
                         "A technical criterion can be turned off independently of the character limit.");
                     criteria[^2].Checked = criteria[^1].Checked = false;
                     Require(!symbols.Enabled, "The character limit is disabled when neither character criterion is selected.");

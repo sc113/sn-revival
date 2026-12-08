@@ -136,6 +136,12 @@ namespace sweepnet
             if (OpenedManually || RetainAfterEditOrReview)
                 return;
 
+            if (!StreamConfig.PendingRevisions.Includes(page.unflagged_count))
+            {
+                delete_me = skip_me = true;
+                return;
+            }
+
             String allowed_ns = StreamConfig.GetNamespaces();
             if (!allowed_ns.Contains("|" + ns + "|") && !allowed_ns.StartsWith(ns + "|") && !allowed_ns.EndsWith("|" + ns) && !allowed_ns.Equals(page.ns)) { delete_me = true; skip_me = true; return; }
             if (Math.Abs(diff_size) > StreamConfig.GetParamMax()) { delete_me = true; skip_me = true; return; }

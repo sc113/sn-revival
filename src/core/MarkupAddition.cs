@@ -22,7 +22,7 @@ namespace sweepnet
         All = Template | Category | File | Wikilinks | Punctuation | Symbols
     }
 
-    internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols)
+    internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols, int Revisions = 1)
     {
         internal static readonly TechnicalEditOptions Default = new(TechnicalChange.All, 1);
         internal bool Includes(TechnicalChange change) => (Changes & change) != 0;
@@ -50,16 +50,17 @@ namespace sweepnet
             var byLength = candidates.ToLookup(candidate =>
                 (long?)parents.GetValueOrDefault(candidate.Current)?.Attribute("parentid") == candidate.Stable);
             var accepted = new bool[pages.Length];
-            foreach (var batch in byLength[true].Chunk(8))
-            {
-                var texts = ByRevision(site, batch.SelectMany(candidate => new[] { candidate.Stable, candidate.Current }),
-                    "rvprop=ids|content|contentmodel&rvslots=main", cancellation);
-                foreach (var candidate in batch)
-                    accepted[candidate.Index] = Matches(site, texts.GetValueOrDefault(candidate.Stable), texts.GetValueOrDefault(candidate.Current), rules);
-            }
+            if (rules.Revisions == 1)
+                foreach (var batch in byLength[true].Chunk(8))
+                {
+                    var texts = ByRevision(site, batch.SelectMany(candidate => new[] { candidate.Stable, candidate.Current }),
+                        "rvprop=ids|content|contentmodel&rvslots=main", cancellation);
+                    foreach (var candidate in batch)
+                        accepted[candidate.Index] = Matches(site, texts.GetValueOrDefault(candidate.Stable), texts.GetValueOrDefault(candidate.Current), rules);
+                }
 
             Parallel.ForEach(byLength[false], new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = cancellation },
-                candidate => accepted[candidate.Index] = IsFirstPendingChange(site, candidate.Page, cancellation, rules));
+                candidate => accepted[candidate.Index] = MatchesFirstPendingEdits(site, candidate.Page, cancellation, rules));
 
             return pages.Where((_, index) => accepted[index]).ToArray();
         }
@@ -80,23 +81,49 @@ namespace sweepnet
             return revisions;
         }
 
-        internal static bool IsFirstPendingChange(MediaWikiSite site, XElement page, CancellationToken cancellation,
+        internal static bool MatchesFirstPendingEdits(MediaWikiSite site, XElement page, CancellationToken cancellation,
             TechnicalEditOptions? options = null)
         {
+            TechnicalEditOptions rules = options ?? TechnicalEditOptions.Default;
             long pageId = (long?)page.Attribute("pageid") ?? 0;
             long stable = (long?)page.Attribute("stable_revid") ?? 0;
             if (pageId < 1 || stable < 1)
                 return false;
 
-            var revisions = site.Query("action=query&prop=revisions&rvprop=ids|content|contentmodel&rvslots=main" +
-                "&rvdir=newer&rvlimit=2&pageids=" + MediaWikiSite.Number(pageId) +
-                "&rvstartid=" + MediaWikiSite.Number(stable), cancellation)
-                .Descendants("rev").ToArray();
-            if (revisions.Length != 2 || (long?)revisions[0].Attribute("revid") != stable ||
-                (long?)revisions[1].Attribute("parentid") != stable)
-                return false;
+            string query = "action=query&prop=revisions&rvprop=ids|content|contentmodel&rvslots=main" +
+                "&rvdir=newer&rvlimit=" + Math.Min((long)rules.Revisions + 1, 50) +
+                "&pageids=" + MediaWikiSite.Number(pageId) + "&rvstartid=" + MediaWikiSite.Number(stable);
+            string cursor = null;
+            XElement previous = null;
+            int matched = 0;
+            do
+            {
+                XElement response = site.Query(query + cursor, cancellation);
+                foreach (XElement revision in response.Descendants("rev"))
+                {
+                    if (previous == null)
+                    {
+                        if ((long?)revision.Attribute("revid") != stable)
+                            return false;
+                    }
+                    else
+                    {
+                        if ((long?)revision.Attribute("parentid") != (long?)previous.Attribute("revid") ||
+                            !Matches(site, previous, revision, rules))
+                            return false;
+                        if (++matched == rules.Revisions)
+                            return true;
+                    }
+                    previous = revision;
+                }
 
-            return Matches(site, revisions[0], revisions[1], options ?? TechnicalEditOptions.Default);
+                string next = MediaWikiSite.ContinueWith(response);
+                if (next == cursor)
+                    break;
+                cursor = next;
+            } while (cursor != null);
+
+            return false;
         }
 
         private static bool Matches(MediaWikiSite site, XElement baseline, XElement first, TechnicalEditOptions options)

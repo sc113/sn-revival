@@ -6,6 +6,11 @@ using System.Collections;
 
 namespace sweepnet
 {
+    internal readonly record struct PendingRevisionRange(int Min, int Max)
+    {
+        internal bool Includes(int count) => count >= Min && (Max == 0 || count <= Max);
+    }
+
     public static class StreamConfig
     {
         private static Hashtable h = new Hashtable();
@@ -18,6 +23,8 @@ namespace sweepnet
             h["art"] = "1";//статьи
             h["redir"] = "1";//перенаправления
             h["max_diff"] = "0";
+            h["min_pending_revisions"] = "0";
+            h["max_pending_revisions"] = "0";
             h["dir"] = "";//0 - older, 1 - newer, [2 - auto]
             h["show_articles"] = "1";
             h["show_diffs"] = "1";
@@ -31,6 +38,9 @@ namespace sweepnet
             h["category"] = "";//название категории
             h["wiki_project"] = "";
             h["wiki_project_other_ns"] = "1";
+            h["technical_edit_criteria"] = ((int)TechnicalEditOptions.Default.Changes).ToString(CultureInfo.InvariantCulture);
+            h["technical_edit_symbols"] = "1";
+            h["technical_edit_revisions"] = "1";
 
             //mode 2
             h["smode_2"] = "0";//подрежим
@@ -209,6 +219,16 @@ namespace sweepnet
         internal const int PendingWikiProject = 8;
         internal const int PendingStabilized = 9;
 
+        internal static PendingRevisionRange PendingRevisions
+        {
+            get => new(Math.Max(0, GetOptionInt("min_pending_revisions")), Math.Max(0, GetOptionInt("max_pending_revisions")));
+            set
+            {
+                SetOption("min_pending_revisions", value.Min);
+                SetOption("max_pending_revisions", value.Max);
+            }
+        }
+
         internal static TechnicalEditOptions TechnicalEditFilter
         {
             get
@@ -217,12 +237,14 @@ namespace sweepnet
                 return new(
                     int.TryParse(GetOption("technical_edit_criteria"), out int mask) && (mask & ~(int)TechnicalChange.All) == 0
                         ? (TechnicalChange)mask : defaults.Changes,
-                    int.TryParse(GetOption("technical_edit_symbols"), out int limit) && limit > 0 ? limit : defaults.MaxSymbols);
+                    int.TryParse(GetOption("technical_edit_symbols"), out int limit) && limit > 0 ? limit : defaults.MaxSymbols,
+                    Math.Max(1, GetOptionInt("technical_edit_revisions")));
             }
             set
             {
                 SetOption("technical_edit_criteria", (int)value.Changes);
                 SetOption("technical_edit_symbols", value.MaxSymbols);
+                SetOption("technical_edit_revisions", value.Revisions);
             }
         }
 

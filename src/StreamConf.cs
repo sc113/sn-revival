@@ -28,7 +28,6 @@ namespace sweepnet
         private readonly CoreOperations connection;
         private readonly CancellationTokenSource projectLookupCancellation = new();
         private bool loadingWikiProjects;
-        private bool contributionSized;
         private readonly TextBox startPage = new();
         private readonly TextBox contributor = new();
         private readonly ContributionPicker contributorPicker;
@@ -45,6 +44,8 @@ namespace sweepnet
         private readonly CheckBox unreviewedPages = Check("Unreviewed pages");
         private readonly CheckBox pendingDiffs = Check("Changes to reviewed pages");
         private readonly TextBox maxDiff = new();
+        private readonly TextBox minPending = new();
+        private readonly TextBox maxPending = new();
         private readonly Label error = new() { AutoSize = true, ForeColor = DesktopTheme.Error, Dock = DockStyle.Fill };
 
         private readonly TableLayoutPanel pendingDateField;
@@ -136,12 +137,14 @@ namespace sweepnet
             wikiProject.Enabled = false;
             pagesGroup.Controls.Add(wikiProjectField);
 
-            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Minor technical edit",
-                "Show first pending edits that match the selected technical criteria."));
-            var changeButtons = (TableLayoutPanel)pendingChoices[StreamConfig.PendingMarkupAddition].Parent;
+            var change = PendingGroup("Pending edit criteria", (StreamConfig.PendingMarkupAddition, "Minor technical edit",
+                "Check the selected number of consecutive edits after the reviewed revision."));
+            RadioButton technicalChoice = pendingChoices[StreamConfig.PendingMarkupAddition];
+            technicalChoice.Margin = new Padding(0, 0, 0, 5);
+            var changeButtons = (TableLayoutPanel)technicalChoice.Parent;
             changeButtons.ColumnCount = 2;
             changeButtons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            technicalSettings = new DialogButton
+            technicalSettings = new Button
             {
                 Text = "⚙", AccessibleName = "Configure minor technical edits".T(), Size = new Size(34, 32),
                 Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, 5)
@@ -244,6 +247,23 @@ namespace sweepnet
             filters.Controls.Add(pageTypes);
             maxDiff.PlaceholderText = "0";
             filters.Controls.Add(Field("Maximum diff size (bytes)", maxDiff, "0 means no limit."));
+            var pendingRange = new TableLayoutPanel
+            {
+                ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty
+            };
+            pendingRange.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            pendingRange.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            var minimum = Field("Minimum", minPending);
+            minimum.Margin = new Padding(0, 0, 8, 0);
+            var maximum = Field("Maximum", maxPending);
+            maximum.Margin = Padding.Empty;
+            pendingRange.Controls.Add(minimum, 0, 0);
+            pendingRange.Controls.Add(maximum, 1, 0);
+            var pendingFilter = Group("Pending revisions", pendingRange);
+            Label pendingHint = Hint("0 means no limit.");
+            pendingHint.Margin = new Padding(0, 4, 0, 0);
+            pendingFilter.Controls.Add(pendingHint);
+            filters.Controls.Add(pendingFilter);
             reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
             filters.Controls.Add(reviewTypes);
             AddChoices(direction, "Older", "Newer", "Auto");
@@ -265,34 +285,17 @@ namespace sweepnet
             CancelButton = close;
 
             LoadConfig();
-            modes.SelectedIndexChanged += (_, _) => { UpdateFields(); ApplyModeMinimumSize(); };
-            Shown += (_, _) => { ApplyModeMinimumSize(); contributorPicker.ShowChips(); LoadWikiProjects(); };
+            modes.SelectedIndexChanged += (_, _) => UpdateFields();
+            Shown += (_, _) => { contributorPicker.ShowChips(); LoadWikiProjects(); };
             unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
-            foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff })
+            foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff, minPending, maxPending })
                 DesktopTheme.StyleInput(input);
             ResumeLayout(performLayout: true);
         }
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
-
-        private void ApplyModeMinimumSize()
-        {
-            bool contributionMode = Mode == WorkMode.Contribution;
-            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 600 : 470));
-            if (!contributionMode || contributionSized || !Visible)
-                return;
-
-            contributionSized = true;
-            Rectangle area = Screen.FromControl(this).WorkingArea;
-            int height = Math.Min(area.Height, LogicalToDeviceUnits(730));
-            if (WindowState != FormWindowState.Normal || Height >= height)
-                return;
-
-            int top = Math.Clamp(Top - (height - Height) / 2, area.Top, area.Bottom - height);
-            Bounds = new Rectangle(Left, top, Width, height);
-        }
 
         private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices)
         {
@@ -457,6 +460,8 @@ namespace sweepnet
             articles.Checked = StreamConfig.GetOptionInt("art") == 1;
             redirects.Checked = StreamConfig.GetOptionInt("redir") == 1;
             maxDiff.Text = StreamConfig.GetOption("max_diff");
+            minPending.Text = StreamConfig.PendingRevisions.Min.ToString(CultureInfo.InvariantCulture);
+            maxPending.Text = StreamConfig.PendingRevisions.Max.ToString(CultureInfo.InvariantCulture);
             direction.SelectedIndex = StreamConfig.GetDirection() switch { "newer" => 1, "auto" when StreamConfig.GetOption("dir") != "" => 2, _ => 0 };
             bool fixedReviewMode = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             unreviewedPages.Checked = fixedReviewMode || StreamConfig.IsArticlesEnabled();
@@ -537,6 +542,12 @@ namespace sweepnet
             if (!int.TryParse(maxDiff.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int diffLimit) ||
                 diffLimit > 256 * 1024 * 1024)
             { ShowError("Check the diff size!", maxDiff); return; }
+            if (!int.TryParse(minPending.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int pendingMin))
+            { ShowError("Enter a non-negative number of pending revisions.", minPending); return; }
+            if (!int.TryParse(maxPending.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int pendingMax))
+            { ShowError("Enter a non-negative number of pending revisions.", maxPending); return; }
+            if (pendingMax > 0 && pendingMin > pendingMax)
+            { ShowError("The maximum must be at least the minimum.", maxPending); return; }
             if (Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles) && !unreviewedPages.Checked && !pendingDiffs.Checked)
             { ShowError("Choose what you want to work with!"); return; }
 
@@ -549,6 +560,8 @@ namespace sweepnet
                     { ShowError("Incorrect category!", category); return; }
                     if (pendingSource == StreamConfig.PendingMarkupAddition && technicalRules.Changes == TechnicalChange.None)
                     { ShowError("Choose at least one technical criterion.", technicalSettings); return; }
+                    if (pendingSource == StreamConfig.PendingMarkupAddition && pendingMax > 0 && technicalRules.Revisions > pendingMax)
+                    { ShowError("The pending revision limit is below the number of technical edits to check.", maxPending); return; }
                     if (pendingSource == StreamConfig.PendingWikiProject)
                     {
                         if (wikiProject.SelectedItem is not string project)
@@ -589,6 +602,7 @@ namespace sweepnet
             StreamConfig.SetOption("redir", redirects.Checked ? 1 : 0);
             StreamConfig.SetOption("max_diff", diffLimit);
             StreamConfig.SetOption("dir", direction.SelectedIndex);
+            StreamConfig.PendingRevisions = new(pendingMin, pendingMax);
             StreamConfig.TechnicalEditFilter = technicalRules;
             StreamConfig.SetOption("show_articles", Mode == WorkMode.UnreviewedArticles ||
                 (Mode != WorkMode.DatedArticles && unreviewedPages.Checked) ? 1 : 0);

@@ -8,10 +8,11 @@ namespace sweepnet
     {
         private readonly (TechnicalChange Change, CheckBox Box)[] criteria;
         private readonly NumericUpDown maxSymbols;
+        private readonly NumericUpDown revisions;
 
         internal TechnicalEditOptions Options => new(
             criteria.Where(item => item.Box.Checked).Aggregate(TechnicalChange.None, (mask, item) => mask | item.Change),
-            (int)maxSymbols.Value);
+            (int)maxSymbols.Value, (int)revisions.Value);
 
         internal TechnicalEditSettingsForm(TechnicalEditOptions options)
         {
@@ -39,26 +40,14 @@ namespace sweepnet
                 (TechnicalChange.Punctuation, AddCheck("Punctuation changes", TechnicalChange.Punctuation)),
                 (TechnicalChange.Symbols, AddCheck("Other symbol changes", TechnicalChange.Symbols))
             ];
-            string limitLabel = "Maximum changed characters".T();
-            maxSymbols = new NumericUpDown
-            {
-                Minimum = 1, Maximum = int.MaxValue, Value = options.MaxSymbols, Width = 104,
-                AccessibleName = limitLabel, Anchor = AnchorStyles.Left, Margin = new Padding(0),
-                BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
-            };
-            var label = new Label
-            {
-                Text = limitLabel, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0)
-            };
-            var limit = DialogLayout.ActionRow(AnchorStyles.Left, label, maxSymbols);
-            limit.Margin = new Padding(0, 9, 0, 0);
-            body.Controls.Add(limit);
+            maxSymbols = AddNumber("Maximum changed characters per edit", options.MaxSymbols);
             var note = new Label
             {
                 Text = "One replacement counts as one character.".T(), ForeColor = DesktopTheme.Muted,
                 AutoSize = true, Margin = new Padding(0, 5, 0, 0)
             };
             body.Controls.Add(note);
+            revisions = AddNumber("Consecutive edits to check", options.Revisions);
             var cancel = DialogLayout.Action("Cancel");
             var save = DialogLayout.Action("Save", primary: true);
             cancel.DialogResult = DialogResult.Cancel;
@@ -75,6 +64,25 @@ namespace sweepnet
             UpdateLimit();
 
             void UpdateLimit() => maxSymbols.Enabled = criteria[^2].Box.Checked || criteria[^1].Box.Checked;
+
+            NumericUpDown AddNumber(string caption, int value)
+            {
+                string text = caption.T();
+                var input = new NumericUpDown
+                {
+                    Minimum = 1, Maximum = int.MaxValue, Value = value, Width = 86,
+                    AccessibleName = text, Anchor = AnchorStyles.Left, Margin = Padding.Empty,
+                    BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
+                };
+                var label = new Label
+                {
+                    Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0)
+                };
+                var row = DialogLayout.ActionRow(AnchorStyles.Left, label, input);
+                row.Margin = new Padding(0, 9, 0, 0);
+                body.Controls.Add(row);
+                return input;
+            }
 
             CheckBox AddCheck(string caption, TechnicalChange change)
             {

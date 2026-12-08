@@ -322,6 +322,11 @@
   <phrase><orig>Categories</orig><new>Категории</new></phrase>
   <phrase><orig>Regular pages</orig><new>Обычные страницы</new></phrase>
   <phrase><orig>Maximum diff size (bytes)</orig><new>Размер диффа, байт</new></phrase>
+  <phrase><orig>Pending revisions</orig><new>Непроверенные версии</new></phrase>
+  <phrase><orig>Minimum</orig><new>Минимум</new></phrase>
+  <phrase><orig>Maximum</orig><new>Максимум</new></phrase>
+  <phrase><orig>Enter a non-negative number of pending revisions.</orig><new>Укажите целое число непроверенных версий от нуля.</new></phrase>
+  <phrase><orig>The maximum must be at least the minimum.</orig><new>Максимум должен быть не меньше минимума.</new></phrase>
   <phrase><orig>0 means no limit.</orig><new>0 — без ограничения.</new></phrase>
   <phrase><orig>Show in the feed</orig><new>Что проверять</new></phrase>
   <phrase><orig>Changes to reviewed pages</orig><new>Правки проверенных страниц</new></phrase>
@@ -463,7 +468,7 @@
   <phrase><orig>From a date</orig><new>С даты</new></phrase>
   <phrase><orig>Random position</orig><new>Случайная позиция</new></phrase>
   <phrase><orig>Page selection</orig><new>Подборка страниц</new></phrase>
-  <phrase><orig>First pending edit</orig><new>Первая непроверенная правка</new></phrase>
+  <phrase><orig>Pending edit criteria</orig><new>Критерии правок</new></phrase>
   <phrase><orig>Only adds a template, category or file</orig><new>Только шаблон, категория или файл</new></phrase>
   <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не удалось использовать текущий сеанс Википедии.</new></phrase>
   <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Чтобы продолжить, войдите в выбранную вики.</new></phrase>
@@ -577,7 +582,7 @@
   <phrase><orig>Choose a WikiProject!</orig><new>Выберите википроект.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Другие пространства имён</new></phrase>
   <phrase><orig>Minor technical edit</orig><new>Малая техническая правка</new></phrase>
-  <phrase><orig>Show first pending edits that match the selected technical criteria.</orig><new>Показать страницы, для которых первая непроверенная правка подходит под выбранные технические критерии.</new></phrase>
+  <phrase><orig>Check the selected number of consecutive edits after the reviewed revision.</orig><new>Проверить заданное число правок подряд после проверенной версии.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Настройки малой технической правки</new></phrase>
   <phrase><orig>Addition of one template</orig><new>Добавление одного шаблона</new></phrase>
   <phrase><orig>Addition of one category</orig><new>Добавление одной категории</new></phrase>
@@ -585,7 +590,12 @@
   <phrase><orig>Wikilinks with unchanged visible text</orig><new>Вики-ссылки с сохранением видимого текста</new></phrase>
   <phrase><orig>Punctuation changes</orig><new>Изменения пунктуации</new></phrase>
   <phrase><orig>Other symbol changes</orig><new>Изменения других символов</new></phrase>
-  <phrase><orig>Maximum changed characters</orig><new>Максимум изменённых знаков</new></phrase>
+  <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаков на правку</new></phrase>
+  <phrase><orig>Consecutive edits to check</orig><new>Число правок подряд</new></phrase>
+  <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Проверено {0:N0} из {1:N0} за загрузку</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Обработано {0:N0} · {1:0.#} из 24 ч</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Обработано {0:N0} · {1:0.#} из {2} дн.</new></phrase>
+  <phrase><orig>The pending revision limit is below the number of technical edits to check.</orig><new>Лимит непроверенных версий меньше числа правок для технической проверки.</new></phrase>
   <phrase><orig>One replacement counts as one character.</orig><new>Одна замена считается за один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Выберите хотя бы один критерий технической правки.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>

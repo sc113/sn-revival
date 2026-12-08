@@ -13,6 +13,7 @@ namespace sweepnet
     }
 
     internal readonly record struct PersonalRanking(ContributorCount[] Editors, int EntriesRead, int Days, bool Limited);
+    internal readonly record struct RankingProgress(int Entries, int? EntryLimit = null, TimeSpan Scanned = default, int Days = 0);
 
     internal static class ContributionRankings
     {
@@ -35,7 +36,7 @@ namespace sweepnet
             return name;
         }
 
-        internal static ContributorCount[] ActiveEditors(MediaWikiSite site, int days, IProgress<int> progress, CancellationToken token)
+        internal static ContributorCount[] ActiveEditors(MediaWikiSite site, int days, IProgress<RankingProgress> progress, CancellationToken token)
         {
             var excluded = new HashSet<long>();
             foreach (string right in new[] { "autoreview", "autopatrol" })
@@ -45,16 +46,22 @@ namespace sweepnet
                     excluded.Add(id);
 
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            string query = "rclimit=max&rctype=edit|new&rcshow=!anon|!bot&rcprop=user|userid" +
-                "&rcstart=" + Format(now) + "&rcend=" + Format(now.AddDays(-days));
+            DateTimeOffset end = now.AddDays(-days);
+            string query = "rclimit=max&rctype=edit|new&rcshow=!anon|!bot&rcprop=user|userid|timestamp" +
+                "&rcstart=" + Format(now) + "&rcend=" + Format(end);
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             int read = 0;
+            TimeSpan coverage = TimeSpan.Zero;
             foreach (var batch in Read(site, "recentchanges", query, token))
             {
                 foreach (var edit in batch)
                     if ((long?)edit.Attribute("userid") is > 0 and var id && !excluded.Contains(id))
                         Add(counts, (string)edit.Attribute("user"));
-                progress?.Report(read += batch.Length);
+                read += batch.Length;
+                if (DateTimeOffset.TryParse((string)batch.LastOrDefault()?.Attribute("timestamp"),
+                    CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset last))
+                    coverage = TimeSpan.FromTicks(Math.Clamp((now - last).Ticks, coverage.Ticks, (now - end).Ticks));
+                progress?.Report(new RankingProgress(read, Scanned: coverage, Days: days));
             }
             return Top(counts);
         }
@@ -67,7 +74,7 @@ namespace sweepnet
             private int completedDays;
             private string continuation;
 
-            internal PersonalRanking ReadMore(MediaWikiSite site, IProgress<int> progress, CancellationToken token,
+            internal PersonalRanking ReadMore(MediaWikiSite site, IProgress<RankingProgress> progress, CancellationToken token,
                 int maxEntries = PersonalEntries, TimeSpan? timeLimit = null)
             {
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -101,7 +108,7 @@ namespace sweepnet
                         foreach (string author in authors)
                             Add(authorsRead, author);
                         processed += entries.Length;
-                        progress?.Report(entriesRead + processed);
+                        progress?.Report(new RankingProgress(processed, maxEntries));
                         string cursor = MediaWikiSite.ContinueWith(response);
                         if (cursor != null && cursor == next)
                             throw new InvalidOperationException("MediaWiki did not return the requested list.".T());

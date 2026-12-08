@@ -322,6 +322,11 @@
   <phrase><orig>Categories</orig><new>Категорії</new></phrase>
   <phrase><orig>Regular pages</orig><new>Звичайні сторінки</new></phrase>
   <phrase><orig>Maximum diff size (bytes)</orig><new>Розмір діфа, байтів</new></phrase>
+  <phrase><orig>Pending revisions</orig><new>Неперевірені версії</new></phrase>
+  <phrase><orig>Minimum</orig><new>Мінімум</new></phrase>
+  <phrase><orig>Maximum</orig><new>Максимум</new></phrase>
+  <phrase><orig>Enter a non-negative number of pending revisions.</orig><new>Вкажіть ціле число неперевірених версій від нуля.</new></phrase>
+  <phrase><orig>The maximum must be at least the minimum.</orig><new>Максимум має бути не меншим за мінімум.</new></phrase>
   <phrase><orig>0 means no limit.</orig><new>0 — без обмеження.</new></phrase>
   <phrase><orig>Show in the feed</orig><new>Що перевіряти</new></phrase>
   <phrase><orig>Changes to reviewed pages</orig><new>Зміни перевірених сторінок</new></phrase>
@@ -463,7 +468,7 @@
   <phrase><orig>From a date</orig><new>З дати</new></phrase>
   <phrase><orig>Random position</orig><new>Випадкова позиція</new></phrase>
   <phrase><orig>Page selection</orig><new>Добірка сторінок</new></phrase>
-  <phrase><orig>First pending edit</orig><new>Перше неперевірене редагування</new></phrase>
+  <phrase><orig>Pending edit criteria</orig><new>Критерії редагувань</new></phrase>
   <phrase><orig>Only adds a template, category or file</orig><new>Лише шаблон, категорія або файл</new></phrase>
   <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Не вдалося використати поточний сеанс Вікіпедії.</new></phrase>
   <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Щоб продовжити, увійдіть у вибрану вікі.</new></phrase>
@@ -577,7 +582,7 @@
   <phrase><orig>Choose a WikiProject!</orig><new>Виберіть вікіпроєкт.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Інші простори назв</new></phrase>
   <phrase><orig>Minor technical edit</orig><new>Мале технічне редагування</new></phrase>
-  <phrase><orig>Show first pending edits that match the selected technical criteria.</orig><new>Показати сторінки, для яких перше неперевірене редагування відповідає вибраним технічним критеріям.</new></phrase>
+  <phrase><orig>Check the selected number of consecutive edits after the reviewed revision.</orig><new>Перевірити задану кількість редагувань поспіль після перевіреної версії.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Налаштування малого технічного редагування</new></phrase>
   <phrase><orig>Addition of one template</orig><new>Додавання одного шаблону</new></phrase>
   <phrase><orig>Addition of one category</orig><new>Додавання однієї категорії</new></phrase>
@@ -585,7 +590,12 @@
   <phrase><orig>Wikilinks with unchanged visible text</orig><new>Вікіпосилання зі збереженням видимого тексту</new></phrase>
   <phrase><orig>Punctuation changes</orig><new>Зміни пунктуації</new></phrase>
   <phrase><orig>Other symbol changes</orig><new>Зміни інших символів</new></phrase>
-  <phrase><orig>Maximum changed characters</orig><new>Максимум змінених знаків</new></phrase>
+  <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаків на редагування</new></phrase>
+  <phrase><orig>Consecutive edits to check</orig><new>Кількість редагувань поспіль</new></phrase>
+  <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Перевірено {0:N0} з {1:N0} за завантаження</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Опрацьовано {0:N0} · {1:0.#} з 24 год</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Опрацьовано {0:N0} · {1:0.#} з {2} дн.</new></phrase>
+  <phrase><orig>The pending revision limit is below the number of technical edits to check.</orig><new>Ліміт неперевірених версій менший за кількість редагувань для технічної перевірки.</new></phrase>
   <phrase><orig>One replacement counts as one character.</orig><new>Одна заміна рахується як один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Виберіть принаймні один технічний критерій.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабілізовані</new></phrase>
