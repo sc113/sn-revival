@@ -209,6 +209,23 @@ namespace sweepnet
         internal const int PendingWikiProject = 8;
         internal const int PendingStabilized = 9;
 
+        internal static TechnicalEditOptions TechnicalEditFilter
+        {
+            get
+            {
+                TechnicalEditOptions defaults = TechnicalEditOptions.Default;
+                return new(
+                    int.TryParse(GetOption("technical_edit_criteria"), out int mask) && (mask & ~(int)TechnicalChange.All) == 0
+                        ? (TechnicalChange)mask : defaults.Changes,
+                    int.TryParse(GetOption("technical_edit_symbols"), out int limit) && limit > 0 ? limit : defaults.MaxSymbols);
+            }
+            set
+            {
+                SetOption("technical_edit_criteria", (int)value.Changes);
+                SetOption("technical_edit_symbols", value.MaxSymbols);
+            }
+        }
+
         public static int GetSubmode_1()
         {
             return GetOptionInt("smode_1");

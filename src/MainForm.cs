@@ -82,6 +82,9 @@ namespace sweepnet
         internal string RequestedProject { get; private set; }
 
         bool running = false;
+        private bool feedFailed;
+        private bool feedTimedOut;
+        private string feedErrorDetails;
         bool startc_showed = false;
 
         bool prof_group = false;
@@ -220,6 +223,7 @@ namespace sweepnet
                 current_revision = null;
                 feedLoaded = false;
                 feedEmpty = false;
+                feedFailed = false;
                 SwitchNewMode(StreamConfig.GetMode() == 0);
                 aw.Update();
                 UpdateStatistics();
@@ -244,6 +248,7 @@ namespace sweepnet
                 aw.dc.ClearList();
                 aw.rrc.ClearList();
                 running = false;
+                feedFailed = false;
                 SwitchNewMode(false);
                 reload.Enabled = feedRestart.Enabled = false;
                 ClearBrowsers("");
@@ -963,6 +968,7 @@ namespace sweepnet
             switch (ev)
             {
                 case "endupdating":
+                    feedFailed = false;
                     feedLoaded = true;
                     feedEmpty = aw.GetCountOfAlailableData() == 0;
                     UpdateFeedStatus();
@@ -980,7 +986,11 @@ namespace sweepnet
                     }
                     break;
                 case "updatingerr":
-                    MessageBox.Show(T("An error occured whlie updating the list! Restart it."));//Ошибка обновления списка! Перезапустите
+                case "upd-ex":
+                    ShowFeedError(T("An error occured whlie updating the list! Restart it."));
+                    break;
+                case "feed-timeout":
+                    ShowFeedError(T("The wiki took too long to load the feed. Restart the feed to try again."), timedOut: true);
                     break;
                 case "updstarted":
                     if (!liveFeed)
@@ -988,10 +998,6 @@ namespace sweepnet
                     break;
                 case "reviewed":
                     UpdateStatistics();
-                    break;
-                case "upd-ex":
-                    MessageBox.Show(T("An error occured whlie updating the list! Restart it."));//Исключение в потоке! Перезапустите его
-                    Stop_Work();
                     break;
                 case "nodata_fin":
                 case "nodata":
@@ -1017,8 +1023,7 @@ namespace sweepnet
                     }
                     if (ev.StartsWith("feed-error:", StringComparison.Ordinal))
                     {
-                        MessageBox.Show(this, ev.Substring("feed-error:".Length), T("Error"));
-                        Stop_Work();
+                        ShowFeedError(ev["feed-error:".Length..]);
                         break;
                     }
                     if (current_revision != null)
@@ -1209,6 +1214,8 @@ namespace sweepnet
         {
             if (!running)
                 feedStatus.Text = "";
+            else if (feedFailed)
+                feedStatus.Text = T(feedTimedOut ? "Wiki timed out · retry the feed" : "Feed paused · restart to retry");
             else if (!liveFeed)
                 feedStatus.Text = T(!feedLoaded ? "Refreshing the feed…" : feedEmpty ? "No pages in the feed" : "Feed refreshed");
             else if (!timer2.Enabled)
@@ -1217,6 +1224,18 @@ namespace sweepnet
                 feedStatus.Text = string.Format(T("Auto-refresh every {0} s"), TimeSpan.FromMilliseconds(timer2.Interval).TotalSeconds);
             else
                 feedStatus.Text = T("Connecting to the feed…");
+            feedHints?.SetToolTip(feedStatus, feedFailed ? feedErrorDetails : null);
+        }
+
+        private void ShowFeedError(string message, bool timedOut = false)
+        {
+            if (feedFailed)
+                return;
+            feedFailed = true;
+            feedTimedOut = timedOut;
+            feedErrorDetails = message;
+            timer2.Enabled = false;
+            UpdateFeedButtons();
         }
 
         public void ClearBrowsers(String text)
@@ -1284,6 +1303,8 @@ namespace sweepnet
             reload.Visible = liveFeed;
             start.Visible = liveFeed && !timer2.Enabled;
             pause.Visible = liveFeed && timer2.Enabled;
+            if (feedHints != null)
+                AddHint(feedHints, feedRestart, feedFailed ? "Retry loading the feed" : "Start the feed from the beginning");
             UpdateFeedStatus();
         }
 
@@ -1421,7 +1442,6 @@ namespace sweepnet
             p_review.Text = T("Review the selected changes");
             feedHints = new ToolTip(components);
             AddHint(feedHints, feedSettings, "Stream configuration");
-            AddHint(feedHints, feedRestart, "Start the feed from the beginning");
             AddHint(feedHints, reload, "Refresh feed");
             AddHint(feedHints, start, "Resume feed");
             AddHint(feedHints, pause, "Pause feed");
@@ -1538,12 +1558,17 @@ namespace sweepnet
 
         public void DoNewModeTick()
         {
-            aw.Update();
+            if (feedFailed)
+                RetryFeed();
+            else
+                aw.Update();
         }
 
         public void DoNewStart()
         {
             timer2.Enabled = true;
+            if (feedFailed)
+                RetryFeed();
             UpdateFeedButtons();
         }
 
@@ -1908,10 +1933,24 @@ namespace sweepnet
 
         private void RestartStream()
         {
+            if (feedFailed)
+            {
+                RetryFeed();
+                return;
+            }
             if (!de.CanLeave())
                 return;
             Stop_Work();
             Start_Work();
+        }
+
+        private void RetryFeed()
+        {
+            if (!aw.ResumeFeed())
+                return;
+            feedFailed = false;
+            feedLoaded = false;
+            UpdateFeedButtons();
         }
 
         private void KeyPressHandler(object sender, KeyPressEventArgs e)

@@ -333,6 +333,9 @@
   <phrase><orig>Pause feed</orig><new>Призупинити потік</new></phrase>
   <phrase><orig>Refresh feed</orig><new>Оновити потік</new></phrase>
   <phrase><orig>The wiki took too long to load the feed. Restart the feed to try again.</orig><new>Вікі не відповіла вчасно. Щоб повторити запит, перезапустіть потік.</new></phrase>
+  <phrase><orig>Feed paused · restart to retry</orig><new>Потік призупинено · перезапустіть</new></phrase>
+  <phrase><orig>Wiki timed out · retry the feed</orig><new>Вікі не відповіла · повторіть завантаження</new></phrase>
+  <phrase><orig>Retry loading the feed</orig><new>Повторити завантаження потоку</new></phrase>
   <phrase><orig>Toggle page list</orig><new>Показати або приховати список сторінок</new></phrase>
   <phrase><orig>Desktop tool for reviewing edits in MediaWiki (FlaggedRevs).</orig><new>Програма для патрулювання редагувань MediaWiki з розширенням FlaggedRevs.</new></phrase>
   <phrase><orig>Source code on GitHub</orig><new>Початковий код на GitHub</new></phrase>
@@ -574,12 +577,26 @@
   <phrase><orig>Choose a WikiProject!</orig><new>Виберіть вікіпроєкт.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Інші простори назв</new></phrase>
   <phrase><orig>Minor technical edit</orig><new>Мале технічне редагування</new></phrase>
-  <phrase><orig>The first pending edit only adds one template, category or file, changes wikilinks without changing their text, or changes punctuation and symbols.</orig><new>Перше неперевірене редагування додає один шаблон, категорію або файл, змінює вікіпосилання без зміни видимого тексту або виправляє пунктуацію та символи.</new></phrase>
+  <phrase><orig>Show first pending edits that match the selected technical criteria.</orig><new>Показати сторінки, для яких перше неперевірене редагування відповідає вибраним технічним критеріям.</new></phrase>
+  <phrase><orig>Configure minor technical edits</orig><new>Налаштування малого технічного редагування</new></phrase>
+  <phrase><orig>Addition of one template</orig><new>Додавання одного шаблону</new></phrase>
+  <phrase><orig>Addition of one category</orig><new>Додавання однієї категорії</new></phrase>
+  <phrase><orig>Addition of one file</orig><new>Додавання одного файлу</new></phrase>
+  <phrase><orig>Wikilinks with unchanged visible text</orig><new>Вікіпосилання зі збереженням видимого тексту</new></phrase>
+  <phrase><orig>Punctuation changes</orig><new>Зміни пунктуації</new></phrase>
+  <phrase><orig>Other symbol changes</orig><new>Зміни інших символів</new></phrase>
+  <phrase><orig>Maximum changed characters</orig><new>Максимум змінених знаків</new></phrase>
+  <phrase><orig>One replacement counts as one character.</orig><new>Одна заміна рахується як один знак.</new></phrase>
+  <phrase><orig>Choose at least one technical criterion.</orig><new>Виберіть принаймні один технічний критерій.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабілізовані</new></phrase>
   <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Стабілізовані сторінки з неперевіреними редагуваннями зі списку російської Вікіпедії.</new></phrase>
   <phrase><orig>Could not load the stabilization list.</orig><new>Не вдалося завантажити список стабілізованих сторінок.</new></phrase>
   <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Ручні позначки за останні {0} днів. Завантаження до {1:N0} записів журналу або {2} секунд.</new></phrase>
-  <phrase><orig>Partial ranking · log entries processed: {0:N0}</orig><new>Частковий результат · опрацьовано записів журналу: {0:N0}</new></phrase>
+  <phrase><orig>Partial ranking for {0} days · {1:N0} log entries</orig><new>Частковий результат за {0} дн. · {1:N0} записів</new></phrase>
+  <phrase><orig>Another {0} days</orig><new>Ще {0} днів</new></phrase>
+  <phrase><orig>Continue loading</orig><new>Продовжити</new></phrase>
+  <phrase><orig>Resume the current period.</orig><new>Дочитати журнал за поточний період.</new></phrase>
+  <phrase><orig>Add the preceding period to the ranking.</orig><new>Перевірити попередні 90 днів і додати їх до загального результату.</new></phrase>
   <phrase><orig>Patrols in the last {0} days</orig><new>Перевірки за останні {0} днів</new></phrase>
   <phrase><orig>This revision has no review mark to remove.</orig><new>Ця версія не має позначки патрулювання.</new></phrase>
   <phrase><orig>MediaWiki did not confirm the review change.</orig><new>MediaWiki не підтвердила зміну позначки патрулювання.</new></phrase>

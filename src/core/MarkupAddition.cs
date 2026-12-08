@@ -9,14 +9,37 @@ using System.Xml.Linq;
 
 namespace sweepnet
 {
+    [Flags]
+    internal enum TechnicalChange
+    {
+        None = 0,
+        Template = 1,
+        Category = 2,
+        File = 4,
+        Wikilinks = 8,
+        Punctuation = 16,
+        Symbols = 32,
+        All = Template | Category | File | Wikilinks | Punctuation | Symbols
+    }
+
+    internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols)
+    {
+        internal static readonly TechnicalEditOptions Default = new(TechnicalChange.All, 1);
+        internal bool Includes(TechnicalChange change) => (Changes & change) != 0;
+    }
+
     internal static class MarkupAddition
     {
         private static readonly Regex WikiLink = new(@"\[\[([^\[\]\|\r\n]+)(?:\|([^\[\]\|\r\n]+))?\]\]",
             RegexOptions.NonBacktracking);
         private static readonly Regex HorizontalSpace = new(@"[^\S\r\n]+", RegexOptions.NonBacktracking);
 
-        internal static XElement[] FindFirstPendingChanges(MediaWikiSite site, XElement[] pages, CancellationToken cancellation)
+        internal static XElement[] FindFirstPendingChanges(MediaWikiSite site, XElement[] pages, CancellationToken cancellation,
+            TechnicalEditOptions? options = null)
         {
+            TechnicalEditOptions rules = options ?? TechnicalEditOptions.Default;
+            if (rules.Changes == TechnicalChange.None)
+                return [];
             var candidates = pages.Select((page, index) => (Page: page, Index: index,
                 Stable: (long?)page.Attribute("stable_revid") ?? 0, Current: (long?)page.Attribute("revid") ?? 0))
                 .Where(candidate => candidate.Stable > 0 && candidate.Current > 0 && candidate.Current != candidate.Stable).ToArray();
@@ -32,14 +55,15 @@ namespace sweepnet
                 var texts = ByRevision(site, batch.SelectMany(candidate => new[] { candidate.Stable, candidate.Current }),
                     "rvprop=ids|content|contentmodel&rvslots=main", cancellation);
                 foreach (var candidate in batch)
-                    accepted[candidate.Index] = Matches(site, texts.GetValueOrDefault(candidate.Stable), texts.GetValueOrDefault(candidate.Current));
+                    accepted[candidate.Index] = Matches(site, texts.GetValueOrDefault(candidate.Stable), texts.GetValueOrDefault(candidate.Current), rules);
             }
 
             Parallel.ForEach(byLength[false], new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = cancellation },
-                candidate => accepted[candidate.Index] = IsFirstPendingChange(site, candidate.Page, cancellation));
+                candidate => accepted[candidate.Index] = IsFirstPendingChange(site, candidate.Page, cancellation, rules));
 
             return pages.Where((_, index) => accepted[index]).ToArray();
         }
+
 
         private static Dictionary<long, XElement> ByRevision(MediaWikiSite site, IEnumerable<long> ids, string query,
             CancellationToken cancellation)
@@ -56,7 +80,8 @@ namespace sweepnet
             return revisions;
         }
 
-        internal static bool IsFirstPendingChange(MediaWikiSite site, XElement page, CancellationToken cancellation)
+        internal static bool IsFirstPendingChange(MediaWikiSite site, XElement page, CancellationToken cancellation,
+            TechnicalEditOptions? options = null)
         {
             long pageId = (long?)page.Attribute("pageid") ?? 0;
             long stable = (long?)page.Attribute("stable_revid") ?? 0;
@@ -71,14 +96,14 @@ namespace sweepnet
                 (long?)revisions[1].Attribute("parentid") != stable)
                 return false;
 
-            return Matches(site, revisions[0], revisions[1]);
+            return Matches(site, revisions[0], revisions[1], options ?? TechnicalEditOptions.Default);
         }
 
-        private static bool Matches(MediaWikiSite site, XElement baseline, XElement first)
+        private static bool Matches(MediaWikiSite site, XElement baseline, XElement first, TechnicalEditOptions options)
         {
             string before = ReadText(baseline);
             string after = ReadText(first);
-            return before != null && after != null && IsOnlyChange(site, before, after);
+            return before != null && after != null && IsOnlyChange(site, before, after, options);
         }
 
         private static string ReadText(XElement revision)
@@ -89,27 +114,29 @@ namespace sweepnet
                 ((string)slot.Attribute("contentmodel") is null or "wikitext") ? slot.Value : null;
         }
 
-        internal static bool IsOnlyChange(MediaWikiSite site, string before, string after)
+        internal static bool IsOnlyChange(MediaWikiSite site, string before, string after, TechnicalEditOptions? options = null)
         {
+            TechnicalEditOptions rules = options ?? TechnicalEditOptions.Default;
             before = WithoutBlankLines(before);
             after = WithoutBlankLines(after);
             if (before == after)
                 return false;
-            if (IsSingleInsertion(site, before, after))
+            if (rules.Includes(TechnicalChange.Template | TechnicalChange.Category | TechnicalChange.File) &&
+                IsSingleInsertion(site, before, after, rules))
                 return true;
 
-            string oldText = WithoutWikilinks(site, before);
-            string newText = WithoutWikilinks(site, after);
-            if (oldText == newText)
-                return true;
-
-            string oldBody = WithoutPunctuation(oldText);
-            string newBody = WithoutPunctuation(newText);
-            return (oldBody != oldText || newBody != newText) &&
-                HorizontalSpace.Replace(oldBody, " ").Trim() == HorizontalSpace.Replace(newBody, " ").Trim();
+            if (rules.Includes(TechnicalChange.Wikilinks))
+            {
+                before = WithoutWikilinks(site, before);
+                after = WithoutWikilinks(site, after);
+                if (before == after)
+                    return true;
+            }
+            return rules.Includes(TechnicalChange.Punctuation | TechnicalChange.Symbols) &&
+                WithinSymbolLimit(before, after, rules);
         }
 
-        private static bool IsSingleInsertion(MediaWikiSite site, string before, string after)
+        private static bool IsSingleInsertion(MediaWikiSite site, string before, string after, TechnicalEditOptions rules)
         {
             int added = after.Length - before.Length;
             if (added < 5)
@@ -126,7 +153,8 @@ namespace sweepnet
             for (int position = end; position <= start; position++)
             {
                 ReadOnlySpan<char> insertion = after.AsSpan(position, added).Trim();
-                if (IsSingleTemplate(insertion) || IsSingleCategoryOrFile(site, insertion))
+                if ((rules.Includes(TechnicalChange.Template) && IsSingleTemplate(insertion)) ||
+                    (rules.Includes(TechnicalChange.Category | TechnicalChange.File) && IsSingleCategoryOrFile(site, insertion, rules)))
                     return true;
             }
             return false;
@@ -144,34 +172,83 @@ namespace sweepnet
             return match.Groups[2].Success ? match.Groups[2].Value : target.Replace('_', ' ');
         });
 
-        private static string WithoutPunctuation(string text)
+        private static bool WithinSymbolLimit(string before, string after, TechnicalEditOptions rules)
         {
+            string oldBody = ReadSymbols(before, rules, out var oldMarks);
+            string newBody = ReadSymbols(after, rules, out var newMarks);
+            if (oldBody != newBody)
+                return false;
+
+            var oldRuns = oldMarks.ToLookup(mark => mark.Position, mark => mark.Symbol);
+            var newRuns = newMarks.ToLookup(mark => mark.Position, mark => mark.Symbol);
+            int changed = 0;
+            foreach (int position in oldRuns.Select(run => run.Key).Union(newRuns.Select(run => run.Key)))
+            {
+                if (oldRuns[position].SequenceEqual(newRuns[position]))
+                    continue;
+                Rune[] oldRun = oldRuns[position].ToArray();
+                Rune[] newRun = newRuns[position].ToArray();
+                int start = 0;
+                while (start < oldRun.Length && start < newRun.Length && oldRun[start] == newRun[start])
+                    start++;
+                int oldEnd = oldRun.Length;
+                int newEnd = newRun.Length;
+                while (oldEnd > start && newEnd > start && oldRun[oldEnd - 1] == newRun[newEnd - 1])
+                {
+                    oldEnd--;
+                    newEnd--;
+                }
+                changed += Math.Max(oldEnd, newEnd) - start;
+                if (changed > rules.MaxSymbols)
+                    return false;
+            }
+            return changed > 0;
+        }
+
+        private static string ReadSymbols(string text, TechnicalEditOptions rules, out List<(int Position, Rune Symbol)> marks)
+        {
+            marks = [];
             StringBuilder result = null;
             int position = 0;
+            int anchor = 0;
             int start = 0;
+            bool punctuation = rules.Includes(TechnicalChange.Punctuation);
+            bool symbols = rules.Includes(TechnicalChange.Symbols);
             foreach (Rune rune in text.EnumerateRunes())
             {
                 // Preserve MediaWiki delimiters, e.g. pipes in templates and HTML tags.
-                if ((Rune.IsPunctuation(rune) || Rune.IsSymbol(rune)) &&
+                if (((punctuation && Rune.IsPunctuation(rune)) || (symbols && Rune.IsSymbol(rune))) &&
                     rune.Value is not ('[' or ']' or '{' or '}' or '<' or '>' or '|' or '=' or '&' or '#' or '\\'))
                 {
                     result ??= new StringBuilder(text.Length);
                     result.Append(text.AsSpan(start, position - start));
                     start = position + rune.Utf16SequenceLength;
+                    marks.Add((anchor, rune));
                 }
+                else if (rune.Value == '\n' || !Rune.IsWhiteSpace(rune))
+                    anchor++;
                 position += rune.Utf16SequenceLength;
             }
-            return result?.Append(text.AsSpan(start)).ToString() ?? text;
+            string body = result?.Append(text.AsSpan(start)).ToString() ?? text;
+            return HorizontalSpace.Replace(body, " ").Trim();
         }
 
-        private static bool IsSingleCategoryOrFile(MediaWikiSite site, ReadOnlySpan<char> text)
+        private static bool IsSingleCategoryOrFile(MediaWikiSite site, ReadOnlySpan<char> text, TechnicalEditOptions rules)
         {
             if (!text.StartsWith("[[") || !text.EndsWith("]]"))
                 return false;
 
             var link = text[2..^2];
             int colon = link.IndexOf(':');
-            if (colon <= 0 || site.NamespaceId(link[..colon].Trim().ToString().Replace('_', ' ')) is not ("6" or "14"))
+            if (colon <= 0)
+                return false;
+            TechnicalChange type = site.NamespaceId(link[..colon].Trim().ToString().Replace('_', ' ')) switch
+            {
+                "6" => TechnicalChange.File,
+                "14" => TechnicalChange.Category,
+                _ => TechnicalChange.None
+            };
+            if (!rules.Includes(type))
                 return false;
 
             ReadOnlySpan<char> target = link[(colon + 1)..];

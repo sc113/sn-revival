@@ -16,6 +16,8 @@ namespace sweepnet
         private readonly ToolTip sourceHints = new();
         private readonly Dictionary<int, RadioButton> pendingChoices = new();
         private int pendingSource;
+        private TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
+        private readonly Button technicalSettings;
         private readonly ComboBox unreviewed = Choice();
         private readonly ComboBox contribution = Choice();
         private readonly ComboBox direction = Choice();
@@ -135,7 +137,24 @@ namespace sweepnet
             pagesGroup.Controls.Add(wikiProjectField);
 
             var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Minor technical edit",
-                "The first pending edit only adds one template, category or file, changes wikilinks without changing their text, or changes punctuation and symbols."));
+                "Show first pending edits that match the selected technical criteria."));
+            var changeButtons = (TableLayoutPanel)pendingChoices[StreamConfig.PendingMarkupAddition].Parent;
+            changeButtons.ColumnCount = 2;
+            changeButtons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            technicalSettings = new DialogButton
+            {
+                Text = "⚙", AccessibleName = "Configure minor technical edits".T(), Size = new Size(34, 32),
+                Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, 5)
+            };
+            DesktopTheme.StyleButton(technicalSettings);
+            sourceHints.SetToolTip(technicalSettings, technicalSettings.AccessibleName);
+            technicalSettings.Click += (_, _) =>
+            {
+                using var settings = new TechnicalEditSettingsForm(technicalRules);
+                if (settings.ShowDialog(this) == DialogResult.OK)
+                    technicalRules = settings.Options;
+            };
+            changeButtons.Controls.Add(technicalSettings, 1, 0);
             pendingBody.Controls.Add(change);
 
             TabPage newTab = NewTab("Never reviewed");
@@ -261,7 +280,7 @@ namespace sweepnet
         private void ApplyModeMinimumSize()
         {
             bool contributionMode = Mode == WorkMode.Contribution;
-            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 580 : 470));
+            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 600 : 470));
             if (!contributionMode || contributionSized || !Visible)
                 return;
 
@@ -528,6 +547,8 @@ namespace sweepnet
                     { ShowError("Incorrect date!", pendingDate); return; }
                     if (pendingSource == 5 && InvalidName(category.Text))
                     { ShowError("Incorrect category!", category); return; }
+                    if (pendingSource == StreamConfig.PendingMarkupAddition && technicalRules.Changes == TechnicalChange.None)
+                    { ShowError("Choose at least one technical criterion.", technicalSettings); return; }
                     if (pendingSource == StreamConfig.PendingWikiProject)
                     {
                         if (wikiProject.SelectedItem is not string project)
@@ -568,6 +589,7 @@ namespace sweepnet
             StreamConfig.SetOption("redir", redirects.Checked ? 1 : 0);
             StreamConfig.SetOption("max_diff", diffLimit);
             StreamConfig.SetOption("dir", direction.SelectedIndex);
+            StreamConfig.TechnicalEditFilter = technicalRules;
             StreamConfig.SetOption("show_articles", Mode == WorkMode.UnreviewedArticles ||
                 (Mode != WorkMode.DatedArticles && unreviewedPages.Checked) ? 1 : 0);
             StreamConfig.SetOption("show_diffs", Mode == WorkMode.DatedArticles ||

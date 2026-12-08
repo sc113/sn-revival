@@ -330,8 +330,17 @@ public sealed class SweepNetFixture : HttpMessageHandler
             "one inserted category or file, with localized namespaces and no unrelated edits");
         Check(MarkupAddition.IsOnlyChange(markupSite, "Текст и Москва.", "Текст и [[Москва]].") &&
             MarkupAddition.IsOnlyChange(markupSite, "[[Target A|Город]]", "[[Target B|Город]]") &&
-            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!") &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст верен!") &&
             MarkupAddition.IsOnlyChange(markupSite, "Москва столица", "Москва — столица") &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!") &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!", new(TechnicalChange.Punctuation, 2)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст 🔹", new(TechnicalChange.Symbols, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст 🔹", new(TechnicalChange.Punctuation, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Москва", "[[Москва]]", new(TechnicalChange.Symbols, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст\n[[File:Example.jpg]]", new(TechnicalChange.Category, 1)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст\n[[File:Example.jpg]]", new(TechnicalChange.File, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст\n[[Category:Example]]", new(TechnicalChange.Template, 1)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст\n[[Category:Example]]", new(TechnicalChange.Category, 1)) &&
             !MarkupAddition.IsOnlyChange(markupSite, "[[Target A|Город]]", "[[Target B|Столица]]") &&
             !MarkupAddition.IsOnlyChange(markupSite, "{{A|B=C}}", "{{A=B|C}}"),
             "The technical source catches changes in wikilinks and punctuation while rejecting changes in text and delimiters.");
@@ -473,6 +482,7 @@ internal static class Program
         if (args.Contains("--ui"))
         {
             TestReadOnlyWorkspace();
+            TestTechnicalFeedTimeout();
             TestUndoCommentUi();
             TestDiffEditingUi();
         }
@@ -714,6 +724,12 @@ internal static class Program
 
     private static void TestBatchMarkup()
     {
+        Require(StreamConfig.TechnicalEditFilter == TechnicalEditOptions.Default,
+            "Saved setups without the new settings use all criteria and the one-character limit.");
+        StreamConfig.TechnicalEditFilter = new(TechnicalChange.Category, 7);
+        Require(StreamConfig.TechnicalEditFilter == new TechnicalEditOptions(TechnicalChange.Category, 7),
+            "The criteria mask and character limit round-trip together.");
+        StreamConfig.TechnicalEditFilter = TechnicalEditOptions.Default;
         var fixture = new BatchMarkupFixture();
         using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
         site.Discover();
@@ -726,19 +742,31 @@ internal static class Program
             new("p", new XAttribute("pageid", page), new XAttribute("stable_revid", stable), new XAttribute("revid", latest));
     }
 
-    private sealed class BatchMarkupFixture : HttpMessageHandler
+    private sealed class BatchMarkupFixture(bool timeOutOnFirstHistory = false) : HttpMessageHandler
     {
         public int ApiCalls;
+        public int FeedCalls;
+        private int historyCalls;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
         {
             var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
             if (q["meta"] != "siteinfo")
                 Interlocked.Increment(ref ApiCalls);
+            if (q["pageids"] == "3" && timeOutOnFirstHistory && Interlocked.Increment(ref historyCalls) == 1)
+                throw new TaskCanceledException("Synthetic request timeout.", new TimeoutException());
+            if (q["list"] == "oldreviewedpages")
+                Interlocked.Increment(ref FeedCalls);
             string response = q switch
             {
                 _ when q["meta"] == "siteinfo" =>
                     "<query><general/><namespaces><ns id='6'>File</ns></namespaces></query>",
+                _ when q["list"] == "oldreviewedpages" => "<query><oldreviewedpages>" +
+                    "<p title='Fixture 1' ns='0' pageid='1' revid='11' stable_revid='10'/>" +
+                    "<p title='Fixture 2' ns='0' pageid='2' revid='21' stable_revid='20'/>" +
+                    "<p title='Fixture 3' ns='0' pageid='3' revid='35' stable_revid='30'/>" +
+                    "<p title='Fixture 4' ns='0' pageid='4' revid='41' stable_revid='40'/>" +
+                    "</oldreviewedpages></query>",
                 _ when q["revids"] == "11|21|35|41" && q["rvprop"] == "ids" =>
                     Revisions("<rev revid='11' parentid='10'/><rev revid='21' parentid='20'/><rev revid='35' parentid='34'/><rev revid='41' parentid='40'/>"),
                 _ when q["revids"] == "10|11|20|21|40|41" => Revisions(
@@ -769,17 +797,27 @@ internal static class Program
                 .SequenceEqual([new ContributorCount("Active", 2), new ContributorCount("Second", 1)]),
                 "Active-editor rankings follow continuation and exclude autopatrollers and temporary accounts.");
         Require(site.CheckSession() && site.AccountName == "Reviewer", "Use the wiki's canonical account name.");
-        var full = ContributionRankings.ReviewedAuthors(site, site.AccountName, null, CancellationToken.None);
+        var now = new DateTimeOffset(2026, 12, 8, 11, 0, 0, TimeSpan.Zero);
+        var history = new ContributionRankings.ReviewHistory(site.AccountName, now);
+        var full = history.ReadMore(site, null, CancellationToken.None);
         Require(!full.Limited && full.EntriesRead == 5 && full.Editors.SequenceEqual([new ContributorCount("Active", 2)]),
             "The personal ranking counts current manual patrol marks by other authors, including first reviews.");
-        var limited = ContributionRankings.ReviewedAuthors(site, site.AccountName, null, CancellationToken.None, maxEntries: 3);
+        var extended = history.ReadMore(site, null, CancellationToken.None);
+        Require(!extended.Limited && extended.Days == 180 && extended.EntriesRead == 7 &&
+            extended.Editors.SequenceEqual([new ContributorCount("Active", 3)]),
+            "The preceding 90 days add to the existing counts without counting the same revision twice.");
+        var limitedHistory = new ContributionRankings.ReviewHistory(site.AccountName, now);
+        var limited = limitedHistory.ReadMore(site, null, CancellationToken.None, maxEntries: 3);
         Require(limited.Limited && limited.EntriesRead == 3 && limited.Editors.SequenceEqual(full.Editors),
             "The personal ranking stops at its log-entry budget and returns the finished results.");
+        var resumed = limitedHistory.ReadMore(site, null, CancellationToken.None);
+        Require(!resumed.Limited && resumed.EntriesRead == full.EntriesRead && resumed.Days == 90 &&
+            resumed.Editors.SequenceEqual(full.Editors), "Resuming a limited request starts at the unread log entry.");
 
         var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var slowSite = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(stalledLog: stalled.Task));
         slowSite.Discover();
-        var timedOut = ContributionRankings.ReviewedAuthors(slowSite, "Reviewer", null, CancellationToken.None,
+        var timedOut = new ContributionRankings.ReviewHistory("Reviewer", now).ReadMore(slowSite, null, CancellationToken.None,
             timeLimit: TimeSpan.FromMilliseconds(50));
         Require(timedOut.Limited && timedOut.EntriesRead == 0 && timedOut.Editors.Length == 0,
             "The personal ranking time limit cancels an outstanding request.");
@@ -790,18 +828,28 @@ internal static class Program
         using var site = new MediaWikiSite("https://ru.wikipedia.org");
         site.Discover();
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var ranking = ContributionRankings.ReviewedAuthors(site, reviewer, null, CancellationToken.None);
+        var history = new ContributionRankings.ReviewHistory(reviewer, DateTimeOffset.UtcNow);
+        var ranking = history.ReadMore(site, null, CancellationToken.None);
         Console.WriteLine($"Public ranking {reviewer}: {ranking.EntriesRead:N0} entries, {ranking.Editors.Length} authors, " +
             $"limited={ranking.Limited}, {watch.Elapsed.TotalSeconds:F1} s.");
         Require(ranking.EntriesRead > 0 && ranking.Editors.Length > 0 &&
             ranking.EntriesRead <= ContributionRankings.PersonalEntries &&
             watch.Elapsed <= ContributionRankings.PersonalTimeLimit + TimeSpan.FromSeconds(3),
             "The ranking produces results within the same entry and time budgets as the dialog.");
+        watch.Restart();
+        var more = history.ReadMore(site, null, CancellationToken.None);
+        Console.WriteLine($"Public ranking {reviewer} continued: {more.EntriesRead:N0} entries, {more.Days} days requested, " +
+            $"limited={more.Limited}, {watch.Elapsed.TotalSeconds:F1} s.");
+        Require(more.EntriesRead > ranking.EntriesRead &&
+            more.EntriesRead - ranking.EntriesRead <= ContributionRankings.PersonalEntries &&
+            more.Days == (ranking.Limited ? ranking.Days : ranking.Days + ContributionRankings.PersonalDays),
+            "A second public read continues from the cursor or appends the preceding period.");
     }
 
     private sealed class RankingsFixture(Task continuation = null, int extraEditors = 0, Task stalledLog = null) : HttpMessageHandler
     {
         private readonly int[] extraIds = Enumerable.Range(100, extraEditors).ToArray();
+        private DateTimeOffset? rankingStart;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
         {
@@ -817,22 +865,40 @@ internal static class Program
                     "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5'/></recentchanges></query>",
                 "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/>" +
                     string.Concat(extraIds.Select(id => $"<rc user='Editor {id}' userid='{id}'/>")) + "</recentchanges></query>",
-                "logevents" when q["leuser"] == "Reviewer" && q["leend"] != null && q["lelimit"] == "100" => "<query><logevents>" +
-                    Log("approve", 10) + Log("approve-i", 11) + Log("approve", 12) + Log("unapprove", 13) + Log("approve", 10) +
-                    string.Concat(extraIds.Select(id => Log("approve", id))) +
-                    "</logevents></query>",
+                "logevents" when q["leuser"] == "Reviewer" => ReviewLog(q),
                 null when q["meta"] == "siteinfo" => "<query><general/><namespaces><ns id='2'>Користувачка</ns></namespaces></query>",
                 null when q["meta"] == "userinfo" => "<query><userinfo name='Reviewer'/></query>",
-                null when q["revids"] == string.Join("|", new[] { 10, 11, 12 }.Concat(extraIds)) => "<query><pages><page><revisions>" +
-                    "<rev revid='10' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
-                    "<rev revid='11' user='Active' userid='2'><flagged user='Reviewer'/></rev>" +
-                    "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev>" +
-                    string.Concat(extraIds.Select(id => $"<rev revid='{id}' user='Editor {id}' userid='{id}'><flagged user='Reviewer'/></rev>")) +
-                    "</revisions></page></pages></query>",
+                null when q["revids"] != null => "<query><pages><page><revisions>" +
+                    string.Concat(q["revids"].Split('|').Select(int.Parse).Select(Revision)) + "</revisions></page></pages></query>",
                 _ => throw new InvalidOperationException("Unexpected ranking query.")
             };
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
         }
+
+        private string ReviewLog(System.Collections.Specialized.NameValueCollection query)
+        {
+            DateTimeOffset start = DateTimeOffset.Parse(query["lestart"]);
+            DateTimeOffset end = DateTimeOffset.Parse(query["leend"]);
+            rankingStart ??= start;
+            bool older = start != rankingStart;
+            Require(older ? start == rankingStart.Value.AddDays(-90).AddSeconds(-1) && end == rankingStart.Value.AddDays(-180)
+                : end == start.AddDays(-90), "The two ranking periods meet without overlap or gaps.");
+            string[] entries = older ? [Log("approve", 11), Log("approve", 14)] :
+                new[] { Log("approve", 10), Log("approve-i", 11), Log("approve", 12), Log("unapprove", 13), Log("approve", 10) }
+                    .Concat(extraIds.Select(id => Log("approve", id))).ToArray();
+            int offset = int.TryParse(query["lecontinue"], out int cursor) ? cursor : 0;
+            int length = Math.Min(entries.Length - offset, int.Parse(query["lelimit"]));
+            string next = offset + length < entries.Length ? $"<continue lecontinue='{offset + length}'/>" : "";
+            return next + "<query><logevents>" + string.Concat(entries.Skip(offset).Take(length)) + "</logevents></query>";
+        }
+
+        private static string Revision(int id) => id switch
+        {
+            10 or 11 or 14 => $"<rev revid='{id}' user='Active' userid='2'><flagged user='Reviewer'/></rev>",
+            12 => "<rev revid='12' user='Second' userid='3'><flagged user='Someone else'/></rev>",
+            >= 100 => $"<rev revid='{id}' user='Editor {id}' userid='{id}'><flagged user='Reviewer'/></rev>",
+            _ => throw new InvalidOperationException("Unexpected reviewed revision.")
+        };
 
         private static string Log(string action, int id) => $"<item action='{action}'><params><param _idx='0'>{id}</param></params></item>";
     }
@@ -995,6 +1061,7 @@ internal static class Program
         var personalResults = lists[1];
         var month = rows[0].Controls.OfType<Button>().Last();
         var personal = rows[2].Controls.OfType<Button>().Single();
+        var more = rows[3].Controls.OfType<Button>().First();
         var progress = rows[1].Controls.OfType<Label>().Single();
         var cancel = rows[1].Controls.OfType<Button>().Single();
         var personalStatus = rows[3].Controls.OfType<Label>().Single();
@@ -1025,7 +1092,7 @@ internal static class Program
             contributor.Text = "Test editor";
             picker.Remember();
             int space = headings[1].PointToScreen(Point.Empty).Y - month.PointToScreen(new Point(0, month.Height)).Y;
-            Require(month.Visible && personal.Visible && !results.Visible && !personalResults.Visible &&
+            Require(month.Visible && personal.Visible && !more.Visible && !results.Visible && !personalResults.Visible &&
                 space >= 0 && space <= stream.LogicalToDeviceUnits(15),
                 "Both search rows are visible and adjacent before results arrive.");
             month.PerformClick();
@@ -1043,6 +1110,10 @@ internal static class Program
                 () => $"Personal results {personalResults.Items.Count}, visible {personalResults.Visible}, " +
                     $"buttons {string.Join(", ", Field<List<Button>>(picker, "rankingButtons").Select(button => button.Enabled))}, " +
                     $"group {group.Size}, status {personalStatus.Text}.");
+            Require(more.Visible && more.Text == "Ещё 90 дней", "The earlier period is available after the first result.");
+            more.PerformClick();
+            await WaitUntil(() => personal.Enabled && personalStatus.Text.Contains("180") &&
+                personalResults.Items[0] is ContributorCount { Count: 3 });
             var originalHeights = lists.Select(list => list.ClientSize.Height).ToArray();
             Size defaultSize = stream.Size;
             foreach (Size size in new[] { defaultSize + new Size(0, stream.LogicalToDeviceUnits(160)), stream.MinimumSize })
@@ -1058,6 +1129,8 @@ internal static class Program
                         $"Both results fit at {stream.DeviceDpi} DPI. List {list.ClientSize}, row height {list.ItemHeight}, edge {edge}, " +
                             $"tab {tab.Size}, group {group.Bounds}, rows {string.Join(", ", group.GetRowHeights())}.");
                 }
+                Require(rows[3].Left + more.Right <= group.ClientSize.Width,
+                    "The button for an earlier period fits at the minimum width.");
                 if (size.Height > defaultSize.Height)
                     Require(lists.Zip(originalHeights).All(pair => pair.First.ClientSize.Height > pair.Second &&
                         pair.First.ClientSize.Height > 6 * pair.First.ItemHeight),
@@ -1160,6 +1233,7 @@ internal static class Program
         i18n.LoadLanguage("ru");
         TestProjectPicker();
         TestContributionLayout();
+        TestReviewedFeedHighlight();
         using (var stream = new StreamConf())
         {
             PrepareWindow(stream);
@@ -1362,6 +1436,26 @@ internal static class Program
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
                     Require(pendingChoices.Values.Single(button => button.Checked) == pendingChoices[StreamConfig.PendingMarkupAddition] &&
                         !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
+                    var gear = Field<Button>(stream, "technicalSettings");
+                    var technicalChoice = pendingChoices[StreamConfig.PendingMarkupAddition];
+                    Require(gear.Visible && gear.Left >= technicalChoice.Right && gear.Height == technicalChoice.Height &&
+                        sourceHints.GetToolTip(gear).Length > 0, "The filter settings gear sits beside the source and has a tooltip.");
+                    using var technical = new TechnicalEditSettingsForm(TechnicalEditOptions.Default);
+                    PrepareWindow(technical);
+                    var technicalBody = technical.Controls.OfType<TableLayoutPanel>().Single();
+                    var criteria = technicalBody.Controls.OfType<CheckBox>().ToArray();
+                    var symbols = Field<NumericUpDown>(technical, "maxSymbols");
+                    Require(criteria.Length == 6 && criteria.All(box => box.Checked) && symbols.Value == 1 &&
+                        technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
+                            control.Bottom <= technical.ClientSize.Height),
+                        $"All six technical criteria and the one-character default fit in {language}, dark={dark}. " +
+                        $"Window {technical.ClientSize}, controls {string.Join(", ", technicalBody.Controls.Cast<Control>().Select(control => control.Bounds))}.");
+                    criteria[0].Checked = false;
+                    symbols.Value = 3;
+                    Require(technical.Options == new TechnicalEditOptions(TechnicalChange.All & ~TechnicalChange.Template, 3),
+                        "A technical criterion can be turned off independently of the character limit.");
+                    criteria[^2].Checked = criteria[^1].Checked = false;
+                    Require(!symbols.Enabled, "The character limit is disabled when neither character criterion is selected.");
                     var created = DateTimeOffset.Parse("2026-11-23T23:30:00Z");
                     using var details = new LinkDetailsForm(new WikiLinkDetails(
                         "A title long enough to wrap across the page information card " + new string('x', 90),
@@ -1739,6 +1833,56 @@ internal static class Program
         Console.WriteLine("Undo comment passed in the workspace: multiline input, correct target, and the separate change tag through the test API.");
     }
 
+    private static void TestTechnicalFeedTimeout()
+    {
+        int mode = StreamConfig.GetMode();
+        int source = StreamConfig.GetSubmode_1();
+        var rules = StreamConfig.TechnicalEditFilter;
+        var fixture = new BatchMarkupFixture(timeOutOnFirstHistory: true);
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
+        site.Discover();
+        var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
+        using var form = new MainForm(core);
+        typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, true);
+        PrepareWindow(form);
+        try
+        {
+            StreamConfig.SetOption("mode", (int)WorkMode.DatedArticles);
+            StreamConfig.SetOption("smode_1", StreamConfig.PendingMarkupAddition);
+            StreamConfig.TechnicalEditFilter = new(TechnicalChange.Symbols, 1);
+            form.Start_Work();
+            WaitForFeedRequest();
+            Require(!core.Update(), "The stalled feed waits for a retry instead of making automatic repeat requests.");
+            form.CheckEvents();
+            var status = Field<Label>(form, "feedStatus");
+            Require(!Field<SplitContainer>(form, "splitContainer2").Panel2Collapsed &&
+                status.Text.StartsWith("Вики не ответила", StringComparison.Ordinal) &&
+                Field<ToolTip>(form, "feedHints").GetToolTip(status).Contains("не ответила вовремя") &&
+                Field<Button>(form, "feedSettings").Enabled && Field<Button>(form, "feedRestart").Enabled,
+                "A real filter timeout keeps the sidebar and its settings and retry controls visible.");
+            Field<Button>(form, "feedRestart").PerformClick();
+            WaitForFeedRequest();
+            form.CheckEvents();
+            Require(fixture.FeedCalls == 2 && !Field<SplitContainer>(form, "splitContainer2").Panel2Collapsed &&
+                !status.Text.StartsWith("Вики не ответила", StringComparison.Ordinal),
+                "Retry reads the failed feed batch again and clears the error status.");
+            Console.WriteLine("Technical feed timeout passed: Russian error status, sidebar kept open, failed request retried.");
+        }
+        finally
+        {
+            form.ClosingForm();
+            StreamConfig.SetOption("mode", mode);
+            StreamConfig.SetOption("smode_1", source);
+            StreamConfig.TechnicalEditFilter = rules;
+        }
+
+        void WaitForFeedRequest()
+        {
+            Require(SpinWait.SpinUntil(() => !core.updating, TimeSpan.FromSeconds(4)), "The synthetic feed request finished.");
+        }
+    }
+
+
     private sealed class UndoCommentFixture : HttpMessageHandler
     {
         public readonly TaskCompletionSource<string> Summary = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2080,6 +2224,7 @@ internal static class Program
             list.SelectedIndex = 12;
             list.TopIndex = 10;
         }
+        scrollProbe.DisplayedArticle = scrollProbe.Rows[12].Article;
         string title = await Read("document.querySelector('#sweep-title').textContent");
         toggle.PerformClick();
         try
@@ -3172,6 +3317,7 @@ internal static class Program
     {
         internal int Count { get; private set; }
         internal int EraseCount { get; private set; }
+        internal HashSet<int> DrawnRows { get; } = [];
 
         internal FeedDrawProbe(FeedListBox list) => AssignHandle(list.Handle);
 
@@ -3180,13 +3326,37 @@ internal static class Program
             const int reflectedDrawItem = 0x202B;
             const int eraseBackground = 0x0014;
             if (message.Msg == reflectedDrawItem)
+            {
                 Count++;
+                DrawnRows.Add(Marshal.ReadInt32(message.LParam, 8));
+            }
             else if (message.Msg == eraseBackground)
                 EraseCount++;
             base.WndProc(ref message);
         }
 
         public void Dispose() => ReleaseHandle();
+    }
+
+    private static void TestReviewedFeedHighlight()
+    {
+        using var form = new Form { ClientSize = new Size(260, 120) };
+        var sidebar = new FeedListBox { Dock = DockStyle.Fill };
+        form.Controls.Add(sidebar);
+        PrepareWindow(form);
+        var core = new CoreOperations();
+        var first = new Element { title = "Reviewed one", reviewed = true, showed = true, loaded = true };
+        var second = new Element { title = "Reviewed two", reviewed = true, showed = true, loaded = true };
+        core.list.list.AddRange([first, second]);
+        var list = new WorkList(sidebar);
+        list.UpdateItems(core, first);
+        sidebar.Update();
+        using var draws = new FeedDrawProbe(sidebar);
+        list.UpdateItems(core, second);
+        sidebar.Update();
+        Require(sidebar.DisplayedArticle == second && sidebar.Rows.All(row => row.State.Reviewed) &&
+            draws.DrawnRows.Contains(0) && draws.DrawnRows.Contains(1),
+            "Switching between reviewed pages repaints both rows and keeps both checkmarks.");
     }
 
     private static async Task CheckManualPageAsync(MainForm form)

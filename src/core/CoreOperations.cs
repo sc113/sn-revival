@@ -32,6 +32,7 @@ namespace sweepnet
         private StabilizedFeed stabilizedFeed;
         private string[] wikiProjects;
         private bool feedFinished;
+        private volatile bool feedPausedByError;
         public volatile bool updating;
         public DiffCache dc;
         public RevCache rrc;
@@ -257,6 +258,7 @@ namespace sweepnet
             wikiProjectFeed = null;
             stabilizedFeed = null;
             feedFinished = false;
+            feedPausedByError = false;
             updating = false;
             events.Clear();
             lock (list.list)
@@ -282,9 +284,15 @@ namespace sweepnet
             return true;
         }
 
+        internal bool ResumeFeed()
+        {
+            feedPausedByError = false;
+            return Update();
+        }
+
         public bool Update(bool backgr = false, bool fin = false, bool thr = true)
         {
-            if (updating)
+            if (updating || feedPausedByError)
                 return false;
 
             string ns = MediaWikiSite.Encode(StreamConfig.GetNamespaces());
@@ -315,8 +323,9 @@ namespace sweepnet
                         return true;
                     }
                     bool onlyMarkup = StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
+                    TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
                     UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
-                        backgr, fin, thr, onlyMarkup ? (items, token) => MarkupAddition.FindFirstPendingChanges(mysite, items, token) : null);
+                        backgr, fin, thr, onlyMarkup ? (items, token) => MarkupAddition.FindFirstPendingChanges(mysite, items, token, technicalRules) : null);
                     return true;
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
@@ -487,15 +496,10 @@ namespace sweepnet
                     }
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-                catch (OperationCanceledException)
-                {
-                    if (!cancellation.IsCancellationRequested)
-                        NewEvent("feed-error:" + "The wiki took too long to load the feed. Restart the feed to try again.".T());
-                }
                 catch (Exception error)
                 {
                     if (!cancellation.IsCancellationRequested)
-                        NewEvent("feed-error:" + error.Message);
+                        ReportFeedError(error);
                 }
                 finally
                 {
@@ -638,7 +642,7 @@ namespace sweepnet
                 catch (Exception error)
                 {
                     if (!cancellation.IsCancellationRequested)
-                        NewEvent("feed-error:" + error.Message);
+                        ReportFeedError(error);
                 }
                 finally
                 {
@@ -646,6 +650,14 @@ namespace sweepnet
                         updating = false;
                 }
             });
+        }
+
+        private void ReportFeedError(Exception error)
+        {
+            if (error is AggregateException aggregate)
+                error = aggregate.Flatten().InnerExceptions.First();
+            feedPausedByError = true;
+            NewEvent(error is OperationCanceledException or TimeoutException ? "feed-timeout" : "feed-error:" + error.Message);
         }
 
         public SweepNetPage SweepNetPageCreate(String title)

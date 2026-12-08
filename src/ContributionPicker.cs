@@ -18,7 +18,10 @@ namespace sweepnet
         private readonly string preference;
         private readonly FlowLayoutPanel chips = new() { Dock = DockStyle.Top, AutoScroll = true, WrapContents = false, Visible = false };
         private readonly List<Button> rankingButtons = new();
-        private readonly Dictionary<int, (ContributorCount[] Rows, string Notice)> rankings = new();
+        private readonly Dictionary<int, ContributorCount[]> rankings = new();
+        private ContributionRankings.ReviewHistory personalHistory;
+        private PersonalRanking? personalRanking;
+        private Button morePatrols;
         private CancellationTokenSource request;
 
         internal ContributionPicker(TextBox input, CoreOperations connection)
@@ -124,6 +127,13 @@ namespace sweepnet
             group.AutoSize = false;
             var active = AddSection("Active editors without autopatrol", ("24 hours", 1), ("7 days", 7), ("30 days", 30));
             var personal = AddSection("My patrol activity", ("Authors of edits I reviewed", 0));
+            Button personalSource = personal.Actions.Controls.OfType<Button>().Single();
+            morePatrols = SmallButton("Another {0} days");
+            morePatrols.Visible = false;
+            morePatrols.Click += async (_, _) => await LoadRanking(personal, 0, personalSource, extend: true);
+            personal.Info.Controls.Add(morePatrols);
+            personal.Info.Controls.SetChildIndex(morePatrols, 0);
+            rankingButtons.Add(morePatrols);
             group.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             group.RowCount = 9;
             group.SizeChanged += (_, _) => ResizeTables();
@@ -185,20 +195,27 @@ namespace sweepnet
             return button;
         }
 
-        private async Task LoadRanking(RankingSection section, int days, Button source)
+        private async Task LoadRanking(RankingSection section, int days, Button source, bool extend = false)
         {
             if (request != null)
                 return;
+            if (days == 0 && !extend && personalRanking is { } savedRanking)
+            {
+                DisplayPersonal(section, source, savedRanking);
+                return;
+            }
             if (rankings.TryGetValue(days, out var cached))
             {
-                section.Display(source, cached.Rows, cached.Notice);
+                section.Display(source, cached, null);
                 return;
             }
             using var operation = new CancellationTokenSource();
             request = operation;
             foreach (Button button in rankingButtons)
                 button.Enabled = false;
-            section.BeginLoading();
+            if (days == 0)
+                morePatrols.Visible = false;
+            section.BeginLoading(keepResults: extend);
             var progress = new Progress<int>(count =>
             {
                 if (request == operation && !IsDisposed)
@@ -206,25 +223,26 @@ namespace sweepnet
             });
             try
             {
-                var (rows, notice) = await Task.Run(() =>
+                if (days == 0)
                 {
-                    if (days != 0)
-                        return (ContributionRankings.ActiveEditors(connection.mysite, days, progress, operation.Token), (string)null);
-                    PersonalRanking result = ContributionRankings.ReviewedAuthors(connection.mysite,
-                        connection.mysite.AccountName ?? connection.SignedInUser.Split('@')[0], progress, operation.Token);
-                    string message = result.Limited
-                        ? string.Format("Partial ranking · log entries processed: {0:N0}".T(), result.EntriesRead)
-                        : string.Format("Patrols in the last {0} days".T(), ContributionRankings.PersonalDays);
-                    return (result.Editors, message);
-                }, operation.Token);
-                if (!IsDisposed && !operation.IsCancellationRequested)
-                {
-                    if (rows.Length > 0 || days != 0)
-                        rankings[days] = (rows, notice);
-                    section.Display(source, rows, notice);
+                    personalHistory ??= new ContributionRankings.ReviewHistory(
+                        connection.mysite.AccountName ?? connection.SignedInUser.Split('@')[0], DateTimeOffset.UtcNow);
+                    personalRanking = await Task.Run(() => personalHistory.ReadMore(connection.mysite, progress, operation.Token),
+                        operation.Token);
+                    if (!IsDisposed)
+                        DisplayPersonal(section, source, personalRanking.Value);
                 }
-                else if (!IsDisposed)
-                    section.ShowStatus("Loading cancelled.".T());
+                else
+                {
+                    var rows = await Task.Run(() => ContributionRankings.ActiveEditors(connection.mysite, days, progress, operation.Token),
+                        operation.Token);
+                    operation.Token.ThrowIfCancellationRequested();
+                    if (!IsDisposed)
+                    {
+                        rankings[days] = rows;
+                        section.Display(source, rows, null);
+                    }
+                }
             }
             catch (OperationCanceledException) when (operation.IsCancellationRequested)
             {
@@ -241,11 +259,26 @@ namespace sweepnet
                 request = null;
                 if (!IsDisposed)
                 {
+                    if (days == 0 && personalRanking.HasValue)
+                        morePatrols.Visible = true;
                     section.EndLoading();
                     foreach (Button button in rankingButtons)
                         button.Enabled = true;
                 }
             }
+        }
+
+        private void DisplayPersonal(RankingSection section, Button source, PersonalRanking result)
+        {
+            string message = result.Limited
+                ? string.Format("Partial ranking for {0} days · {1:N0} log entries".T(), result.Days, result.EntriesRead)
+                : string.Format("Patrols in the last {0} days".T(), result.Days);
+            morePatrols.Text = result.Limited ? "Continue loading".T()
+                : string.Format("Another {0} days".T(), ContributionRankings.PersonalDays);
+            hints.SetToolTip(morePatrols, result.Limited ? "Resume the current period.".T()
+                : "Add the preceding period to the ranking.".T());
+            morePatrols.Visible = true;
+            section.Display(source, result.Editors, message);
         }
 
         protected override void Dispose(bool disposing)
@@ -391,10 +424,13 @@ namespace sweepnet
                 ContentsChanged?.Invoke();
             }
 
-            internal void BeginLoading()
+            internal void BeginLoading(bool keepResults)
             {
-                Results.Items.Clear();
-                resultsExpanded = false;
+                if (!keepResults)
+                {
+                    Results.Items.Clear();
+                    resultsExpanded = false;
+                }
                 Cancel.Visible = true;
                 ShowStatus("Loading editor ranking…".T());
                 UpdateResults();
@@ -444,14 +480,14 @@ namespace sweepnet
             {
                 Dock = DockStyle.Top;
                 MaximumSize = new Size(360, 4096);
-                Margin = new Padding(8, 0, 0, 5);
+                Margin = new Padding(8, 3, 6, 6);
                 Visible = false;
                 IntegralHeight = false;
-                BorderStyle = BorderStyle.FixedSingle;
                 if (SystemInformation.HighContrast)
                     return;
+                BorderStyle = BorderStyle.None;
                 DrawMode = DrawMode.OwnerDrawFixed;
-                BackColor = DesktopTheme.Surface;
+                BackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, .035f);
                 ForeColor = DesktopTheme.Text;
             }
 
@@ -468,7 +504,7 @@ namespace sweepnet
                 bool selected = (e.State & DrawItemState.Selected) != 0;
                 using var row = new SolidBrush(selected ? DesktopTheme.Hover : BackColor);
                 e.Graphics.FillRectangle(row, e.Bounds);
-                int inset = LogicalToDeviceUnits(7);
+                int inset = LogicalToDeviceUnits(8);
                 string count = editor.Count.ToString("N0");
                 int badgeWidth = Math.Max(LogicalToDeviceUnits(34),
                     TextRenderer.MeasureText(e.Graphics, count, Font, Size.Empty, RowText).Width + inset * 2);

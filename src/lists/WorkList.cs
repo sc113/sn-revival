@@ -29,6 +29,8 @@ namespace sweepnet
         internal event Action<Element> RowClicked;
         internal IReadOnlyList<FeedRow> Rows => rows;
         internal bool IsRowPressed => pressedArticle != null;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Element DisplayedArticle { get; set; }
         public FeedListBox()
         {
             DrawMode = DrawMode.OwnerDrawFixed;
@@ -198,7 +200,7 @@ namespace sweepnet
         {
             if (hoveredRow is not { } item)
                 return "";
-            string hint = item.Article.title + Environment.NewLine + Status(item.State, hoveredIndex == SelectedIndex).Description.T();
+            string hint = item.Article.title + Environment.NewLine + Status(item.State, item.Article == DisplayedArticle).Description.T();
             if (item.LastEdit is { } lastEdit)
                 hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("g"));
             if (item.State.SizeChange != null)
@@ -245,7 +247,7 @@ namespace sweepnet
             graphics.ResetTransform();
             var bounds = new Rectangle(Point.Empty, e.Bounds.Size);
             FeedRow item = rows[e.Index];
-            bool selected = e.Index == SelectedIndex;
+            bool selected = item.Article == DisplayedArticle;
             bool hovered = e.Index == hoveredIndex && item == hoveredRow;
             bool contrast = SystemInformation.HighContrast;
             Color background = DesktopTheme.Surface;
@@ -463,7 +465,8 @@ namespace sweepnet
                     previous = row;
                 else
                 {
-                    if (dirty)
+                    if (dirty || (current != control.DisplayedArticle &&
+                        (row.Article == current || row.Article == control.DisplayedArticle)))
                         changed.Add(next.Count);
                     next.Add(row);
                 }
@@ -499,6 +502,7 @@ namespace sweepnet
                 control.BeginUpdate();
             try
             {
+                control.DisplayedArticle = current;
                 if (orderChanged)
                     control.SetRows(next.ToArray());
                 if (control.SelectedIndex != selected)
@@ -533,6 +537,7 @@ namespace sweepnet
             try
             {
                 currentArticle = null;
+                control.DisplayedArticle = null;
                 firstVisitToCurrent = false;
                 control.SetRows([]);
             }
