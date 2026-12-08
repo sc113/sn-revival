@@ -16,6 +16,7 @@ namespace sweepnet
         private readonly ToolTip sourceHints = new();
         private readonly Dictionary<int, RadioButton> pendingChoices = new();
         private int pendingSource;
+        private bool technicalDirectionLabels;
         private TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
         private readonly Button technicalSettings;
         private readonly ComboBox unreviewed = Choice();
@@ -138,7 +139,7 @@ namespace sweepnet
             pagesGroup.Controls.Add(wikiProjectField);
 
             var change = PendingGroup("Pending edit criteria", (StreamConfig.PendingMarkupAddition, "Minor technical edit",
-                "Check the selected number of consecutive edits after the reviewed revision."));
+                "Each pending edit must match the selected criteria within the edit limit."));
             RadioButton technicalChoice = pendingChoices[StreamConfig.PendingMarkupAddition];
             technicalChoice.Margin = new Padding(0, 0, 0, 5);
             var changeButtons = (TableLayoutPanel)technicalChoice.Parent;
@@ -493,6 +494,19 @@ namespace sweepnet
             sortDirection.Visible = Mode == WorkMode.Contribution ||
                 (Mode == WorkMode.DatedArticles && pendingSource is
                     2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation);
+            bool showStartingOrder = Mode == WorkMode.DatedArticles && pendingSource == StreamConfig.PendingMarkupAddition;
+            if (technicalDirectionLabels != showStartingOrder)
+            {
+                technicalDirectionLabels = showStartingOrder;
+                int selected = Math.Max(0, direction.SelectedIndex);
+                direction.Items.Clear();
+                if (showStartingOrder)
+                    AddChoices(direction, "Oldest first", "Newest first", "Auto");
+                else
+                    AddChoices(direction, "Older", "Newer", "Auto");
+                direction.SelectedIndex = selected;
+                sortDirection.Controls[0].Text = (showStartingOrder ? "Order" : "Direction").T();
+            }
             error.Visible = false;
             LoadWikiProjects();
         }
@@ -560,8 +574,8 @@ namespace sweepnet
                     { ShowError("Incorrect category!", category); return; }
                     if (pendingSource == StreamConfig.PendingMarkupAddition && technicalRules.Changes == TechnicalChange.None)
                     { ShowError("Choose at least one technical criterion.", technicalSettings); return; }
-                    if (pendingSource == StreamConfig.PendingMarkupAddition && pendingMax > 0 && technicalRules.Revisions > pendingMax)
-                    { ShowError("The pending revision limit is below the number of technical edits to check.", maxPending); return; }
+                    if (pendingSource == StreamConfig.PendingMarkupAddition && pendingMin > technicalRules.MaxEdits)
+                    { ShowError("The minimum number of pending revisions exceeds the technical edit limit.", minPending); return; }
                     if (pendingSource == StreamConfig.PendingWikiProject)
                     {
                         if (wikiProject.SelectedItem is not string project)

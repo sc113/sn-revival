@@ -47,7 +47,7 @@ namespace sweepnet
                 AutoSize = true, Margin = new Padding(0, 5, 0, 0)
             };
             body.Controls.Add(note);
-            revisions = AddNumber("Consecutive edits to check", options.Revisions);
+            revisions = AddNumber("Maximum pending edits", options.MaxEdits);
             var cancel = DialogLayout.Action("Cancel");
             var save = DialogLayout.Action("Save", primary: true);
             cancel.DialogResult = DialogResult.Cancel;

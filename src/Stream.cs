@@ -244,7 +244,7 @@ namespace sweepnet
             {
                 SetOption("technical_edit_criteria", (int)value.Changes);
                 SetOption("technical_edit_symbols", value.MaxSymbols);
-                SetOption("technical_edit_revisions", value.Revisions);
+                SetOption("technical_edit_revisions", value.MaxEdits);
             }
         }
 

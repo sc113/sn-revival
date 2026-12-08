@@ -582,7 +582,7 @@
   <phrase><orig>Choose a WikiProject!</orig><new>Выберите википроект.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Другие пространства имён</new></phrase>
   <phrase><orig>Minor technical edit</orig><new>Малая техническая правка</new></phrase>
-  <phrase><orig>Check the selected number of consecutive edits after the reviewed revision.</orig><new>Проверить заданное число правок подряд после проверенной версии.</new></phrase>
+  <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Каждая непроверенная правка должна соответствовать выбранным критериям. Число правок ограничено настройкой.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Настройки малой технической правки</new></phrase>
   <phrase><orig>Addition of one template</orig><new>Добавление одного шаблона</new></phrase>
   <phrase><orig>Addition of one category</orig><new>Добавление одной категории</new></phrase>
@@ -591,11 +591,11 @@
   <phrase><orig>Punctuation changes</orig><new>Изменения пунктуации</new></phrase>
   <phrase><orig>Other symbol changes</orig><new>Изменения других символов</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаков на правку</new></phrase>
-  <phrase><orig>Consecutive edits to check</orig><new>Число правок подряд</new></phrase>
+  <phrase><orig>Maximum pending edits</orig><new>Максимум непроверенных правок</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Проверено {0:N0} из {1:N0} за загрузку</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Обработано {0:N0} · {1:0.#} из 24 ч</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Обработано {0:N0} · {1:0.#} из {2} дн.</new></phrase>
-  <phrase><orig>The pending revision limit is below the number of technical edits to check.</orig><new>Лимит непроверенных версий меньше числа правок для технической проверки.</new></phrase>
+  <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Минимум непроверенных версий превышает лимит малых технических правок.</new></phrase>
   <phrase><orig>One replacement counts as one character.</orig><new>Одна замена считается за один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Выберите хотя бы один критерий технической правки.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>

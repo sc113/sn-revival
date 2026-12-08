@@ -548,9 +548,7 @@ internal static class Program
         Require(redirectBatch.Length > 0 && redirectInfo.Length == redirectBatch.Length &&
             redirectInfo.All(page => page.Attribute("redirect") != null), "Redirect-only feed returns only redirects");
 
-        Require(MarkupAddition.MatchesFirstPendingEdits(site,
-            new XElement("p", new XAttribute("pageid", 1930928), new XAttribute("stable_revid", 154329149)),
-            CancellationToken.None), "The reported Peruvian viceroy revision only adds the genealogy template");
+        CheckReportedTechnicalEdits(site);
         Require(site.Query("action=query&list=oldreviewedpages&ornamespace=0&orlimit=2&orcategory=" +
             MediaWikiSite.Encode("Страницы_значений_по_алфавиту"))
             .Descendants("oldreviewedpages").Single().Elements("p").Any(), "The Russian disambiguation category supplies pending pages");
@@ -734,18 +732,47 @@ internal static class Program
         using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
         site.Discover();
         var candidates = new[] { Candidate(1, 10, 11), Candidate(2, 20, 21), Candidate(3, 30, 35), Candidate(4, 40, 41) };
-        var matches = MarkupAddition.FindFirstPendingChanges(site, candidates, CancellationToken.None);
-        Require(matches.SequenceEqual([candidates[0], candidates[2], candidates[3]]) &&
-            fixture.ApiCalls == 3, "The filter batches single changes and still checks the first revision in a longer history.");
-        var consecutive = TechnicalEditOptions.Default with { Revisions = 2 };
-        Require(MarkupAddition.FindFirstPendingChanges(site, candidates, CancellationToken.None, consecutive)
-            .SequenceEqual([candidates[2]]), "The first two edits must each be technical, including across continuation.");
-        Require(!MarkupAddition.MatchesFirstPendingEdits(site, candidates[2], CancellationToken.None, consecutive with { Revisions = 3 }),
-            "A substantive edit in the checked range disqualifies the page.");
+        var matches = MarkupAddition.FindPendingChanges(site, candidates, CancellationToken.None);
+        Require(matches.SequenceEqual([candidates[0], candidates[3]]) &&
+            fixture.ApiCalls == 2, "The default filter batches single changes and discards pages with longer histories.");
+        var consecutive = TechnicalEditOptions.Default with { MaxEdits = 2 };
+        Require(MarkupAddition.MatchesPendingEdits(site, Candidate(3, 30, 32), CancellationToken.None, consecutive),
+            "Two technical edits qualify even when the API puts them on different pages.");
+        Require(MarkupAddition.FindPendingChanges(site, candidates, CancellationToken.None, consecutive)
+            .SequenceEqual([candidates[0], candidates[3]]), "The technical edit limit includes shorter matches and excludes longer histories.");
+        Require(!MarkupAddition.MatchesPendingEdits(site, Candidate(3, 30, 33), CancellationToken.None, consecutive with { MaxEdits = 3 }),
+            "A substantive edit after two technical changes disqualifies the page.");
+
+        StreamConfig.LoadDefault();
+        var changed = new Element
+        {
+            TechnicalMatch = (30, 32),
+            page = new SweepNetPage(site, "Fixture") { ns = "0", flagged_rev = 30, maxid = 33 }
+        };
+        changed.Check();
+        Require(changed.delete_me && changed.skip_me, "If a new edit arrives after filtering, the diff must not open unchecked.");
         TestPendingRevisionRange(site);
 
         static XElement Candidate(int page, int stable, int latest) =>
             new("p", new XAttribute("pageid", page), new XAttribute("stable_revid", stable), new XAttribute("revid", latest));
+    }
+
+    private static void CheckReportedTechnicalEdits(MediaWikiSite site)
+    {
+        var cases = new[] { (Page: 1169670, Stable: 64973321L, First: 65052955L, Current: 156306308L),
+            (Page: 5129503, Stable: 65149515L, First: 65328969L, Current: 154212843L) };
+        foreach (var item in cases)
+        {
+            XElement Candidate(long current) => new("p", new XAttribute("pageid", item.Page),
+                new XAttribute("stable_revid", item.Stable), new XAttribute("revid", current));
+            Require(MarkupAddition.MatchesPendingEdits(site, Candidate(item.First), CancellationToken.None),
+                "The first edit in the reported example is technical.");
+            Require(MarkupAddition.FindPendingChanges(site, [Candidate(item.Current)], CancellationToken.None).Length == 0 &&
+                !MarkupAddition.MatchesPendingEdits(site, Candidate(item.Current), CancellationToken.None,
+                    TechnicalEditOptions.Default with { MaxEdits = 50 }),
+                "The reported combined diff contains substantive changes and must be excluded.");
+        }
+        Console.WriteLine("Technical filter passed on public revisions of Черкесогаи and Samsung Gear Live.");
     }
 
     private static void TestPendingRevisionRange(MediaWikiSite site)
@@ -774,6 +801,7 @@ internal static class Program
     {
         public int ApiCalls;
         public int FeedCalls;
+        public string Order;
         private int historyCalls;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
@@ -784,7 +812,10 @@ internal static class Program
             if (q["pageids"] == "3" && timeOutOnFirstHistory && Interlocked.Increment(ref historyCalls) == 1)
                 throw new TaskCanceledException("Synthetic request timeout.", new TimeoutException());
             if (q["list"] == "oldreviewedpages")
+            {
                 Interlocked.Increment(ref FeedCalls);
+                Order = q["ordir"];
+            }
             string response = q switch
             {
                 _ when q["meta"] == "siteinfo" =>
@@ -1474,6 +1505,9 @@ internal static class Program
                     Require(pendingChoices[5].Checked && !Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                         Field<TableLayoutPanel>(stream, "categoryField").Visible, "Category selection opens its input only.");
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
+                    Require(Field<ComboBox>(stream, "direction").Items.Cast<string>().SequenceEqual(
+                        new[] { "Oldest first".T(), "Newest first".T(), "Auto".T() }),
+                        "The technical feed labels the direction by the age of the first results.");
                     Require(pendingChoices.Values.Single(button => button.Checked) == pendingChoices[StreamConfig.PendingMarkupAddition] &&
                         !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
                     var gear = Field<Button>(stream, "technicalSettings");
@@ -1879,6 +1913,7 @@ internal static class Program
     {
         int mode = StreamConfig.GetMode();
         int source = StreamConfig.GetSubmode_1();
+        string direction = StreamConfig.GetOption("dir");
         var rules = StreamConfig.TechnicalEditFilter;
         var fixture = new BatchMarkupFixture(timeOutOnFirstHistory: true);
         using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
@@ -1891,7 +1926,8 @@ internal static class Program
         {
             StreamConfig.SetOption("mode", (int)WorkMode.DatedArticles);
             StreamConfig.SetOption("smode_1", StreamConfig.PendingMarkupAddition);
-            StreamConfig.TechnicalEditFilter = new(TechnicalChange.Symbols, 1);
+            StreamConfig.SetOption("dir", 1);
+            StreamConfig.TechnicalEditFilter = new(TechnicalChange.Symbols, 1, 2);
             form.Start_Work();
             WaitForFeedRequest();
             Require(!core.Update(), "The stalled feed waits for a retry instead of making automatic repeat requests.");
@@ -1905,7 +1941,8 @@ internal static class Program
             Field<Button>(form, "feedRestart").PerformClick();
             WaitForFeedRequest();
             form.CheckEvents();
-            Require(fixture.FeedCalls == 2 && !Field<SplitContainer>(form, "splitContainer2").Panel2Collapsed &&
+            Require(fixture.FeedCalls == 2 && fixture.Order == "older" &&
+                !Field<SplitContainer>(form, "splitContainer2").Panel2Collapsed &&
                 !status.Text.StartsWith("Вики не ответила", StringComparison.Ordinal),
                 "Retry reads the failed feed batch again and clears the error status.");
             Console.WriteLine("Technical feed timeout passed: Russian error status, sidebar kept open, failed request retried.");
@@ -1915,6 +1952,7 @@ internal static class Program
             form.ClosingForm();
             StreamConfig.SetOption("mode", mode);
             StreamConfig.SetOption("smode_1", source);
+            StreamConfig.SetOption("dir", direction);
             StreamConfig.TechnicalEditFilter = rules;
         }
 

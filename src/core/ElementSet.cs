@@ -80,6 +80,7 @@ namespace sweepnet
         internal bool OpenedManually;
         internal bool UnreviewedOnly;
         internal bool RetainAfterEditOrReview;
+        internal (long Stable, long Current)? TechnicalMatch;
 
         internal void SetSavedRevision(long revision)
         {
@@ -136,7 +137,8 @@ namespace sweepnet
             if (OpenedManually || RetainAfterEditOrReview)
                 return;
 
-            if (!StreamConfig.PendingRevisions.Includes(page.unflagged_count))
+            if ((TechnicalMatch is { } match && match != (stable_id, curr_id)) ||
+                !StreamConfig.PendingRevisions.Includes(page.unflagged_count))
             {
                 delete_me = skip_me = true;
                 return;

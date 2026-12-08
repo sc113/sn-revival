@@ -325,7 +325,7 @@ namespace sweepnet
                     bool onlyMarkup = StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
                     TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
                     UpdateFeed("oldreviewedpages", "p", token => BuildPendingQuery(ns, redir, direction, token),
-                        backgr, fin, thr, onlyMarkup ? (items, token) => MarkupAddition.FindFirstPendingChanges(mysite, items, token, technicalRules) : null);
+                        backgr, fin, thr, onlyMarkup ? (items, token) => MarkupAddition.FindPendingChanges(mysite, items, token, technicalRules) : null);
                     return true;
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
@@ -352,6 +352,9 @@ namespace sweepnet
                 direction = "older";
             else if (mode == 1)
                 direction = "newer";
+            else if (mode == StreamConfig.PendingMarkupAddition)
+                // This source shows a starting order, while the API names the direction of traversal.
+                direction = direction == "older" ? "newer" : "older";
 
             string options = "";
             if (mode == 2 || mode == 4)
@@ -438,6 +441,8 @@ namespace sweepnet
             bool background, bool finish, bool threaded)
         {
             bool unreviewedOnly = StreamConfig.GetWMode() == WorkMode.UnreviewedArticles;
+            bool technicalOnly = StreamConfig.GetWMode() == WorkMode.DatedArticles &&
+                StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
             updating = true;
             var cancellation = new CancellationTokenSource();
             feedCancellation = cancellation;
@@ -475,6 +480,8 @@ namespace sweepnet
                                     diff_size = (int?)item.Attribute("diff_size") ?? -1,
                                     check = true
                                 };
+                                if (technicalOnly)
+                                    element.TechnicalMatch = (element.stable_id, element.curr_id);
                                 element.FinishStart(mysite);
                                 list.Add(element);
                                 dc.AddRev_last(element, false);
