@@ -328,6 +328,14 @@
   <phrase><orig>Enter a non-negative number of pending revisions.</orig><new>Вкажіть ціле число неперевірених версій від нуля.</new></phrase>
   <phrase><orig>The maximum must be at least the minimum.</orig><new>Максимум має бути не меншим за мінімум.</new></phrase>
   <phrase><orig>0 means no limit.</orig><new>0 — без обмеження.</new></phrase>
+  <phrase><orig>0 means no limit for that bound.</orig><new>0 — без обмеження для цієї межі.</new></phrase>
+  <phrase><orig>Waiting for the wiki to return pages…</orig><new>Чекаємо на список від вікі…</new></phrase>
+  <phrase><orig>Checking this batch: {0:N0} pages…</orig><new>Перевіряємо сторінки · {0:N0} у порції</new></phrase>
+  <phrase><orig>Pages checked: {0:N0}</orig><new>Перевірено сторінок · {0:N0}</new></phrase>
+  <phrase><orig>No matches in this part</orig><new>Збігів поки немає</new></phrase>
+  <phrase><orig>Search finished · no more matches</orig><new>Пошук завершено · більше збігів немає</new></phrase>
+  <phrase><orig>Continue searching</orig><new>Продовжити пошук</new></phrase>
+  <phrase><orig>There are more pages to check. Continue from the current position or change the filters.</orig><new>У джерелі ще є сторінки. Можна продовжити з цього місця або змінити фільтри.</new></phrase>
   <phrase><orig>Show in the feed</orig><new>Що перевіряти</new></phrase>
   <phrase><orig>Changes to reviewed pages</orig><new>Зміни перевірених сторінок</new></phrase>
   <phrase><orig>Older</orig><new>До найдавніших</new></phrase>

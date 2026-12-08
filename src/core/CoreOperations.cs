@@ -17,6 +17,9 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
+    internal enum FeedScanStage { Requesting, Checking, Found, Paused, Exhausted }
+    internal sealed record FeedScanProgress(FeedScanStage Stage, int Examined, int BatchSize = 0);
+
     public class CoreOperations
     {
         public MediaWikiSite mysite;
@@ -33,6 +36,10 @@ namespace sweepnet
         private string[] wikiProjects;
         private bool feedFinished;
         private volatile bool feedPausedByError;
+        private volatile FeedScanProgress feedScan;
+        internal FeedScanProgress FeedScan => feedScan;
+        internal const int TechnicalSearchBatchLimit = 8;
+        private static readonly TimeSpan TechnicalSearchTimeSlice = TimeSpan.FromSeconds(20);
         public volatile bool updating;
         public DiffCache dc;
         public RevCache rrc;
@@ -262,7 +269,10 @@ namespace sweepnet
             updating = false;
             events.Clear();
             lock (list.list)
+            {
                 list.ClearAll();
+                feedScan = null;
+            }
             skipped.items.Clear();
         }
 
@@ -286,13 +296,17 @@ namespace sweepnet
 
         internal bool ResumeFeed()
         {
+            if (updating)
+                return false;
             feedPausedByError = false;
+            if (feedScan is { Stage: FeedScanStage.Paused } paused)
+                feedScan = paused with { Stage = FeedScanStage.Requesting };
             return Update();
         }
 
         public bool Update(bool backgr = false, bool fin = false, bool thr = true)
         {
-            if (updating || feedPausedByError)
+            if (updating || feedPausedByError || feedScan is { Stage: FeedScanStage.Paused })
                 return false;
 
             string ns = MediaWikiSite.Encode(StreamConfig.GetNamespaces());
@@ -423,26 +437,34 @@ namespace sweepnet
                 if (items == null)
                     throw new InvalidOperationException("MediaWiki did not return the requested list.");
                 XElement[] matches = items.Elements(itemName).ToArray();
+                int examined = matches.Length;
                 if (filter != null)
+                {
+                    lock (list.list)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        feedScan = feedScan with { Stage = FeedScanStage.Checking, BatchSize = examined };
+                    }
                     matches = filter(matches, token);
+                }
                 lock (list.list)
                 {
                     token.ThrowIfCancellationRequested();
+                    if (filter != null)
+                        feedScan = feedScan with { Examined = feedScan.Examined + examined, BatchSize = 0 };
                     feedQuery = baseQuery;
                     string next = MediaWikiSite.ContinueWith(response);
                     bool finished = next == null || next == continuation;
                     continuation = next;
                     return (matches, finished);
                 }
-            }, background, finish, threaded);
+            }, background, finish, threaded, reportTechnicalSearch: filter != null);
         }
 
         private void UpdateFeed(Func<CancellationToken, (XElement[] Items, bool Finished)> read,
-            bool background, bool finish, bool threaded)
+            bool background, bool finish, bool threaded, bool reportTechnicalSearch = false)
         {
             bool unreviewedOnly = StreamConfig.GetWMode() == WorkMode.UnreviewedArticles;
-            bool technicalOnly = StreamConfig.GetWMode() == WorkMode.DatedArticles &&
-                StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
             updating = true;
             var cancellation = new CancellationTokenSource();
             feedCancellation = cancellation;
@@ -452,8 +474,12 @@ namespace sweepnet
                 {
                     cancellation.Token.ThrowIfCancellationRequested();
                     var added = new List<Element>();
+                    int batchesRead = 0;
+                    var searchTime = Stopwatch.StartNew();
                     while (!feedFinished && added.Count == 0)
                     {
+                        if (reportTechnicalSearch)
+                            SetFeedScanStage(FeedScanStage.Requesting);
                         var (items, finished) = read(cancellation.Token);
                         lock (list.list)
                         {
@@ -480,7 +506,7 @@ namespace sweepnet
                                     diff_size = (int?)item.Attribute("diff_size") ?? -1,
                                     check = true
                                 };
-                                if (technicalOnly)
+                                if (reportTechnicalSearch)
                                     element.TechnicalMatch = (element.stable_id, element.curr_id);
                                 element.FinishStart(mysite);
                                 list.Add(element);
@@ -488,9 +514,17 @@ namespace sweepnet
                                 added.Add(element);
                             }
                         }
+                        if (reportTechnicalSearch && added.Count == 0 && !finished &&
+                            (++batchesRead >= TechnicalSearchBatchLimit || searchTime.Elapsed >= TechnicalSearchTimeSlice))
+                        {
+                            SetFeedScanStage(FeedScanStage.Paused);
+                            return;
+                        }
                     }
 
                     cancellation.Token.ThrowIfCancellationRequested();
+                    if (reportTechnicalSearch)
+                        SetFeedScanStage(added.Count > 0 ? FeedScanStage.Found : FeedScanStage.Exhausted);
                     if (added.Count > 0)
                     {
                         dc.RunThread();
@@ -512,6 +546,15 @@ namespace sweepnet
                 {
                     if (Interlocked.CompareExchange(ref feedCancellation, null, cancellation) == cancellation)
                         updating = false;
+                }
+
+                void SetFeedScanStage(FeedScanStage stage)
+                {
+                    lock (list.list)
+                    {
+                        cancellation.Token.ThrowIfCancellationRequested();
+                        feedScan = new FeedScanProgress(stage, feedScan?.Examined ?? 0);
+                    }
                 }
             }) { IsBackground = true };
             worker.Start();

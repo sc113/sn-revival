@@ -247,7 +247,9 @@ namespace sweepnet
             pageTypes = Group("Page types", articles, redirects);
             filters.Controls.Add(pageTypes);
             maxDiff.PlaceholderText = "0";
-            filters.Controls.Add(Field("Maximum diff size (bytes)", maxDiff, "0 means no limit."));
+            var diffSize = Field("Maximum diff size (bytes)", maxDiff);
+            AddInfoHint(diffSize, "0 means no limit.");
+            filters.Controls.Add(diffSize);
             var pendingRange = new TableLayoutPanel
             {
                 ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty
@@ -261,9 +263,7 @@ namespace sweepnet
             pendingRange.Controls.Add(minimum, 0, 0);
             pendingRange.Controls.Add(maximum, 1, 0);
             var pendingFilter = Group("Pending revisions", pendingRange);
-            Label pendingHint = Hint("0 means no limit.");
-            pendingHint.Margin = new Padding(0, 4, 0, 0);
-            pendingFilter.Controls.Add(pendingHint);
+            AddInfoHint(pendingFilter, "0 means no limit for that bound.");
             filters.Controls.Add(pendingFilter);
             reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
             filters.Controls.Add(reviewTypes);
@@ -411,6 +411,34 @@ namespace sweepnet
             label.ForeColor = DesktopTheme.Muted;
             label.Margin = new Padding(0, 0, 0, 14);
             return label;
+        }
+
+        private void AddInfoHint(TableLayoutPanel group, string text)
+        {
+            var heading = (Label)group.GetControlFromPosition(0, 0);
+            group.Controls.Remove(heading);
+            heading.Anchor = AnchorStyles.Left;
+            heading.Margin = new Padding(0, 0, 4, 0);
+            string hint = text.T();
+            var info = new Button
+            {
+                Text = "ⓘ", AccessibleName = heading.Text, AccessibleDescription = hint,
+                Size = new Size(22, 21), Margin = Padding.Empty, Anchor = AnchorStyles.Left,
+                FlatStyle = FlatStyle.Flat, BackColor = DesktopTheme.Surface, ForeColor = DesktopTheme.Muted
+            };
+            if (SystemInformation.HighContrast)
+            {
+                info.BackColor = SystemColors.Window;
+                info.ForeColor = SystemColors.WindowText;
+            }
+            info.FlatAppearance.BorderSize = 0;
+            info.FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
+            sourceHints.SetToolTip(info, hint);
+            info.Click += (_, _) => sourceHints.Show(hint, info, 0, info.Height, 5000);
+            info.LostFocus += (_, _) => sourceHints.Hide(info);
+            var row = DialogLayout.ActionRow(AnchorStyles.Left, heading, info);
+            row.Margin = new Padding(0, 0, 0, 4);
+            group.Controls.Add(row, 0, 0);
         }
 
         private static TableLayoutPanel Field(string title, Control input, string hint = null)

@@ -328,6 +328,14 @@
   <phrase><orig>Enter a non-negative number of pending revisions.</orig><new>Укажите целое число непроверенных версий от нуля.</new></phrase>
   <phrase><orig>The maximum must be at least the minimum.</orig><new>Максимум должен быть не меньше минимума.</new></phrase>
   <phrase><orig>0 means no limit.</orig><new>0 — без ограничения.</new></phrase>
+  <phrase><orig>0 means no limit for that bound.</orig><new>0 — без ограничения для этой границы.</new></phrase>
+  <phrase><orig>Waiting for the wiki to return pages…</orig><new>Ждём список от вики…</new></phrase>
+  <phrase><orig>Checking this batch: {0:N0} pages…</orig><new>Проверяем страницы · {0:N0} в партии</new></phrase>
+  <phrase><orig>Pages checked: {0:N0}</orig><new>Проверено страниц · {0:N0}</new></phrase>
+  <phrase><orig>No matches in this part</orig><new>Совпадений пока нет</new></phrase>
+  <phrase><orig>Search finished · no more matches</orig><new>Поиск завершён · больше совпадений нет</new></phrase>
+  <phrase><orig>Continue searching</orig><new>Продолжить поиск</new></phrase>
+  <phrase><orig>There are more pages to check. Continue from the current position or change the filters.</orig><new>В источнике ещё есть страницы. Можно продолжить с этого места или изменить фильтры.</new></phrase>
   <phrase><orig>Show in the feed</orig><new>Что проверять</new></phrase>
   <phrase><orig>Changes to reviewed pages</orig><new>Правки проверенных страниц</new></phrase>
   <phrase><orig>Older</orig><new>К старейшим</new></phrase>

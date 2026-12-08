@@ -482,6 +482,7 @@ internal static class Program
         if (args.Contains("--ui"))
         {
             TestReadOnlyWorkspace();
+            TestTechnicalFeedProgress();
             TestTechnicalFeedTimeout();
             TestUndoCommentUi();
             TestDiffEditingUi();
@@ -1488,6 +1489,10 @@ internal static class Program
                     using var stream = new StreamConf(hasDisambiguation: true);
                     PrepareWindow(stream);
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
+                    var sizeFilter = (TableLayoutPanel)Field<TextBox>(stream, "maxDiff").Parent;
+                    var revisionsFilter = (TableLayoutPanel)Field<TextBox>(stream, "minPending").Parent.Parent.Parent;
+                    CheckLimitHint(sizeFilter, "0 means no limit.");
+                    CheckLimitHint(revisionsFilter, "0 means no limit for that bound.");
                     var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
                     Require(pendingChoices.Count == 10 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
                         "Russian Wikipedia has ten pending-review choices grouped in three sections.");
@@ -1497,6 +1502,17 @@ internal static class Program
                             group.Select(button => button.Width).Distinct().Count() == 1 &&
                             group.Key.Parent.Controls.OfType<Label>().Single().Font.Bold),
                         "Each compact choice group has a bold heading, equal button widths and individual hints.");
+
+                    void CheckLimitHint(TableLayoutPanel filter, string text)
+                    {
+                        var header = (FlowLayoutPanel)filter.GetControlFromPosition(0, 0);
+                        var info = header.Controls.OfType<Button>().Single();
+                        Require(filter.Controls.Count == 2 && info.Text == "ⓘ" && info.TabStop &&
+                            Field<ToolTip>(stream, "sourceHints").GetToolTip(info) == text.T() &&
+                            info.AccessibleDescription == text.T() && header.Right <= filter.ClientSize.Width &&
+                            filter.GetControlFromPosition(0, 1).Top >= header.Bottom,
+                            "Each compact filter has an accessible, localized hint beside the heading and no extra text row.");
+                    }
                     Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.DatedArticles;
                     pendingChoices[2].PerformClick();
                     Require(pendingChoices[2].Checked && Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
@@ -1757,8 +1773,10 @@ internal static class Program
                 var review = Field<ToolStripButton>(form, "review_button");
                 var toolbar = Field<ToolStrip>(form, "pages_tool_panel");
                 var feedStatus = Field<Label>(form, "feedStatus");
+                Control footer = feedStatus.Parent;
                 Require(surface.Height >= workspace.Height * 0.72 && surface.Bottom == surface.Parent.ClientSize.Height &&
-                    sidebar.Bottom == feedStatus.Top && feedStatus.Bottom == sidebar.Parent.ClientSize.Height &&
+                    sidebar.Bottom == footer.Top && footer.Bottom == sidebar.Parent.ClientSize.Height &&
+                    feedStatus.Bottom == footer.ClientSize.Height &&
                     toolbar.Parent.Parent.RectangleToScreen(toolbar.Parent.Parent.ClientRectangle).Bottom ==
                         surface.PointToScreen(Point.Empty).Y &&
                     review.Width >= 37 && review.Height >= 34 &&
@@ -1959,6 +1977,98 @@ internal static class Program
         void WaitForFeedRequest()
         {
             Require(SpinWait.SpinUntil(() => !core.updating, TimeSpan.FromSeconds(4)), "The synthetic feed request finished.");
+        }
+    }
+
+    private static void TestTechnicalFeedProgress()
+    {
+        int mode = StreamConfig.GetMode();
+        int source = StreamConfig.GetSubmode_1();
+        string direction = StreamConfig.GetOption("dir");
+        var fixture = new TechnicalSearchFixture();
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", fixture);
+        site.Discover();
+        var core = new CoreOperations { mysite = site, domain = site.SiteRoot };
+        using var form = new MainForm(core);
+        typeof(MainForm).GetField("startc_showed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, true);
+        PrepareWindow(form);
+        try
+        {
+            StreamConfig.SetOption("mode", (int)WorkMode.DatedArticles);
+            StreamConfig.SetOption("smode_1", StreamConfig.PendingMarkupAddition);
+            StreamConfig.SetOption("dir", 0);
+            form.Start_Work();
+            WaitUntil(() => fixture.Entered.Task.IsCompleted);
+            form.CheckEvents();
+            var status = Field<Label>(form, "feedStatus");
+            var continueLink = Field<LinkLabel>(form, "feedContinue");
+            Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("Проверено страниц · 0") &&
+                !continueLink.Visible, "The empty sidebar shows a batch being checked before any results arrive.");
+
+            fixture.Release.TrySetResult();
+            WaitUntil(() => !core.updating);
+            form.CheckEvents();
+            int limit = CoreOperations.TechnicalSearchBatchLimit;
+            var sidebar = Field<FeedListBox>(form, "listbox");
+            Require(core.FeedScan is { Stage: FeedScanStage.Paused } scan && scan.Examined == limit &&
+                status.Text.Contains("Совпадений пока нет") && continueLink.Visible && !core.Update() &&
+                sidebar.Items.Count == 0 && sidebar.Bottom == status.Parent.Top &&
+                continueLink.Top >= status.Bottom && continueLink.Bottom <= status.Parent.ClientSize.Height,
+                "The empty search pauses after a bounded scan and offers to continue.");
+
+            var click = typeof(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.Instance | BindingFlags.NonPublic);
+            click.Invoke(continueLink, [new LinkLabelLinkClickedEventArgs(continueLink.Links[0])]);
+            WaitUntil(() => !core.updating);
+            form.CheckEvents();
+            Require(core.FeedScan is { Stage: FeedScanStage.Exhausted } end && end.Examined == limit + 1 &&
+                status.Text.Contains("Поиск завершён") && !continueLink.Visible &&
+                fixture.Cursors.SequenceEqual(Enumerable.Range(0, limit + 1)),
+                "Continuing preserves the cursor and count, then distinguishes a fully exhausted source.");
+            Console.WriteLine("Technical feed progress passed: candidate counts, pause, cursor continuation and exhaustion.");
+        }
+        finally
+        {
+            fixture.Release.TrySetResult();
+            form.ClosingForm();
+            StreamConfig.SetOption("mode", mode);
+            StreamConfig.SetOption("smode_1", source);
+            StreamConfig.SetOption("dir", direction);
+        }
+
+        static void WaitUntil(Func<bool> ready) =>
+            Require(SpinWait.SpinUntil(ready, TimeSpan.FromSeconds(4)), "The synthetic search did not reach the expected stage.");
+    }
+
+    private sealed class TechnicalSearchFixture : HttpMessageHandler
+    {
+        internal readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly List<int> Cursors = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var data = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response;
+            if (data["meta"] == "siteinfo")
+                response = "<query><general/></query>";
+            else if (data["list"] == "oldreviewedpages")
+            {
+                Require(data["ordir"] == "newer", "The oldest-first filter starts at the old end of the source.");
+                int cursor = int.TryParse(data["orcontinue"], out int page) ? page : 0;
+                Cursors.Add(cursor);
+                string continuation = cursor < CoreOperations.TechnicalSearchBatchLimit
+                    ? $"<continue orcontinue='{cursor + 1}'/>" : "";
+                response = continuation + "<query><oldreviewedpages><p pageid='10' title='Fixture' ns='0' " +
+                    "revid='300' stable_revid='100'/></oldreviewedpages></query>";
+            }
+            else if (data["revids"] == "300" && data["rvprop"] == "ids")
+            {
+                Entered.TrySetResult();
+                await Release.Task.WaitAsync(cancellation);
+                response = "<query><pages><page><revisions><rev revid='300' parentid='200'/></revisions></page></pages></query>";
+            }
+            else throw new InvalidOperationException("Unexpected technical search fixture request.");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") };
         }
     }
 
@@ -2279,7 +2389,7 @@ internal static class Program
         var status = Field<Label>(form, "feedStatus");
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
-            status.Parent == sidebar.Parent && status.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
+            status.Parent.Parent == sidebar.Parent && status.Parent.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
             !form.Controls.OfType<StatusStrip>().Any() &&
             reviewed.ToolTipText.Contains("Трафик"), "The counters have traffic hints and refresh status is under the page list.");
         CheckProgressBadges(form);
