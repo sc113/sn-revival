@@ -88,15 +88,11 @@ namespace sweepnet
                 if (revision > 0)
                 {
                     if (article != null)
-                    {
-                        article.curr_id = revision;
-                        connection.UpdateDiff(article);
-                    }
+                        article.SetSavedRevision(revision);
                     if (shouldReview)
-                    {
-                        connection.Review(revision);
-                        Reviewed = true;
-                    }
+                        Reviewed = await Task.Run(() => connection.Review_(revision));
+                    if (article != null)
+                        connection.UpdateDiff(article);
                 }
             }
             catch (Exception error)

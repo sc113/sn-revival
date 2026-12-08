@@ -142,7 +142,7 @@ namespace sweepnet
                 });
                 if (edited > 0)
                 {
-                    target.curr_id = edited;
+                    target.SetSavedRevision(edited);
                     if (pieces == currentPieces)
                     {
                         baseRevision = edited;

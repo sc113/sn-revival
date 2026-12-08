@@ -29,6 +29,7 @@ namespace sweepnet
         public string SiteRoot { get { return apiUrl.GetLeftPart(UriPartial.Authority); } }
         internal bool IsRussianWikipedia => apiUrl.IdnHost == "ru.wikipedia.org";
         internal bool HasReviewRight { get; set; }
+        internal string AccountName { get; private set; }
         public string ScriptPath { get { return new Uri(apiUrl, ".").AbsolutePath; } }
         public long BytesReceived { get { return Interlocked.Read(ref received); } }
         public long BytesSent { get { return Interlocked.Read(ref sent); } }
@@ -222,11 +223,13 @@ namespace sweepnet
         internal bool CheckSession()
         {
             HasReviewRight = false;
+            AccountName = null;
             XElement user = Query("action=query&meta=userinfo&uiprop=rights&assert=user")
                 .Element("query")?.Element("userinfo");
             if (user == null || user.Attribute("anon") != null)
                 return false;
 
+            AccountName = (string)user.Attribute("name");
             HasReviewRight = user.Element("rights")?.Elements("r").Any(right => right.Value == "review") == true;
             return true;
         }
@@ -294,16 +297,29 @@ namespace sweepnet
 
         public void Review(long revision, bool unapprove, string summary)
         {
+            if (unapprove && !HasReviewMark(revision))
+                throw new InvalidOperationException("This revision has no review mark to remove.".T());
             string comment = ReviewComment(apiUrl.IdnHost, summary, unapprove);
             XElement result = Write("action=review&revid=" + Number(revision) + "&comment=" + Encode(comment) +
                 (unapprove ? "&unapprove=1" : "")).Element("review");
             if ((string)result?.Attribute("result") != "Success")
-                throw new InvalidOperationException("MediaWiki did not confirm the review.");
+                throw new InvalidOperationException("MediaWiki did not confirm the review change.".T());
+            if (unapprove && HasReviewMark(revision))
+                throw new InvalidOperationException("The wiki still reports a review mark on this revision.".T());
+        }
+
+        private bool HasReviewMark(long revision)
+        {
+            XElement result = Query("action=query&prop=revisions&rvprop=ids|flagged&revids=" + Number(revision))
+                .Descendants("rev").FirstOrDefault(row => (long?)row.Attribute("revid") == revision);
+            if (result == null)
+                throw new InvalidOperationException("The revision is no longer available.".T());
+            return result.Element("flagged") != null;
         }
 
         internal static string ReviewComment(string host, string summary, bool unapprove = false)
         {
-            string credit = (host, unapprove) switch
+            string plain = (host, unapprove) switch
             {
                 ("ru.wikipedia.org", false) => "проверено через Sweep-Net",
                 ("ru.wikipedia.org", true) => "отметка снята через Sweep-Net",
@@ -312,11 +328,21 @@ namespace sweepnet
                 (_, false) => "reviewed via Sweep-Net",
                 _ => "unreviewed via Sweep-Net"
             };
+            string link = host switch
+            {
+                "ru.wikipedia.org" => "[[Википедия:Sweep-Net|Sweep-Net]]",
+                "uk.wikipedia.org" => "[[Вікіпедія:Sweep-Net|Sweep-Net]]",
+                _ => "[[:ru:Википедия:Sweep-Net|Sweep-Net]]"
+            };
+            string credit = plain.Replace("Sweep-Net", link, StringComparison.Ordinal);
             string comment = summary?.Trim() ?? "";
-            if (comment.Length == 0)
+            if (comment.Length == 0 || comment.Equals(plain, StringComparison.OrdinalIgnoreCase))
                 return credit;
 
             string suffix = " (" + credit + ")";
+            string oldSuffix = " (" + plain + ")";
+            if (comment.EndsWith(oldSuffix, StringComparison.OrdinalIgnoreCase))
+                return comment[..^oldSuffix.Length] + suffix;
             return comment.Equals(credit, StringComparison.OrdinalIgnoreCase) ||
                 comment.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ? comment : comment + suffix;
         }

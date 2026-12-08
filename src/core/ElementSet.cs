@@ -79,6 +79,14 @@ namespace sweepnet
         public bool skipped = false, error = false;
         internal bool OpenedManually;
         internal bool UnreviewedOnly;
+        internal bool RetainAfterEditOrReview;
+
+        internal void SetSavedRevision(long revision)
+        {
+            RetainAfterEditOrReview = true;
+            reviewed = false;
+            curr_id = revision;
+        }
         internal FeedEditDetails FeedEdit;
         internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
 
@@ -125,7 +133,7 @@ namespace sweepnet
             stable_id = page.flagged_rev;
             curr_id = page.maxid;
             reviewed = curr_id == stable_id;
-            if (OpenedManually)
+            if (OpenedManually || RetainAfterEditOrReview)
                 return;
 
             String allowed_ns = StreamConfig.GetNamespaces();

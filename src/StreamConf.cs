@@ -119,6 +119,7 @@ namespace sweepnet
             {
                 subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages", "Show pending disambiguation pages from the alphabetical category."));
                 subsets.Add((StreamConfig.PendingWikiProject, "WikiProject article", "Show pending articles of the chosen Russian Wikipedia project."));
+                subsets.Add((StreamConfig.PendingStabilized, "Stabilized pages", "Show stabilized pages with pending edits from the Russian Wikipedia list."));
             }
             var pagesGroup = PendingGroup("Page selection", subsets.ToArray());
             pendingBody.Controls.Add(pagesGroup);
@@ -133,8 +134,8 @@ namespace sweepnet
             wikiProject.Enabled = false;
             pagesGroup.Controls.Add(wikiProjectField);
 
-            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Only adds a template, category or file",
-                "Show pages where the first unreviewed edit added exactly one template, category or file without other changes."));
+            var change = PendingGroup("First pending edit", (StreamConfig.PendingMarkupAddition, "Minor technical edit",
+                "The first pending edit only adds one template, category or file, changes wikilinks without changing their text, or changes punctuation and symbols."));
             pendingBody.Controls.Add(change);
 
             TabPage newTab = NewTab("Never reviewed");
@@ -260,7 +261,7 @@ namespace sweepnet
         private void ApplyModeMinimumSize()
         {
             bool contributionMode = Mode == WorkMode.Contribution;
-            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 550 : 470));
+            MinimumSize = LogicalToDeviceUnits(new Size(750, contributionMode ? 580 : 470));
             if (!contributionMode || contributionSized || !Visible)
                 return;
 

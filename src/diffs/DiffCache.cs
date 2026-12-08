@@ -27,12 +27,14 @@ namespace sweepnet
             public bool Requested { get; set; }
             public bool Published { get; set; }
             public bool Skip { get; set; }
+            public bool ReloadHistory { get; }
             public DiffDataResult Result { get; set; }
 
-            public Entry(Element element, bool requested = false)
+            public Entry(Element element, bool requested = false, bool reloadHistory = false)
             {
                 Element = element;
                 Requested = requested;
+                ReloadHistory = reloadHistory;
             }
         }
 
@@ -60,7 +62,7 @@ namespace sweepnet
                 RunThread();
         }
 
-        public void AddRev_first(Element element, bool restart = true, bool sworq = false)
+        public void AddRev_first(Element element, bool restart = true, bool sworq = false, bool reloadHistory = false)
         {
             lock (gate)
             {
@@ -70,7 +72,7 @@ namespace sweepnet
                     foreach (Entry entry in entries)
                         entry.Requested = false;
                 }
-                entries.Insert(0, new Entry(element, sworq));
+                entries.Insert(0, new Entry(element, sworq, reloadHistory));
             }
             if (restart)
                 RunThread();
@@ -114,7 +116,7 @@ namespace sweepnet
                 DiffDataResult result;
                 try
                 {
-                    result = Load(entry.Element, renderPage, out skip);
+                    result = Load(entry.Element, renderPage, entry.ReloadHistory, out skip);
                 }
                 catch (Exception error)
                 {
@@ -133,10 +135,10 @@ namespace sweepnet
             }
         }
 
-        private DiffDataResult Load(Element element, bool renderPage, out bool skip)
+        private DiffDataResult Load(Element element, bool renderPage, bool reloadHistory, out bool skip)
         {
             skip = false;
-            if (element.page.list.Count == 0 || element.page.maxid != element.curr_id)
+            if (reloadHistory || element.page.list.Count == 0 || element.page.maxid != element.curr_id)
             {
                 if (!element.page.LoadRevision(-1))
                     return Error(element, "Error while loading!".T());
@@ -161,7 +163,8 @@ namespace sweepnet
             if (diff == null)
                 return Error(element, "Error while loading!".T());
 
-            skip = !element.OpenedManually && Options.GetOptionInt("skip_null") == 1 && diff.data.Contains("<!--diff_is_empty-->");
+            skip = !element.OpenedManually && !element.RetainAfterEditOrReview &&
+                Options.GetOptionInt("skip_null") == 1 && diff.data.Contains("<!--diff_is_empty-->");
             return new DiffDataResult(diff.data, diff.pieces, element);
         }
 

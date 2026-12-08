@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -9,6 +11,10 @@ namespace sweepnet
 {
     internal static class MarkupAddition
     {
+        private static readonly Regex WikiLink = new(@"\[\[([^\[\]\|\r\n]+)(?:\|([^\[\]\|\r\n]+))?\]\]",
+            RegexOptions.NonBacktracking);
+        private static readonly Regex HorizontalSpace = new(@"[^\S\r\n]+", RegexOptions.NonBacktracking);
+
         internal static XElement[] FindFirstPendingChanges(MediaWikiSite site, XElement[] pages, CancellationToken cancellation)
         {
             var candidates = pages.Select((page, index) => (Page: page, Index: index,
@@ -87,6 +93,24 @@ namespace sweepnet
         {
             before = WithoutBlankLines(before);
             after = WithoutBlankLines(after);
+            if (before == after)
+                return false;
+            if (IsSingleInsertion(site, before, after))
+                return true;
+
+            string oldText = WithoutWikilinks(site, before);
+            string newText = WithoutWikilinks(site, after);
+            if (oldText == newText)
+                return true;
+
+            string oldBody = WithoutPunctuation(oldText);
+            string newBody = WithoutPunctuation(newText);
+            return (oldBody != oldText || newBody != newText) &&
+                HorizontalSpace.Replace(oldBody, " ").Trim() == HorizontalSpace.Replace(newBody, " ").Trim();
+        }
+
+        private static bool IsSingleInsertion(MediaWikiSite site, string before, string after)
+        {
             int added = after.Length - before.Length;
             if (added < 5)
                 return false;
@@ -110,6 +134,35 @@ namespace sweepnet
 
         private static string WithoutBlankLines(string text) => string.Join('\n',
             text.ReplaceLineEndings("\n").Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)));
+
+        private static string WithoutWikilinks(MediaWikiSite site, string text) => WikiLink.Replace(text, match =>
+        {
+            string target = match.Groups[1].Value.Trim();
+            int colon = target.IndexOf(':');
+            if (colon == 0 || (colon > 0 && site.NamespaceId(target[..colon].Trim().Replace('_', ' ')) is "6" or "14"))
+                return match.Value;
+            return match.Groups[2].Success ? match.Groups[2].Value : target.Replace('_', ' ');
+        });
+
+        private static string WithoutPunctuation(string text)
+        {
+            StringBuilder result = null;
+            int position = 0;
+            int start = 0;
+            foreach (Rune rune in text.EnumerateRunes())
+            {
+                // Preserve MediaWiki delimiters, e.g. pipes in templates and HTML tags.
+                if ((Rune.IsPunctuation(rune) || Rune.IsSymbol(rune)) &&
+                    rune.Value is not ('[' or ']' or '{' or '}' or '<' or '>' or '|' or '=' or '&' or '#' or '\\'))
+                {
+                    result ??= new StringBuilder(text.Length);
+                    result.Append(text.AsSpan(start, position - start));
+                    start = position + rune.Utf16SequenceLength;
+                }
+                position += rune.Utf16SequenceLength;
+            }
+            return result?.Append(text.AsSpan(start)).ToString() ?? text;
+        }
 
         private static bool IsSingleCategoryOrFile(MediaWikiSite site, ReadOnlySpan<char> text)
         {

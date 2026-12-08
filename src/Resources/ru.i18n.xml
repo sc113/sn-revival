@@ -192,7 +192,7 @@
   <phrase><orig>Alphabetically</orig><new>С начала алфавита</new></phrase>
   <phrase><orig>Starting from</orig><new>Начиная с</new></phrase>
   <phrase><orig>(prefixes are allowed)</orig><new>(можно префикс)</new></phrase>
-  <phrase><orig>Enter a list of pages you want to work with (page per line).</orig><new>Введите названия страниц по одному в строке.</new></phrase>
+  <phrase><orig>Enter a list of pages you want to work with (page per line).</orig><new>Введите страницы по одной в строке.</new></phrase>
   
   <phrase><orig>(without the "User:" prefix)</orig><new>(без префикса, только имя)</new></phrase>
   <phrase><orig>Full contribution</orig><new>По всему вкладу</new></phrase>  
@@ -573,4 +573,19 @@
   <phrase><orig>Could not load WikiProjects.</orig><new>Не удалось загрузить википроекты.</new></phrase>
   <phrase><orig>Choose a WikiProject!</orig><new>Выберите википроект.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Другие пространства имён</new></phrase>
+  <phrase><orig>Minor technical edit</orig><new>Малая техническая правка</new></phrase>
+  <phrase><orig>The first pending edit only adds one template, category or file, changes wikilinks without changing their text, or changes punctuation and symbols.</orig><new>Первая непроверенная правка добавляет один шаблон, категорию или файл, меняет вики-ссылки без изменения видимого текста либо правит пунктуацию и символы.</new></phrase>
+  <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>
+  <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Стабилизированные страницы с непроверенными правками из списка русской Википедии.</new></phrase>
+  <phrase><orig>Could not load the stabilization list.</orig><new>Не удалось загрузить список стабилизированных страниц.</new></phrase>
+  <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Ручные отметки за последние {0} дней. Загрузка до {1:N0} записей журнала или {2} секунд.</new></phrase>
+  <phrase><orig>Partial ranking · log entries processed: {0:N0}</orig><new>Частичный результат · обработано записей журнала: {0:N0}</new></phrase>
+  <phrase><orig>Patrols in the last {0} days</orig><new>Проверки за последние {0} дней</new></phrase>
+  <phrase><orig>This revision has no review mark to remove.</orig><new>У этой версии нет отметки патрулирования.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the review change.</orig><new>MediaWiki не подтвердила изменение отметки патрулирования.</new></phrase>
+  <phrase><orig>The wiki still reports a review mark on this revision.</orig><new>Вики по-прежнему показывает отметку у этой версии.</new></phrase>
+  <phrase><orig>The revision is no longer available.</orig><new>Версия больше недоступна.</new></phrase>
+  <phrase><orig>Could not mark revision {0} as reviewed.</orig><new>Не удалось отпатрулировать версию {0}.</new></phrase>
+  <phrase><orig>Could not remove the review mark from revision {0}.</orig><new>Не удалось снять отметку с версии {0}.</new></phrase>
+  <phrase><orig>Checking the saved revision…</orig><new>Проверяем отметку новой версии…</new></phrase>
 </dictionary>

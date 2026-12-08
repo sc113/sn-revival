@@ -64,20 +64,35 @@ namespace sweepnet
             if (ids.Length > 0)
             {
                 var pages = site.Query("action=query&prop=info|flagged&pageids=" + Numbers(ids), token)
-                    .Descendants("page").Where(IsPending).ToDictionary(page => (long)page.Attribute("pageid"));
+                    .Descendants("page").Where(MatchesFilters).ToDictionary(page => (long)page.Attribute("pageid"));
                 foreach (long id in ids)
                     if (pages.TryGetValue(id, out XElement page))
                         matches.Add(page);
             }
 
+            XElement[] results = FormatPendingPages(site, matches, maxDiff, token);
+            token.ThrowIfCancellationRequested();
+            seen.UnionWith(ids);
+            string continuation = MediaWikiSite.ContinueWith(response);
+            bool finished = continuation == null || continuation == next;
+            next = continuation;
+            return (results, finished);
+        }
+
+        internal static XElement[] FormatPendingPages(MediaWikiSite site, IEnumerable<XElement> pages, int maxDiff, CancellationToken token)
+        {
+            var matches = pages.Where(page => StableId(page) is > 0 and var stable &&
+                (long?)page.Attribute("lastrevid") is > 0 and var current && current != stable).ToArray();
             var sizes = new Dictionary<long, int>();
-            if (maxDiff > 0 && matches.Count > 0)
+            if (maxDiff > 0 && matches.Length > 0)
             {
-                var revisions = site.Query("action=query&prop=revisions&rvprop=ids|size&revids=" +
-                    Numbers(matches.Select(StableId).Distinct()), token).Descendants("rev");
-                foreach (XElement revision in revisions)
-                    if ((int?)revision.Attribute("size") is int size)
-                        sizes[(long)revision.Attribute("revid")] = size;
+                foreach (long[] chunk in matches.Select(StableId).Distinct().Chunk(50))
+                {
+                    var revisions = site.Query("action=query&prop=revisions&rvprop=ids|size&revids=" + Numbers(chunk), token).Descendants("rev");
+                    foreach (XElement revision in revisions)
+                        if ((int?)revision.Attribute("size") is int size)
+                            sizes[(long)revision.Attribute("revid")] = size;
+                }
             }
 
             var results = new List<XElement>();
@@ -93,24 +108,16 @@ namespace sweepnet
                 page.SetAttributeValue("diff_size", sizeChange);
                 results.Add(page);
             }
-            token.ThrowIfCancellationRequested();
-            seen.UnionWith(ids);
-            string continuation = MediaWikiSite.ContinueWith(response);
-            bool finished = continuation == null || continuation == next;
-            next = continuation;
-            return (results.ToArray(), finished);
+            return results.ToArray();
         }
 
-        private bool IsPending(XElement page)
+        private bool MatchesFilters(XElement page)
         {
             int ns = (int?)page.Attribute("ns") ?? -1;
             bool redirect = page.Attribute("redirect") != null;
-            long stable = StableId(page);
             bool matchesNamespace = selectedNamespaces.Contains(ns) ||
                 (includeOtherNamespaces && ns >= 0 && ns % 2 == 0 && ns is not (0 or 6 or 10 or 14));
-            return matchesNamespace &&
-                (redirects == "all" || redirect == (redirects == "redirects")) &&
-                stable > 0 && (long?)page.Attribute("lastrevid") is > 0 and var current && current != stable;
+            return matchesNamespace && (redirects == "all" || redirect == (redirects == "redirects"));
         }
 
         private static long StableId(XElement page) => (long?)page.Element("flagged")?.Attribute("stable_revid") ?? 0;

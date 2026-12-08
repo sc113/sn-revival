@@ -71,8 +71,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
             case "review":
                 reviewRequests++;
                 bool uk = request.RequestUri.IdnHost == "uk.wikipedia.org";
-                string expectedComment = reviewRequests == 3 ? (uk ? "позначку знято через Sweep-Net" : "unreviewed via Sweep-Net") :
-                    (uk ? "A & B (перевірено через Sweep-Net)" : "A & B (reviewed via Sweep-Net)");
+                string link = uk ? "[[Вікіпедія:Sweep-Net|Sweep-Net]]" : "[[:ru:Википедия:Sweep-Net|Sweep-Net]]";
+                string expectedComment = reviewRequests == 3 ? (uk ? "позначку знято через " : "unreviewed via ") + link :
+                    (uk ? "A & B (перевірено через " : "A & B (reviewed via ") + link + ")";
                 Check(data["assert"] == "user" && data["revid"] == "4294967298" &&
                     data["comment"] == expectedComment && data["tags"] == null,
                     "review and unreview summaries, including bad-token retry");
@@ -125,6 +126,12 @@ public sealed class SweepNetFixture : HttpMessageHandler
                     Check(data["rvdir"] == "newer" && data["rvlimit"] == "1", "look up the earliest visible revision");
                     response = "<query><pages><page title='Example'><revisions>" +
                         "<rev user='Creator' timestamp='2026-11-23T23:30:00Z'/></revisions></page></pages></query>";
+                }
+                else if (data["rvprop"] == "ids|flagged")
+                {
+                    Check(data["revids"] == "4294967298", "unreview checks the exact requested revision");
+                    response = "<query><pages><page><revisions><rev revid='4294967298'>" +
+                        (reviewRequests == 2 ? "<flagged/>" : "") + "</rev></revisions></page></pages></query>";
                 }
                 else if (data["rvprop"] == "ids|content")
                 {
@@ -204,6 +211,10 @@ public sealed class SweepNetFixture : HttpMessageHandler
             site.Review(4294967298, false, "A & B");
             site.Review(4294967298, true, "");
             Check(fixture.reviewRequests == 3, "retry only the bad token");
+            var removal = new CoreOperations { mysite = site };
+            Check(!removal.Review_(4294967298, 1) && fixture.reviewRequests == 3 &&
+                removal.GetEvent()?.StartsWith("review-error:", StringComparison.Ordinal) == true,
+                "A version without a mark sends no remove request and reports the reason to the UI.");
 
             var edit = new WikiPageEditor(site, "Test & article");
             edit.Load();
@@ -317,6 +328,13 @@ public sealed class SweepNetFixture : HttpMessageHandler
             !Only("[[File:Example.png]]\n[[Category:Example]]") && !Only("[[Category:Example]]\nNew text") &&
             !MarkupAddition.IsOnlyChange(markupSite, "Lead\n[[Category:Old]]", "Lead\n[[Category:New]]"),
             "one inserted category or file, with localized namespaces and no unrelated edits");
+        Check(MarkupAddition.IsOnlyChange(markupSite, "Текст и Москва.", "Текст и [[Москва]].") &&
+            MarkupAddition.IsOnlyChange(markupSite, "[[Target A|Город]]", "[[Target B|Город]]") &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!") &&
+            MarkupAddition.IsOnlyChange(markupSite, "Москва столица", "Москва — столица") &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[Target A|Город]]", "[[Target B|Столица]]") &&
+            !MarkupAddition.IsOnlyChange(markupSite, "{{A|B=C}}", "{{A=B|C}}"),
+            "The technical source catches changes in wikilinks and punctuation while rejecting changes in text and delimiters.");
 
         TestWikipediaSession();
     }
@@ -376,7 +394,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 {
                     "review" when request.Method == HttpMethod.Post && body["token"] == "CSRF" &&
                         body["revid"] == "91" && body["assert"] == "user" && body["centralauthtoken"] == null &&
-                        body["comment"] == "Review fixture (перевірено через Sweep-Net)" && body["tags"] == null => "<review result='Success'/>",
+                        body["comment"] == "Review fixture (перевірено через [[Вікіпедія:Sweep-Net|Sweep-Net]])" && body["tags"] == null => "<review result='Success'/>",
                     "query" when query["meta"] == "userinfo" && query["assert"] == "user" =>
                         "<query><userinfo><rights>" + (CanReview ? "<r>review</r>" : "<r>read</r>") + "</rights></userinfo></query>",
                     "query" when query["meta"] == "tokens" => "<query><tokens csrftoken='CSRF'/></query>",
@@ -439,6 +457,7 @@ internal static class Program
         TestReleaseVersion();
         TestUnreviewedFeed();
         TestWikiProjects();
+        TestStabilizedFeed();
         TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
@@ -460,6 +479,10 @@ internal static class Program
 
         if (args.Contains("--live") || args.Contains("--ui"))
             TestLive(args.Contains("--ui"));
+
+        int rankingArgument = Array.IndexOf(args, "--live-ranking");
+        if (rankingArgument >= 0)
+            CheckPublicRanking(args[rankingArgument + 1]);
     }
 
     private static void TestReleaseVersion()
@@ -471,9 +494,13 @@ internal static class Program
             WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.1.1")) < 0 &&
             WikiRelease.ReadVersion("Sweep-Net 9.0\n| дата последней версии = 2026") == null,
             "The published release compares numerically and historical text is ignored.");
-        Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == "проверено через Sweep-Net" &&
-            MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (проверено через Sweep-Net)") == "Проверено (проверено через Sweep-Net)",
-            "Russian patrol comments include the application signature exactly once.");
+        const string ru = "проверено через [[Википедия:Sweep-Net|Sweep-Net]]";
+        Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == ru &&
+            MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (проверено через Sweep-Net)") == $"Проверено ({ru})" &&
+            MediaWikiSite.ReviewComment("ru.wikipedia.org", $"Проверено ({ru})") == $"Проверено ({ru})" &&
+            MediaWikiSite.ReviewComment("uk.wikipedia.org", null).Contains("[[Вікіпедія:Sweep-Net|Sweep-Net]]") &&
+            MediaWikiSite.ReviewComment("en.wikipedia.org", null).Contains("[[:ru:Википедия:Sweep-Net|Sweep-Net]]"),
+            "Patrol comments link to the localized application page exactly once.");
     }
 
     private static void TestLive(bool verifyUi)
@@ -517,6 +544,10 @@ internal static class Program
         Require(site.Query("action=query&list=oldreviewedpages&ornamespace=0&orlimit=2&orcategory=" +
             MediaWikiSite.Encode("Страницы_значений_по_алфавиту"))
             .Descendants("oldreviewedpages").Single().Elements("p").Any(), "The Russian disambiguation category supplies pending pages");
+        var stabilization = new StabilizedFeed("0", "all", 0).Read(site, 10, CancellationToken.None);
+        Require(stabilization.Items.Length > 0 && stabilization.Items.All(item =>
+            (long)item.Attribute("revid") != (long)item.Attribute("stable_revid")),
+            "The public stabilization list supplies pages with pending revisions and active stabilization.");
 
         var page = new SweepNetPage(site, "C-Block");
         if (!page.LoadRevision(-1) || page.stable == null || page.curr == null)
@@ -584,6 +615,45 @@ internal static class Program
             }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
         }
+    }
+
+    private static void TestStabilizedFeed()
+    {
+        using var site = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", new StabilizedFixture());
+        site.Discover();
+        var feed = new StabilizedFeed("0", "nonredirects", 0);
+        var first = feed.Read(site, 2, CancellationToken.None);
+        var second = feed.Read(site, 4, CancellationToken.None);
+        Require(!first.Finished && (string)first.Items.Single().Attribute("title") == "Pending" &&
+            (long)first.Items.Single().Attribute("stable_revid") == 91 && second.Finished && second.Items.Length == 0,
+            "The stabilization source preserves report order, skips duplicate, expired, removed, and already reviewed entries.");
+    }
+
+    private sealed class StabilizedFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response = q switch
+            {
+                _ when q["meta"] == "siteinfo" => "<query><general/></query>",
+                _ when q["titles"] == StabilizedFeed.Source =>
+                    "<query><pages><page><revisions><rev><slots><slot role='main'>" +
+                    "{|\n|-\n| [[Pending|Label]] || 4\n|-\n| [[Expired]] || 6\n|-\n| [[Pending]] || 4\n|-\n" +
+                    "| [[Not protected]] || 2\n|-\n| [[Reviewed]] || 1\n|}\n[[Ignore]]" +
+                    "</slot></slots></rev></revisions></page></pages></query>",
+                _ when q["titles"] == "Pending|Expired" => "<query><pages>" +
+                    Page("Expired", 102, " protection_expiry='2000-01-01T00:00:00Z'") +
+                    Page("Pending", 101, " protection_expiry='infinity'") + "</pages></query>",
+                _ when q["titles"] == "Not protected|Reviewed" => "<query><pages>" +
+                    Page("Not protected", 105, "") + Page("Reviewed", 91, " protection_expiry='infinity'") + "</pages></query>",
+                _ => throw new InvalidOperationException("Unexpected stabilization request.")
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
+
+        private static string Page(string title, long latest, string config) =>
+            $"<page ns='0' title='{title}' lastrevid='{latest}'><flagged stable_revid='91'{config}/></page>";
     }
 
     private static void TestWikiProjects()
@@ -698,12 +768,38 @@ internal static class Program
             Require(ContributionRankings.ActiveEditors(site, days, null, CancellationToken.None)
                 .SequenceEqual([new ContributorCount("Active", 2), new ContributorCount("Second", 1)]),
                 "Active-editor rankings follow continuation and exclude autopatrollers and temporary accounts.");
-        Require(ContributionRankings.MyReviewedAuthors(site, "input name", null, CancellationToken.None)
-            .SequenceEqual([new ContributorCount("Active", 2)]),
+        Require(site.CheckSession() && site.AccountName == "Reviewer", "Use the wiki's canonical account name.");
+        var full = ContributionRankings.ReviewedAuthors(site, site.AccountName, null, CancellationToken.None);
+        Require(!full.Limited && full.EntriesRead == 5 && full.Editors.SequenceEqual([new ContributorCount("Active", 2)]),
             "The personal ranking counts current manual patrol marks by other authors, including first reviews.");
+        var limited = ContributionRankings.ReviewedAuthors(site, site.AccountName, null, CancellationToken.None, maxEntries: 3);
+        Require(limited.Limited && limited.EntriesRead == 3 && limited.Editors.SequenceEqual(full.Editors),
+            "The personal ranking stops at its log-entry budget and returns the finished results.");
+
+        var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var slowSite = new MediaWikiSite("https://test.invalid/w/api.php", new RankingsFixture(stalledLog: stalled.Task));
+        slowSite.Discover();
+        var timedOut = ContributionRankings.ReviewedAuthors(slowSite, "Reviewer", null, CancellationToken.None,
+            timeLimit: TimeSpan.FromMilliseconds(50));
+        Require(timedOut.Limited && timedOut.EntriesRead == 0 && timedOut.Editors.Length == 0,
+            "The personal ranking time limit cancels an outstanding request.");
     }
 
-    private sealed class RankingsFixture(Task continuation = null, int extraEditors = 0) : HttpMessageHandler
+    private static void CheckPublicRanking(string reviewer)
+    {
+        using var site = new MediaWikiSite("https://ru.wikipedia.org");
+        site.Discover();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var ranking = ContributionRankings.ReviewedAuthors(site, reviewer, null, CancellationToken.None);
+        Console.WriteLine($"Public ranking {reviewer}: {ranking.EntriesRead:N0} entries, {ranking.Editors.Length} authors, " +
+            $"limited={ranking.Limited}, {watch.Elapsed.TotalSeconds:F1} s.");
+        Require(ranking.EntriesRead > 0 && ranking.Editors.Length > 0 &&
+            ranking.EntriesRead <= ContributionRankings.PersonalEntries &&
+            watch.Elapsed <= ContributionRankings.PersonalTimeLimit + TimeSpan.FromSeconds(3),
+            "The ranking produces results within the same entry and time budgets as the dialog.");
+    }
+
+    private sealed class RankingsFixture(Task continuation = null, int extraEditors = 0, Task stalledLog = null) : HttpMessageHandler
     {
         private readonly int[] extraIds = Enumerable.Range(100, extraEditors).ToArray();
 
@@ -712,6 +808,8 @@ internal static class Program
             var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
             if (continuation != null && q["rccontinue"] != null)
                 await continuation.WaitAsync(cancellation);
+            if (stalledLog != null && q["list"] == "logevents")
+                await stalledLog.WaitAsync(cancellation);
             string response = q["list"] switch
             {
                 "allusers" => "<query><allusers><u userid='1'/></allusers></query>",
@@ -719,7 +817,7 @@ internal static class Program
                     "<rc user='Auto' userid='1'/><rc user='Active' userid='2'/><rc user='~2026-1' userid='5'/></recentchanges></query>",
                 "recentchanges" => "<query><recentchanges><rc user='Second' userid='3'/><rc user='Active' userid='2'/>" +
                     string.Concat(extraIds.Select(id => $"<rc user='Editor {id}' userid='{id}'/>")) + "</recentchanges></query>",
-                "logevents" when q["leuser"] == "Reviewer" => "<query><logevents>" +
+                "logevents" when q["leuser"] == "Reviewer" && q["leend"] != null && q["lelimit"] == "100" => "<query><logevents>" +
                     Log("approve", 10) + Log("approve-i", 11) + Log("approve", 12) + Log("unapprove", 13) + Log("approve", 10) +
                     string.Concat(extraIds.Select(id => Log("approve", id))) +
                     "</logevents></query>",
@@ -1120,7 +1218,7 @@ internal static class Program
             string[] titles = ["Статья", "Шаблон:Пример", "Категория:Пример", "Файл:Пример.jpg"];
             Field<TextBox>(stream, "pages").Lines = titles;
             Require(tabs.SelectedTab.Controls[0].Controls.OfType<Label>().Any(label =>
-                label.Text == "Введите названия страниц по одному в строке."), "The help text refers to pages.");
+                label.Text == "Введите страницы по одной в строке."), "The help text refers to pages.");
             typeof(StreamConf).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stream, null);
             Require(StreamConfig.GetMode() == (int)WorkMode.List && StreamConfig.list.SequenceEqual(titles),
                 "The page list preserves template, category and file titles.");
@@ -1246,8 +1344,8 @@ internal static class Program
                     PrepareWindow(stream);
                     CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
                     var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
-                    Require(pendingChoices.Count == 9 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
-                        "Russian Wikipedia has nine pending-review choices grouped in three sections.");
+                    Require(pendingChoices.Count == 10 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
+                        "Russian Wikipedia has ten pending-review choices grouped in three sections.");
                     var sourceHints = Field<ToolTip>(stream, "sourceHints");
                     Require(pendingChoices.Values.All(button => sourceHints.GetToolTip(button).Length > 0) &&
                         pendingChoices.Values.GroupBy(button => button.Parent).All(group =>
@@ -1354,7 +1452,8 @@ internal static class Program
         var quick = summary.Parent.Controls.OfType<FlowLayoutPanel>().Single();
         summary.Text = "Ручной комментарий";
         quick.Controls.OfType<Button>().Single(button => button.Text == "Орфография").PerformClick();
-        Require(quick.Controls.Count == 18 && summary.Text == "Ручной комментарий, орфография",
+        Require(quick.Controls.Count == 15 && quick.Font.SizeInPoints < summary.Font.SizeInPoints &&
+            summary.Text == "Ручной комментарий, орфография",
             "The editing presets append their descriptions without overwriting the user's text.");
         source.Text = "First\nSecond";
         Field<TextBox>(editor, "textBox1").Text = "2";
@@ -1854,6 +1953,8 @@ internal static class Program
                     rowButton(1, 'save').click();
                     """);
                 await WaitFor("!editor(1) && !save().disabled", () => fixture.Submissions == 1 && article.curr_id == 102);
+                Require(article.RetainAfterEditOrReview && !article.reviewed,
+                    "Saving a diff edit keeps the opened page and clears its previous review state.");
                 Require(!diffEditor.CanLeave(showDraft: false) && summaries == 2, "A single save leaves the other drafts intact");
                 await browser.ExecuteScriptAsync("minor().checked = true;");
                 await browser.ExecuteScriptAsync("save().click(); save().click();");

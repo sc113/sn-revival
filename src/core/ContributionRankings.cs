@@ -12,8 +12,14 @@ namespace sweepnet
         public override string ToString() => $"{Name} · {Count:N0}";
     }
 
+    internal readonly record struct PersonalRanking(ContributorCount[] Editors, int EntriesRead, bool Limited);
+
     internal static class ContributionRankings
     {
+        internal const int PersonalDays = 90;
+        internal const int PersonalEntries = 2500;
+        internal static readonly TimeSpan PersonalTimeLimit = TimeSpan.FromSeconds(30);
+
         internal static string NormalizeUser(string value, MediaWikiSite site = null)
         {
             string name = value.Replace('_', ' ').Trim().TrimStart(':');
@@ -53,35 +59,52 @@ namespace sweepnet
             return Top(counts);
         }
 
-        internal static ContributorCount[] MyReviewedAuthors(MediaWikiSite site, string user, IProgress<int> progress, CancellationToken token)
+        internal static PersonalRanking ReviewedAuthors(MediaWikiSite site, string reviewer, IProgress<int> progress,
+            CancellationToken token, int maxEntries = PersonalEntries, TimeSpan? timeLimit = null)
         {
-            // Read the account name as spelled by this wiki, including when a bot password was used.
-            string reviewer = (string)site.Query("action=query&meta=userinfo&assert=user", token)
-                .Element("query")?.Element("userinfo")?.Attribute("name") ?? user;
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            budget.CancelAfter(timeLimit ?? PersonalTimeLimit);
             var seen = new HashSet<long>();
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var batch in Read(site, "logevents", "letype=review&leprop=type|details&lelimit=max&leuser=" +
-                MediaWikiSite.Encode(reviewer), token))
+            int processed = 0;
+            try
             {
-                var ids = batch.Where(item => (string)item.Attribute("action") is "approve" or "approve-i")
-                    .Select(item => (long?)item.Element("params")?.Elements("param")
-                    .FirstOrDefault(param => (string)param.Attribute("_idx") == "0") ?? 0)
-                    .Where(id => id > 0 && seen.Add(id));
-                foreach (long[] chunk in ids.Chunk(50))
+                string query = "letype=review&leprop=type|details&lelimit=100&leuser=" +
+                    MediaWikiSite.Encode(reviewer) + "&leend=" + Format(DateTimeOffset.UtcNow.AddDays(-PersonalDays));
+                foreach (XElement[] batch in Read(site, "logevents", query, budget.Token))
                 {
-                    var revisions = site.Query("action=query&prop=revisions&rvprop=ids|user|userid|flagged&revids=" +
-                        string.Join("|", chunk.Select(MediaWikiSite.Number)), token).Descendants("rev");
-                    foreach (var revision in revisions)
+                    var entries = batch.Take(maxEntries - processed).ToArray();
+                    var ids = entries.Where(item => (string)item.Attribute("action") is "approve" or "approve-i")
+                        .Select(item => (long?)item.Element("params")?.Elements("param")
+                        .FirstOrDefault(param => (string)param.Attribute("_idx") == "0") ?? 0)
+                        .Where(id => id > 0 && seen.Add(id));
+                    var authors = new List<string>();
+                    foreach (long[] chunk in ids.Chunk(50))
                     {
-                        string author = (string)revision.Attribute("user");
-                        if ((long?)revision.Attribute("userid") > 0 && author != reviewer &&
-                            (string)revision.Element("flagged")?.Attribute("user") == reviewer)
-                            Add(counts, author);
+                        var revisions = site.Query("action=query&prop=revisions&rvprop=ids|user|userid|flagged&revids=" +
+                            string.Join("|", chunk.Select(MediaWikiSite.Number)), budget.Token).Descendants("rev");
+                        foreach (XElement revision in revisions)
+                        {
+                            string author = (string)revision.Attribute("user");
+                            if ((long?)revision.Attribute("userid") > 0 && author != reviewer &&
+                                (string)revision.Element("flagged")?.Attribute("user") == reviewer)
+                                authors.Add(author);
+                        }
                     }
+                    foreach (string author in authors)
+                        Add(counts, author);
+                    processed += entries.Length;
+                    progress?.Report(processed);
+                    if (processed >= maxEntries)
+                        return new PersonalRanking(Top(counts), processed, Limited: true);
                 }
-                progress?.Report(seen.Count);
             }
-            return Top(counts);
+            catch (OperationCanceledException error) when (!token.IsCancellationRequested &&
+                (budget.IsCancellationRequested || error.InnerException is TimeoutException))
+            {
+                return new PersonalRanking(Top(counts), processed, Limited: true);
+            }
+            return new PersonalRanking(Top(counts), processed, Limited: false);
         }
 
         private static IEnumerable<XElement[]> Read(MediaWikiSite site, string module, string query, CancellationToken token)

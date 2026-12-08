@@ -207,6 +207,7 @@ namespace sweepnet
         internal const int PendingMarkupAddition = 6;
         internal const int PendingDisambiguation = 7;
         internal const int PendingWikiProject = 8;
+        internal const int PendingStabilized = 9;
 
         public static int GetSubmode_1()
         {

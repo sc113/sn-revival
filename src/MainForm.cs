@@ -68,6 +68,7 @@ namespace sweepnet
         private bool revisionsRequested;
         private bool? revisionPreviewOverride;
         private bool openingPage;
+        private bool reviewInProgress;
         private ToolTip feedHints;
         private ToolStripButton feedVisibility;
         private CheckBox feedAgeVisibility;
@@ -140,7 +141,7 @@ namespace sweepnet
             {
                 if (keyData == AllHotKeys.list["review"].key)
                 {
-                    DoReviewArticle(true); return true;
+                    DoReviewArticle(!review_button.Checked); return true;
                 }
                 else if (keyData == AllHotKeys.list["next"].key)
                 {
@@ -1009,6 +1010,11 @@ namespace sweepnet
                     break;
 
                 default:
+                    if (ev.StartsWith("review-error:", StringComparison.Ordinal))
+                    {
+                        MessageBox.Show(this, ev["review-error:".Length..], T("Error"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        break;
+                    }
                     if (ev.StartsWith("feed-error:", StringComparison.Ordinal))
                     {
                         MessageBox.Show(this, ev.Substring("feed-error:".Length), T("Error"));
@@ -1023,6 +1029,7 @@ namespace sweepnet
                                 return;
                             current_diff = aw.dc.GetRevDiff(current_revision);
                             if (current_diff == null) return;
+                            UpdateReviewButton();
                             String q = current_diff.data;
                             Logging.AddLog("diff for " + current_revision.title + " sent to browser [" + q.Length + "]");
                             pro_mode.Enabled = HasRevisionHistory;
@@ -1054,14 +1061,13 @@ namespace sweepnet
                         }
                         else if (ev.Equals("unreviewed" + current_revision.curr_id))
                         {
-                            review_button.Checked = false; UpdateStatistics();
+                            UpdateReviewButton();
+                            UpdateStatistics();
                             SetStatus(T("Unreviewed"));
-                            review_button.Text = T("Review") + " (" + AllHotKeys.list["review"].name + ")";
                         }
                         else if (ev.Equals("reviewed" + current_revision.curr_id))
                         {
-                            review_button.Checked = true;
-                            review_button.Text = T("Unreview") + " (" + AllHotKeys.list["review"].name + ")";
+                            UpdateReviewButton();
                         }
                         else if (pro_mode.Checked && ev == waiting_diff)
                         {
@@ -1079,19 +1085,7 @@ namespace sweepnet
                             diff_browser.SetAuthors(AuthorsRequests.MakeUpTable(authors), scrollTop: true);
                         }
                     }
-                    if (ev.StartsWith("notreviewed_"))
-                    {
-                        ev = ev.Replace("notreviewed_", "");
-                        // MessageBox.Show("При попытке отпатрулировать статью \""+ev+"\" возникло исключение.");
-                        lttr(ev);
-                    }
-                    else if (ev.StartsWith("notreviewed-"))
-                    {
-                        ev = ev.Replace("notreviewed-", "");
-                        lttr(ev);
-                        // MessageBox.Show("Из-за проблем на сервере на удалось отпатрулировать статью \"" + ev + "\"");
-                    }
-                    else if (rw_waiting_list != null && ev.StartsWith("reviewed"))
+                    if (rw_waiting_list != null && ev.StartsWith("reviewed"))
                     {
                         de.Stop();
                         for (int a = 0; a < rw_waiting_list.Count; a++)
@@ -1170,7 +1164,8 @@ namespace sweepnet
             activated = value;
 
             bool canChange = value && aw.mysite.HasReviewRight;
-            review_button.Enabled = reject_button.Enabled = edit_page_button.Enabled =
+            review_button.Enabled = canChange && !reviewInProgress;
+            reject_button.Enabled = edit_page_button.Enabled =
                 cancel_button.Enabled = edit_inside_wikipedia.Enabled = canChange;
             button_show_stable_version_in_browser.Enabled = value;
             next_article_button.Enabled = value;
@@ -1260,8 +1255,7 @@ namespace sweepnet
                 if (aw.CanBack()) { back_article_button.Enabled = true; }
                 else { back_article_button.Enabled = false; }
 
-                if (current_revision.reviewed) { review_button.Checked = true; review_button.Text = T("Unreview") + " (" + AllHotKeys.list["review"].name + ")"; }//Снять отметку
-                else { review_button.Checked = false; review_button.Text = T("Review") + " (" + AllHotKeys.list["review"].name + ")"; }//Отпатрулировать
+                UpdateReviewButton();
 
                 reject_button.Enabled = cancel_button.Enabled = aw.mysite.HasReviewRight && !current_revision.rejected;
 
@@ -1275,17 +1269,6 @@ namespace sweepnet
             catch (Exception)
             {
                 // MessageBox.Show(e.StackTrace + e.Message);
-            }
-        }
-
-        public void lttr(String title)
-        {
-            var result = MessageBox.Show(String.Format(T("Due to an exception the \"{0}\" page has not been reviewed. Dou you want to open it in a web browser?"), title), T("Error"), //Ошибка при патрулировании
-                                            MessageBoxButtons.YesNo,
-                                            MessageBoxIcon.Question);
-            if (result == DialogResult.Yes)
-            {
-                OpenUrl(domain + aw.mysite.ScriptPath + "index.php?title=" + HttpUtility.UrlEncode(title.Replace(' ', '_')) + "&redirect=no");
             }
         }
 
@@ -1454,17 +1437,52 @@ namespace sweepnet
 
         // Шаблоны для событий
 
-        public void DoReviewArticle(bool s)
+        private static bool CheckingSavedRevision(Element article) =>
+            article is { RetainAfterEditOrReview: true } && article.page?.maxid != article.curr_id;
+
+        private void UpdateReviewButton()
         {
-            if (!aw.mysite.HasReviewRight || current_revision == null || !de.CanLeave()) { return; }
-            if (s)
+            bool checking = CheckingSavedRevision(current_revision);
+            review_button.Checked = !checking && current_revision?.reviewed == true;
+            review_button.Enabled = activated && aw.mysite.HasReviewRight && !reviewInProgress && !checking;
+            string action = T(review_button.Checked ? "Unreview" : "Review");
+            review_button.Text = review_button.ToolTipText = checking ? T("Checking the saved revision…")
+                : action + " (" + AllHotKeys.list["review"].name + ")";
+        }
+
+        public async void DoReviewArticle(bool s)
+        {
+            Element article = current_revision;
+            if (!aw.mysite.HasReviewRight || article == null || reviewInProgress || !de.CanLeave())
+                return;
+            if (CheckingSavedRevision(article))
             {
-                aw.Review(current_revision.curr_id);
-                NextArticle();
+                UpdateReviewButton();
+                SetStatus(T("Checking the saved revision…"));
+                return;
             }
-            else
+            long revision = article.curr_id;
+            if (revision <= 0)
+                return;
+
+            reviewInProgress = true;
+            UpdateReviewButton();
+            bool success = await Task.Run(() => aw.Review_(revision, s ? 0 : 1));
+            reviewInProgress = false;
+            if (closing || IsDisposed)
+                return;
+            UpdateReviewButton();
+            if (current_revision != article || article.curr_id != revision)
+                return;
+
+            if (s && success)
+                NextArticle();
+            else if (!s)
             {
-                aw.Unreview(current_revision.curr_id);
+                article.RetainAfterEditOrReview = true;
+                if (pro_mode.Checked)
+                    ResetRevisionSelection();
+                aw.UpdateDiff(article);
             }
         }
 
@@ -1903,7 +1921,7 @@ namespace sweepnet
 
             if (e.KeyChar == 'j' || e.KeyChar == 'о')
             {
-                DoReviewArticle(true);
+                DoReviewArticle(!review_button.Checked);
             }
             if (e.KeyChar == 'k' || e.KeyChar == 'л')
             {

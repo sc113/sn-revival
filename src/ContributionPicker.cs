@@ -18,7 +18,7 @@ namespace sweepnet
         private readonly string preference;
         private readonly FlowLayoutPanel chips = new() { Dock = DockStyle.Top, AutoScroll = true, WrapContents = false, Visible = false };
         private readonly List<Button> rankingButtons = new();
-        private readonly Dictionary<int, ContributorCount[]> rankings = new();
+        private readonly Dictionary<int, (ContributorCount[] Rows, string Notice)> rankings = new();
         private CancellationTokenSource request;
 
         internal ContributionPicker(TextBox input, CoreOperations connection)
@@ -166,8 +166,10 @@ namespace sweepnet
         private Button RankingButton(RankingSection section, string text, int days)
         {
             var button = SmallButton(text);
-            hints.SetToolTip(button, (days == 0 ? "Count current manual patrol marks by your account, grouped by the revision author." :
-                "Rank registered editors by recent edits. The wiki may take time to return the full period.").T());
+            hints.SetToolTip(button, days == 0
+                ? string.Format("Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.".T(),
+                    ContributionRankings.PersonalDays, ContributionRankings.PersonalEntries, ContributionRankings.PersonalTimeLimit.TotalSeconds)
+                : "Rank registered editors by recent edits. The wiki may take time to return the full period.".T());
             button.Enabled = connection != null && (days > 0 || !string.IsNullOrWhiteSpace(connection.SignedInUser));
             if (button.Enabled)
                 rankingButtons.Add(button);
@@ -189,7 +191,7 @@ namespace sweepnet
                 return;
             if (rankings.TryGetValue(days, out var cached))
             {
-                section.Display(source, cached);
+                section.Display(source, cached.Rows, cached.Notice);
                 return;
             }
             using var operation = new CancellationTokenSource();
@@ -204,11 +206,23 @@ namespace sweepnet
             });
             try
             {
-                var ranking = await Task.Run(() => days == 0
-                    ? ContributionRankings.MyReviewedAuthors(connection.mysite, connection.SignedInUser.Split('@')[0], progress, operation.Token)
-                    : ContributionRankings.ActiveEditors(connection.mysite, days, progress, operation.Token), operation.Token);
+                var (rows, notice) = await Task.Run(() =>
+                {
+                    if (days != 0)
+                        return (ContributionRankings.ActiveEditors(connection.mysite, days, progress, operation.Token), (string)null);
+                    PersonalRanking result = ContributionRankings.ReviewedAuthors(connection.mysite,
+                        connection.mysite.AccountName ?? connection.SignedInUser.Split('@')[0], progress, operation.Token);
+                    string message = result.Limited
+                        ? string.Format("Partial ranking · log entries processed: {0:N0}".T(), result.EntriesRead)
+                        : string.Format("Patrols in the last {0} days".T(), ContributionRankings.PersonalDays);
+                    return (result.Editors, message);
+                }, operation.Token);
                 if (!IsDisposed && !operation.IsCancellationRequested)
-                    section.Display(source, rankings[days] = ranking);
+                {
+                    if (rows.Length > 0 || days != 0)
+                        rankings[days] = (rows, notice);
+                    section.Display(source, rows, notice);
+                }
                 else if (!IsDisposed)
                     section.ShowStatus("Loading cancelled.".T());
             }
@@ -402,7 +416,7 @@ namespace sweepnet
                 }
             }
 
-            internal void Display(Button source, ContributorCount[] ranking)
+            internal void Display(Button source, ContributorCount[] ranking, string notice)
             {
                 foreach (Button button in Actions.Controls)
                     DesktopTheme.StyleButton(button, primary: button == source);
@@ -412,7 +426,9 @@ namespace sweepnet
                 Results.EndUpdate();
                 resultsExpanded = ranking.Length > 0;
                 if (ranking.Length == 0)
-                    ShowStatus("No editors found.".T());
+                    ShowStatus(notice == null ? "No editors found.".T() : "No editors found.".T() + " " + notice);
+                else if (notice != null)
+                    ShowStatus(notice);
                 else
                     Info.Visible = false;
                 UpdateResults();

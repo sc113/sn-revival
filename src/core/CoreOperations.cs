@@ -29,6 +29,7 @@ namespace sweepnet
         private string feedQuery;
         private UnreviewedFeed unreviewedFeed;
         private WikiProjectFeed wikiProjectFeed;
+        private StabilizedFeed stabilizedFeed;
         private string[] wikiProjects;
         private bool feedFinished;
         public volatile bool updating;
@@ -254,6 +255,7 @@ namespace sweepnet
             feedQuery = null;
             unreviewedFeed = null;
             wikiProjectFeed = null;
+            stabilizedFeed = null;
             feedFinished = false;
             updating = false;
             events.Clear();
@@ -297,6 +299,13 @@ namespace sweepnet
                     AddFromList(StreamConfig.list);
                     return true;
                 case WorkMode.DatedArticles:
+                    if (StreamConfig.GetSubmode_1() == StreamConfig.PendingStabilized && mysite.IsRussianWikipedia)
+                    {
+                        var stabilized = stabilizedFeed ??= new StabilizedFeed(StreamConfig.GetNamespaces(), redir,
+                            StreamConfig.GetOptionInt("max_diff"));
+                        UpdateFeed(token => stabilized.Read(mysite, count_p, token), backgr, fin, thr);
+                        return true;
+                    }
                     if (StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject && mysite.IsRussianWikipedia)
                     {
                         var project = wikiProjectFeed ??= new WikiProjectFeed(StreamConfig.GetOption("wiki_project"),
@@ -651,7 +660,7 @@ namespace sweepnet
 
         public void UpdateDiff(Element el)
         {
-            dc.AddRev_first(el, true, true);
+            dc.AddRev_first(el, restart: true, sworq: true, reloadHistory: true);
         }
 
         /* Запустить патрулирование в фоне */
@@ -698,9 +707,11 @@ namespace sweepnet
             myThread.Start();
         }
 
-        public void Review_(long revision, int cancel = 0)
+        public bool Review_(long revision, int cancel = 0)
         {
-            Element element = skipped.items.ToArray().FirstOrDefault(entry => entry != null && entry.curr_id == revision);
+            Element element;
+            lock (skipped)
+                element = skipped.items.FirstOrDefault(entry => entry != null && entry.curr_id == revision);
             string title = element?.title ?? MediaWikiSite.Number(revision);
             try
             {
@@ -709,7 +720,7 @@ namespace sweepnet
                     summary = Options.GetOption("rw_comm");
 
                 mysite.Review(revision, cancel != 0, summary);
-                if (element != null)
+                if (element != null && element.curr_id == revision)
                     element.reviewed = cancel == 0;
                 if (cancel == 0)
                 {
@@ -722,11 +733,15 @@ namespace sweepnet
                     Interlocked.Decrement(ref pc);
                     NewEvent("unreviewed" + revision);
                 }
+                return true;
             }
             catch (Exception error)
             {
-                MessageBox.Show(error.Message);
-                NewEvent("notreviewed_" + title);
+                string message = cancel == 0 ? "Could not mark revision {0} as reviewed.".T()
+                    : "Could not remove the review mark from revision {0}.".T();
+                NewEvent("review-error:" + string.Format(message, revision) + Environment.NewLine + title +
+                    Environment.NewLine + error.Message);
+                return false;
             }
         }
 

@@ -573,4 +573,19 @@
   <phrase><orig>Could not load WikiProjects.</orig><new>Не вдалося завантажити вікіпроєкти.</new></phrase>
   <phrase><orig>Choose a WikiProject!</orig><new>Виберіть вікіпроєкт.</new></phrase>
   <phrase><orig>Other namespaces</orig><new>Інші простори назв</new></phrase>
+  <phrase><orig>Minor technical edit</orig><new>Мале технічне редагування</new></phrase>
+  <phrase><orig>The first pending edit only adds one template, category or file, changes wikilinks without changing their text, or changes punctuation and symbols.</orig><new>Перше неперевірене редагування додає один шаблон, категорію або файл, змінює вікіпосилання без зміни видимого тексту або виправляє пунктуацію та символи.</new></phrase>
+  <phrase><orig>Stabilized pages</orig><new>Стабілізовані</new></phrase>
+  <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Стабілізовані сторінки з неперевіреними редагуваннями зі списку російської Вікіпедії.</new></phrase>
+  <phrase><orig>Could not load the stabilization list.</orig><new>Не вдалося завантажити список стабілізованих сторінок.</new></phrase>
+  <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Ручні позначки за останні {0} днів. Завантаження до {1:N0} записів журналу або {2} секунд.</new></phrase>
+  <phrase><orig>Partial ranking · log entries processed: {0:N0}</orig><new>Частковий результат · опрацьовано записів журналу: {0:N0}</new></phrase>
+  <phrase><orig>Patrols in the last {0} days</orig><new>Перевірки за останні {0} днів</new></phrase>
+  <phrase><orig>This revision has no review mark to remove.</orig><new>Ця версія не має позначки патрулювання.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the review change.</orig><new>MediaWiki не підтвердила зміну позначки патрулювання.</new></phrase>
+  <phrase><orig>The wiki still reports a review mark on this revision.</orig><new>Вікі досі показує позначку в цій версії.</new></phrase>
+  <phrase><orig>The revision is no longer available.</orig><new>Версія більше недоступна.</new></phrase>
+  <phrase><orig>Could not mark revision {0} as reviewed.</orig><new>Не вдалося відпатрулювати версію {0}.</new></phrase>
+  <phrase><orig>Could not remove the review mark from revision {0}.</orig><new>Не вдалося зняти позначку з версії {0}.</new></phrase>
+  <phrase><orig>Checking the saved revision…</orig><new>Перевіряємо позначку нової версії…</new></phrase>
 </dictionary>

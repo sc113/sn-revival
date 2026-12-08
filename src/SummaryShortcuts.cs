@@ -10,10 +10,10 @@ namespace sweepnet
         [
             ("Wikilinks", "internal links"), ("Layout", "formatting"), ("Style", "style"),
             ("Spelling", "spelling"), ("Punctuation", "punctuation"), ("Grammar", "grammar"),
-            ("Typos", "corrected typos"), ("Categories", "categories"), ("Images", "illustrations"),
+            ("Typos", "corrected typos"), ("Categories", "categories"),
             ("Sources", "sources"), ("Citation needed", "requested a source"), ("External links", "external links"),
             ("Additions", "additional information"), ("Clarification", "clarification"), ("Corrections", "corrected inaccuracies"),
-            ("Update", "updated information"), ("Terminology", "terminology"), ("Copyedit", "copyediting")
+            ("Update", "updated information")
         ];
 
         private static readonly (string Label, string Text)[] Undo =
@@ -34,7 +34,9 @@ namespace sweepnet
                 Margin = new Padding(0, 6, 0, 0), AccessibleName = "Quick summaries".T()
             };
             var hints = new ToolTip();
-            row.Disposed += (_, _) => hints.Dispose();
+            var font = new Font(form.Font.FontFamily, Math.Max(7, form.Font.SizeInPoints - 1), form.Font.Style, GraphicsUnit.Point);
+            row.Font = font;
+            row.Disposed += (_, _) => { hints.Dispose(); font.Dispose(); };
             foreach (var (label, text) in undo ? Undo : Edit)
             {
                 string summary = text.T();
