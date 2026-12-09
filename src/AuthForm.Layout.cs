@@ -191,10 +191,19 @@ namespace sweepnet
             var bounds = new Rectangle(0, 0, identity.Width - 1, identity.Height - 1);
             if (bounds.Width < 2 || bounds.Height < 2)
                 return;
-            Color start = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, DesktopTheme.IsDark ? .24f : .15f);
-            Color end = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, DesktopTheme.IsDark ? .06f : .025f);
-            using var wash = new LinearGradientBrush(bounds, start, end, 16f);
-            using var outline = new Pen(DesktopTheme.Mix(DesktopTheme.Border, DesktopTheme.Accent, .08f));
+            Color surface = DesktopTheme.Surface;
+            bool dark = DesktopTheme.IsDark;
+            Color violet = DesktopTheme.Mix(surface, Color.FromArgb(120, 71, 203), dark ? .24f : .16f);
+            Color rose = DesktopTheme.Mix(surface, Color.FromArgb(209, 99, 150), dark ? .15f : .105f);
+            Color amber = DesktopTheme.Mix(surface, Color.FromArgb(230, 160, 76), dark ? .16f : .13f);
+            using var wash = new LinearGradientBrush(bounds, violet, amber, 16f)
+            {
+                InterpolationColors = new ColorBlend
+                {
+                    Colors = [violet, rose, amber], Positions = [0f, .52f, 1f]
+                }
+            };
+            using var outline = new Pen(DesktopTheme.Mix(DesktopTheme.Border, violet, .18f));
             GraphicsState state = e.Graphics.Save();
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             int radius = identity.LogicalToDeviceUnits(12);
