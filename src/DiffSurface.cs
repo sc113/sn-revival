@@ -76,7 +76,11 @@ namespace sweepnet
             string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Sweep-Net", "WebView2");
             CoreWebView2Environment environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
+            if (Disposing || IsDisposed)
+                return;
             await view.EnsureCoreWebView2Async(environment);
+            if (Disposing || IsDisposed)
+                return;
 
             var browser = view.CoreWebView2;
             browser.Settings.AreDefaultContextMenusEnabled = false;
@@ -115,7 +119,7 @@ namespace sweepnet
             };
             browser.NavigationCompleted += (_, e) =>
             {
-                if (!e.IsSuccess || !string.Equals(view.Source?.AbsoluteUri, address, StringComparison.Ordinal))
+                if (Disposing || IsDisposed || !e.IsSuccess || !string.Equals(view.Source?.AbsoluteUri, address, StringComparison.Ordinal))
                     return;
                 ready = address;
                 DocumentReady?.Invoke(this, EventArgs.Empty);

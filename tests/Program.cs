@@ -460,6 +460,7 @@ internal static class Program
     {
         if (args.Contains("--ui") || args.Contains("--layouts"))
         {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

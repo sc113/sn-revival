@@ -183,6 +183,8 @@ namespace sweepnet
             }
             catch (Exception error)
             {
+                if (closing || Disposing || IsDisposed)
+                    return;
                 MessageBox.Show(this, "Unable to start Microsoft Edge WebView2.".T() + "\n" + error.Message, T("Error"));
                 Close();
                 return;
@@ -1948,7 +1950,7 @@ namespace sweepnet
 
         private void Form1_Activated(object sender, EventArgs e)
         {
-            if (startc_showed) { return; }
+            if (startc_showed || closing || Disposing || IsDisposed) { return; }
             startc_showed = true;
             SwitchView(0);
             DeactivateAll();
