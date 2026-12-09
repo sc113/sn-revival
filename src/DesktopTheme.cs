@@ -161,7 +161,7 @@ namespace sweepnet
         public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
         public static Color Accent => Tone(0x245bae, 0xa4c9ff);
         internal static Color VisualAccent => Tone(0x456183, 0x92afd3);
-        private static Color GuideAccent => Tone(0xf49b3f, 0xffb46d);
+        private static Color GuideAccent => Tone(0x199cbb, 0x68d9f4);
         internal static Color AccentFill => Tone(0x245bae, 0x315a92);
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);
@@ -401,6 +401,8 @@ namespace sweepnet
                 using var sheen = new Pen(Color.FromArgb(IsDark ? 27 : 145, Color.White));
                 graphics.DrawLine(sheen, bounds.Left + 5, bounds.Top + 1, bounds.Right - 5, bounds.Top + 1);
             }
+            if (guided && enabled)
+                DrawGuideRim(graphics, bounds, corner);
             graphics.Restore(state);
         }
 
@@ -413,6 +415,21 @@ namespace sweepnet
                 graphics.FillRoundedRectangle(glow, Rectangle.Inflate(bounds, spread, spread),
                     corners + new Size(spread * 2, spread * 2));
             }
+        }
+
+        internal static void DrawGuideRim(Graphics graphics, Rectangle bounds, Size corners)
+        {
+            Color reflection = Mix(GuideAccent, Color.White, .72f);
+            Color rim = Color.FromArgb(IsDark ? 220 : 174, GuideAccent);
+            using var glass = new LinearGradientBrush(bounds, rim, rim, 35f)
+            {
+                InterpolationColors = new ColorBlend
+                {
+                    Colors = [rim, reflection, rim], Positions = [0f, .34f, 1f]
+                }
+            };
+            using var edge = new Pen(glass);
+            graphics.DrawRoundedRectangle(edge, bounds, corners);
         }
 
         public static void StyleButton(Button button, bool primary = false)
@@ -549,7 +566,7 @@ namespace sweepnet
             {
                 "review_button" or "p_review" => Success,
                 "reject_button" => Error,
-                "thank_button" => Tone(0xa43961, 0xf6a7c8),
+                "thank_button" => Tone(0x664bb0, 0xcbbaff),
                 "cancel_button" => Warning,
                 "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
                 "diff_view_color" or "diff_view_wiki" or "diff_view_inline" or "show_user_info_button" or

@@ -2674,6 +2674,11 @@ internal static class Program
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
         RequireFeedRow(settings, restart, age, size);
         var heart = Field<ToolStripButton>(form, "thankButton");
+        var reject = Field<ToolStripButton>(form, "reject_button");
+        Require(heart.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) &&
+            heart.Bounds.Left - reject.Bounds.Right >= toolbar.LogicalToDeviceUnits(12) &&
+            Math.Abs(heart.Bounds.Top + heart.Bounds.Bottom - reject.Bounds.Top - reject.Bounds.Bottom) <= 2,
+            $"Thanks is the size of a display button and spaced from reject on the same centerline: {heart.Bounds}, {reject.Bounds}.");
         Require(toolbar.Items.Count == 6 && heart.Owner == toolbar && heart.Margin.Left > toolbar.Items[4].Margin.Left &&
             comparison.Owner != toolbar &&
             comparison.Available && comparison.Visible, "Only the review group is centered, with the diff control separate");

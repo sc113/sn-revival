@@ -72,7 +72,7 @@ namespace sweepnet
         private bool? revisionPreviewOverride;
         private bool openingPage;
         private bool reviewInProgress;
-        private readonly ToolStripButton thankButton = new() { Name = "thank_button", Enabled = false };
+        private readonly ToolStripButton thankButton = new() { Name = "thank_button", AutoSize = false, Enabled = false };
         private readonly HashSet<long> thanked = new();
         private bool sendingThanks;
         private ToolTip feedHints;
@@ -668,14 +668,17 @@ namespace sweepnet
         {
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
             Size ideal = pages_tool_panel.LogicalToDeviceUnits(new Size(43, 38));
-            thankButton.Margin = new Padding(pages_tool_panel.LogicalToDeviceUnits(9), thankButton.Margin.Top,
+            Size compact = pages_tool_panel.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
+            thankButton.Margin = new Padding(pages_tool_panel.LogicalToDeviceUnits(15), thankButton.Margin.Top,
                 thankButton.Margin.Right, thankButton.Margin.Bottom);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
-            if (width <= overhead)
+            int space = width - overhead;
+            if (space <= 0)
                 return;
-            int buttonWidth = Math.Clamp((width - overhead) / buttons.Length, 1, ideal.Width);
+            int thankWidth = Math.Clamp(space / buttons.Length, 1, compact.Width);
+            int buttonWidth = Math.Clamp((space - thankWidth) / (buttons.Length - 1), 1, ideal.Width);
             foreach (var button in buttons)
-                button.Size = new Size(buttonWidth, ideal.Height);
+                button.Size = button == thankButton ? new Size(thankWidth, compact.Height) : new Size(buttonWidth, ideal.Height);
         }
 
         private void ConfigureActionRow()

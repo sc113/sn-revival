@@ -191,18 +191,23 @@ namespace sweepnet
             using var backdrop = new SolidBrush(Parent?.BackColor ?? DesktopTheme.Background);
             e.Graphics.FillRectangle(backdrop, ClientRectangle);
             using var fill = new SolidBrush(background);
-            using var border = new Pen(Focused && ShowFocusCues ? DesktopTheme.Accent : DesktopTheme.Border);
+            bool keyboardFocus = Focused && ShowFocusCues;
+            using var border = new Pen(keyboardFocus ? DesktopTheme.Accent : DesktopTheme.Border);
             var area = new Rectangle(0, 0, Width - 1, Height - 1);
             int radius = LogicalToDeviceUnits(6);
+            var corners = new Size(radius, radius);
+            bool guided = Guided && Enabled;
             GraphicsState state = e.Graphics.Save();
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            if (Guided && Enabled)
+            if (guided)
             {
                 area.Inflate(-2, -2);
-                DesktopTheme.DrawGuideGlow(e.Graphics, area, new Size(radius, radius));
+                DesktopTheme.DrawGuideGlow(e.Graphics, area, corners);
             }
-            e.Graphics.FillRoundedRectangle(fill, area, new Size(radius, radius));
-            e.Graphics.DrawRoundedRectangle(border, area, new Size(radius, radius));
+            e.Graphics.FillRoundedRectangle(fill, area, corners);
+            e.Graphics.DrawRoundedRectangle(border, area, corners);
+            if (guided && !keyboardFocus)
+                DesktopTheme.DrawGuideRim(e.Graphics, area, corners);
             e.Graphics.Restore(state);
             DrawContent(e.Graphics, text);
         }
