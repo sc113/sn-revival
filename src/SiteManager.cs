@@ -1,61 +1,105 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Windows.Forms;
 using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
 
 namespace sweepnet
 {
     public partial class SiteManager : ResizableWindow
     {
+        private readonly string selectedProject;
 
         public static string T(string s) { return s.T(); }
-        public SiteManager()
+
+        public SiteManager() : this(null) => SiteManagerClass.LoadFromSettings();
+
+        internal SiteManager(string selectedProject)
         {
+            this.selectedProject = selectedProject;
             InitializeLayout();
         }
 
         private void SiteManager_Load(object sender, EventArgs e)
         {
-            SiteManagerClass.LoadFromSettings();
-            SiteManagerClass.LoadToGrid(dataGridView1);
+            UpdateGridSpacing();
+            foreach (var project in SiteManagerClass.table.Cast<DictionaryEntry>()
+                .OrderBy(project => (string)project.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                int row = projectGrid.Rows.Add(project.Key, project.Value);
+                if (Equals(project.Key, selectedProject))
+                    projectGrid.CurrentCell = projectGrid[0, row];
+            }
+            removeProjectButton.Enabled = projectGrid.CurrentRow != null;
+            ActiveControl = projectGrid;
         }
 
-        private void button1_Click(object sender, EventArgs e)
+        private void SaveProjects(object sender, EventArgs e)
         {
-            if (!dataGridView1.EndEdit())
+            if (!projectGrid.EndEdit())
                 return;
-            var names = new HashSet<string>();
-            foreach (DataGridViewRow row in dataGridView1.Rows)
+
+            var entries = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (DataGridViewRow row in projectGrid.Rows)
             {
-                if (row.Cells[1].Value is string name && !names.Add(name))
+                string name = row.Cells[0].Value as string;
+                string address = row.Cells[1].Value as string;
+                bool noName = string.IsNullOrWhiteSpace(name);
+                bool noAddress = string.IsNullOrWhiteSpace(address);
+                if (noName && noAddress)
+                    continue;
+                if (noName || noAddress)
                 {
-                    MessageBox.Show(this, T("There must be no duplicated names!"), Text);
+                    EditProblemCell(row.Cells[noName ? 0 : 1], "Enter both a name and a wiki address.");
+                    return;
+                }
+                if (!entries.TryAdd(name, address))
+                {
+                    EditProblemCell(row.Cells[0], "There must be no duplicated names!");
                     return;
                 }
             }
-            SiteManagerClass.LoadFromGrid(dataGridView1);
+
+            SiteManagerClass.table.Clear();
+            foreach (var project in entries)
+                SiteManagerClass.table.Add(project.Key, project.Value);
             SiteManagerClass.SaveToSettings();
-            this.Close();
+            DialogResult = DialogResult.OK;
+            Close();
         }
 
-        private void dataGridView1_CellMouseDown(object sender, DataGridViewCellMouseEventArgs e)
+        private void EditProblemCell(DataGridViewCell cell, string message)
+        {
+            MessageBox.Show(this, T(message), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            projectGrid.CurrentCell = cell;
+            projectGrid.Focus();
+            projectGrid.BeginEdit(selectAll: true);
+        }
+
+        private void AddProject()
+        {
+            if (!projectGrid.EndEdit())
+                return;
+            int row = projectGrid.Rows.Add();
+            projectGrid.CurrentCell = projectGrid[0, row];
+            projectGrid.Focus();
+            projectGrid.BeginEdit(selectAll: false);
+        }
+
+        private void SelectRowForMenu(object sender, DataGridViewCellMouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right && e.ColumnIndex >= 0 && e.RowIndex >= 0)
-            {
-                dataGridView1.ClearSelection();
-                dataGridView1.CurrentCell = dataGridView1[e.ColumnIndex, e.RowIndex];
-            }
-            
+                projectGrid.CurrentCell = projectGrid[e.ColumnIndex, e.RowIndex];
         }
 
         private void RemoveProject(object sender, EventArgs e)
         {
-            if (dataGridView1.CurrentRow is not { IsNewRow: false } row)
+            if (!projectGrid.EndEdit() || projectGrid.CurrentRow is not { } row)
                 return;
             var result = MessageBox.Show(this, T("Do you really want to remove this entry?"), T("Warning"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (result == DialogResult.Yes)
-                dataGridView1.Rows.Remove(row);
+                projectGrid.Rows.Remove(row);
         }
     }
 
@@ -70,7 +114,9 @@ namespace sweepnet
 
         public static void LoadFromSettings()
         {
-            Tools.StringsToHashTable(table, Properties.Settings.Default.add_names3, Properties.Settings.Default.add_url3);
+            table.Clear();
+            if (!string.IsNullOrEmpty(Properties.Settings.Default.add_names3))
+                Tools.StringsToHashTable(table, Properties.Settings.Default.add_names3, Properties.Settings.Default.add_url3);
             review_summaries = Tools.XmlToHashtable(Properties.Settings.Default.add_customreviewsummaries);
             rollback_summaries = Tools.XmlToHashtable(Properties.Settings.Default.add_customrollbacksummaries);
         }
@@ -84,25 +130,6 @@ namespace sweepnet
             Properties.Settings.Default.add_customreviewsummaries = Tools.HashtableToXml(review_summaries);
             Properties.Settings.Default.add_customrollbacksummaries = Tools.HashtableToXml(rollback_summaries);
             Properties.Settings.Default.Save();
-        }
-        
-        public static void LoadToGrid(DataGridView d)
-        {
-            d.Rows.Clear();
-            foreach (DictionaryEntry dd in table)
-            {
-                d.Rows.Add(dd.Value, dd.Key);
-            }
-        }
-
-        public static void LoadFromGrid(DataGridView d)
-        {
-            table.Clear();
-            foreach (DataGridViewRow dd in d.Rows)
-            {
-                if (dd.Cells[1].Value is string name && dd.Cells[0].Value is string url)
-                    table[name] = url;
-            }
         }
     }
 }

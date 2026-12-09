@@ -57,7 +57,6 @@ namespace sweepnet
             project.Margin = new Padding(0, 0, 5, 0);
             projects.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             projects.Margin = Padding.Empty;
-            projects.Font = new Font("Segoe UI", 13f);
             projects.Height = project.Height;
             project.SizeChanged += (_, _) => projects.Height = project.Height;
             DesktopTheme.StyleButton(projects);

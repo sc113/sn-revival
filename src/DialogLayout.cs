@@ -169,7 +169,7 @@ namespace sweepnet
         }
     }
 
-    internal sealed class DialogButton : Button
+    internal class DialogButton : Button
     {
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -195,8 +195,28 @@ namespace sweepnet
             e.Graphics.FillRoundedRectangle(fill, area, new Size(radius, radius));
             e.Graphics.DrawRoundedRectangle(border, area, new Size(radius, radius));
             e.Graphics.Restore(state);
-            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, text,
+            DrawContent(e.Graphics, text);
+        }
+
+        protected virtual void DrawContent(Graphics graphics, Color color) =>
+            TextRenderer.DrawText(graphics, Text, Font, ClientRectangle, color,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+    }
+
+    internal sealed class DialogPlusButton : DialogButton
+    {
+        internal DialogPlusButton() => Text = "+";
+
+        protected override void DrawContent(Graphics graphics, Color color)
+        {
+            int arm = LogicalToDeviceUnits(4);
+            int stroke = Math.Max(1, LogicalToDeviceUnits(2));
+            int span = 2 * arm + stroke;
+            int left = (Width - span) / 2;
+            int top = (Height - span) / 2;
+            using var brush = new SolidBrush(color);
+            graphics.FillRectangle(brush, left, top + arm, span, stroke);
+            graphics.FillRectangle(brush, left + arm, top, stroke, span);
         }
     }
 

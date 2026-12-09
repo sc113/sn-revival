@@ -104,8 +104,11 @@
   <!-- LIST OF PROJECTS FORM -->
   <phrase><orig>List of projects</orig><new>Список проектів</new></phrase>
   <phrase><orig>Remove the entry</orig><new>Вилучити вибраний рядок</new></phrase>
-  <phrase><orig>Name (to be shown in the list)</orig><new>Назва (для списка)</new></phrase>
-  <phrase><orig>URL for API requests (example)</orig><new>URL для API-запитів (приклад)</new></phrase>
+  <phrase><orig>Project name</orig><new>Назва проєкту</new></phrase>
+  <phrase><orig>Wiki address</orig><new>Адреса вікі</new></phrase>
+  <phrase><orig>Add project</orig><new>Додати проєкт</new></phrase>
+  <phrase><orig>Remove</orig><new>Вилучити</new></phrase>
+  <phrase><orig>Enter both a name and a wiki address.</orig><new>Укажіть і назву проєкту, і адресу вікі.</new></phrase>
   <phrase><orig>There must be no duplicated names!</orig><new>Назви не повинні повторюватись!</new></phrase>
   <phrase><orig>Do you really want to remove this entry?</orig><new>Ви дійсно хочете вилучити цей рядок?</new></phrase>
   

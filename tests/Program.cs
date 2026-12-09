@@ -1284,6 +1284,19 @@ internal static class Program
                 ScreenBounds(project).Top == ScreenBounds(projects).Top && project.Height == projects.Height &&
                 ScreenBounds(project).Right < ScreenBounds(projects).Left && ScreenBounds(projects).Right < ScreenBounds(language).Left,
                 "Project and language share a row with room for the project manager.");
+            if (!SystemInformation.HighContrast)
+            {
+                using var glyph = new Bitmap(projects.Width, projects.Height);
+                projects.DrawToBitmap(glyph, projects.ClientRectangle);
+                var ink = (from y in Enumerable.Range(3, glyph.Height - 6)
+                    from x in Enumerable.Range(3, glyph.Width - 6)
+                    where glyph.GetPixel(x, y).ToArgb() == projects.ForeColor.ToArgb()
+                    select new Point(x, y)).ToArray();
+                Require(ink.Length > 0 &&
+                    Math.Abs(ink.Min(point => point.X) + ink.Max(point => point.X) + 1 - glyph.Width) <= 1 &&
+                    Math.Abs(ink.Min(point => point.Y) + ink.Max(point => point.Y) + 1 - glyph.Height) <= 1,
+                    "The visible plus is centered in its button at the actual display scale.");
+            }
             int accountHeight = auth.ClientSize.Height;
             foreach (int mode in new[] { 0, 1, 0 })
             {
@@ -1701,18 +1714,78 @@ internal static class Program
 
         using var projects = new SiteManager();
         PrepareWindow(projects);
-        var grid = Field<DataGridView>(projects, "dataGridView1");
+        var grid = Field<DataGridView>(projects, "projectGrid");
         var closeProjects = Field<Button>(projects, "cancelbutton");
+        var add = Field<Button>(projects, "addProjectButton");
         foreach (Size size in new[] { projects.Size, projects.MinimumSize })
         {
             projects.Size = size;
             projects.PerformLayout();
             CheckResizeBorders(projects);
             Require(grid.Columns.Count == 2 && grid.Dock == DockStyle.Fill &&
-                grid.PointToScreen(new Point(0, grid.Height)).Y < closeProjects.PointToScreen(Point.Empty).Y,
-                "The project table fills the dialog above the action row.");
+                !grid.RowHeadersVisible && grid.CellBorderStyle == DataGridViewCellBorderStyle.SingleHorizontal &&
+                ScreenBounds(add).Bottom < ScreenBounds(grid).Top && ScreenBounds(grid).Bottom < ScreenBounds(closeProjects).Top,
+                "The project table fills the space between the list and dialog actions.");
         }
+        TestProjectGridEditing();
         Console.WriteLine($"Editor and project manager layout passed at {editor.DeviceDpi} DPI, with native resizing on all sides.");
+    }
+
+    private static void TestProjectGridEditing()
+    {
+        var savedProjects = SiteManagerClass.table;
+        bool singleInstance = sweepnet.Version.single;
+        try
+        {
+            sweepnet.Version.single = false;
+            SiteManagerClass.table = new()
+            {
+                ["uk.wiki"] = "https://uk.wikipedia.org/",
+                ["ru.wiki"] = "https://ru.wikipedia.org/"
+            };
+            foreach (bool dark in new[] { false, true })
+            {
+                DesktopTheme.SetDarkMode(dark);
+                using var manager = new SiteManager("uk.wiki");
+                PrepareWindow(manager);
+                var grid = Field<DataGridView>(manager, "projectGrid");
+                Require((string)grid[0, 0].Value == "ru.wiki" && (string)grid.CurrentRow.Cells[0].Value == "uk.wiki",
+                    "Projects are sorted by name and the current wiki is selected.");
+                Field<Button>(manager, "addProjectButton").PerformClick();
+                Require(grid.Rows.Count == 3 && grid.CurrentCell.ColumnIndex == 0 &&
+                    grid.EditingControl is TextBox && grid.IsCurrentCellInEditMode,
+                    "Adding a project opens the name cell for editing.");
+                ((TextBox)grid.EditingControl).Text = "test.wiki";
+                Require(grid.EndEdit(), "The inline project name is committed to the row.");
+                grid.CurrentCell = grid[1, 2];
+                grid.BeginEdit(selectAll: false);
+                ((TextBox)grid.EditingControl).Text = "https://wiki.example.test/custom/api.php";
+                if (!SystemInformation.HighContrast)
+                    Require(grid.EditingControl.BackColor == DesktopTheme.Field &&
+                        grid.AlternatingRowsDefaultCellStyle.BackColor != grid.DefaultCellStyle.BackColor,
+                        $"The grid and the active editor use the current theme ({dark}): " +
+                        $"{grid.EditingControl.BackColor}/{DesktopTheme.Field}, " +
+                        $"{grid.AlternatingRowsDefaultCellStyle.BackColor}/{grid.DefaultCellStyle.BackColor}.");
+                if (dark)
+                {
+                    Field<Button>(manager, "savebutton").PerformClick();
+                    Require(manager.DialogResult == DialogResult.OK && SiteManagerClass.table.Count == 3 &&
+                        (string)SiteManagerClass.table["test.wiki"] == "https://wiki.example.test/custom/api.php",
+                        "Saving applies the edited row and keeps the existing project URLs.");
+                }
+                else
+                {
+                    manager.Close();
+                    Require(SiteManagerClass.table.Count == 2, "Closing leaves edits out of the project list.");
+                }
+            }
+        }
+        finally
+        {
+            SiteManagerClass.table = savedProjects;
+            sweepnet.Version.single = singleInstance;
+            DesktopTheme.SetDarkMode(false);
+        }
     }
 
     private static void TestUi(MediaWikiSite site)

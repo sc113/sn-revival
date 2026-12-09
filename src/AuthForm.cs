@@ -24,7 +24,7 @@ namespace sweepnet
         private readonly ComboBox project = new DialogChoice(rounded: true);
         private readonly ComboBox language = new DialogChoice(rounded: true);
         private readonly ComboBox method = new DialogChoice(rounded: true);
-        private readonly Button projects = new DialogButton { Text = "+" };
+        private readonly Button projects = new DialogPlusButton();
         private readonly Button signIn = new DialogButton();
         private readonly LinkLabel botHelp = new();
         private readonly CheckBox remember = new DialogCheckBox { AutoSize = true };
@@ -72,6 +72,7 @@ namespace sweepnet
                     break;
                 }
             }
+            SiteManagerClass.LoadFromSettings();
             LoadProjects(selectedProject ?? Options.GetOption("wiki"));
             if (Properties.Settings.Default.i2.StartsWith("dpapi:", StringComparison.Ordinal) &&
                 Options.GetOptionInt(Options.SAVE_PASS) == 1)
@@ -139,7 +140,6 @@ namespace sweepnet
 
         private void LoadProjects(string selected)
         {
-            SiteManagerClass.LoadFromSettings();
             project.Items.Clear();
             foreach (DictionaryEntry entry in SiteManagerClass.table)
                 project.Items.Add(entry.Key);
@@ -153,9 +153,9 @@ namespace sweepnet
         private void EditProjects()
         {
             string selected = project.SelectedItem as string;
-            using var window = new SiteManager();
-            window.ShowDialog(this);
-            LoadProjects(selected);
+            using var window = new SiteManager(selected);
+            if (window.ShowDialog(this) == DialogResult.OK)
+                LoadProjects(selected);
         }
 
         private void OpenBotPasswords()

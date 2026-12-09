@@ -104,8 +104,11 @@
   <!-- LIST OF PROJECTS FORM -->
   <phrase><orig>List of projects</orig><new>Список проектов</new></phrase>
   <phrase><orig>Remove the entry</orig><new>Удалить выбранную строку</new></phrase>
-  <phrase><orig>Name (to be shown in the list)</orig><new>Название (для списка)</new></phrase>
-  <phrase><orig>URL for API requests (example)</orig><new>URL для api-запросов (пример)</new></phrase>
+  <phrase><orig>Project name</orig><new>Название проекта</new></phrase>
+  <phrase><orig>Wiki address</orig><new>Адрес вики</new></phrase>
+  <phrase><orig>Add project</orig><new>Добавить проект</new></phrase>
+  <phrase><orig>Remove</orig><new>Удалить</new></phrase>
+  <phrase><orig>Enter both a name and a wiki address.</orig><new>Укажите и название проекта, и адрес вики.</new></phrase>
   <phrase><orig>There must be no duplicated names!</orig><new>Названия не должны повторяться!</new></phrase>
   <phrase><orig>Do you really want to remove this entry?</orig><new>Вы действительно хотите удалить эту строку?</new></phrase>
   
