@@ -161,7 +161,7 @@ namespace sweepnet
         public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
         public static Color Accent => Tone(0x245bae, 0xa4c9ff);
         internal static Color VisualAccent => Tone(0x456183, 0x92afd3);
-        internal static Color GuideAccent => Tone(0xa65216, 0xffb875);
+        private static Color GuideAccent => Tone(0xf49b3f, 0xffb46d);
         internal static Color AccentFill => Tone(0x245bae, 0x315a92);
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);
@@ -358,9 +358,6 @@ namespace sweepnet
             if (bounds.Width < 8 || bounds.Height < 8)
                 return;
             var corner = new Size(5, 5);
-            guided &= enabled;
-            if (guided)
-                tintBoost += IsDark ? .19f : .14f;
             Color top, bottom, edge;
             if (!enabled)
             {
@@ -386,11 +383,8 @@ namespace sweepnet
 
             GraphicsState state = graphics.Save();
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            if (guided)
-            {
-                using var glow = new Pen(Color.FromArgb(IsDark ? 115 : 80, color), 2f);
-                graphics.DrawRoundedRectangle(glow, Rectangle.Inflate(bounds, 1, 1), new Size(6, 6));
-            }
+            if (guided && enabled)
+                DrawGuideGlow(graphics, bounds, corner);
             if (enabled && !pressed)
             {
                 using var shadow = new SolidBrush(Color.FromArgb(IsDark ? 85 : 28, Color.Black));
@@ -400,7 +394,7 @@ namespace sweepnet
             }
             using var fill = new LinearGradientBrush(bounds, top, bottom, LinearGradientMode.Vertical);
             graphics.FillRoundedRectangle(fill, bounds, corner);
-            using var outline = new Pen(guided ? Mix(edge, color, .62f) : edge);
+            using var outline = new Pen(edge);
             graphics.DrawRoundedRectangle(outline, bounds, corner);
             if (enabled && !pressed)
             {
@@ -408,6 +402,17 @@ namespace sweepnet
                 graphics.DrawLine(sheen, bounds.Left + 5, bounds.Top + 1, bounds.Right - 5, bounds.Top + 1);
             }
             graphics.Restore(state);
+        }
+
+        internal static void DrawGuideGlow(Graphics graphics, Rectangle bounds, Size corners)
+        {
+            for (int spread = 3; spread > 0; spread--)
+            {
+                int opacity = (4 - spread) * (IsDark ? 23 : 18);
+                using var glow = new SolidBrush(Color.FromArgb(opacity, GuideAccent));
+                graphics.FillRoundedRectangle(glow, Rectangle.Inflate(bounds, spread, spread),
+                    corners + new Size(spread * 2, spread * 2));
+            }
         }
 
         public static void StyleButton(Button button, bool primary = false)
@@ -510,6 +515,7 @@ namespace sweepnet
             "cancel_button" => FeedIcon.Undo,
             "reject_button" => FeedIcon.Cross,
             "thank_button" => FeedIcon.Heart,
+            "open_page_button" => FeedIcon.PageLookup,
             _ => null
         };
 
@@ -553,14 +559,14 @@ namespace sweepnet
 
             protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
             {
-                if ((!HasGlyph(e.Item.Name) && e.Item is not PageLookupButton) || e.Item.IsOnOverflow)
+                if (!HasGlyph(e.Item.Name) || e.Item.IsOnOverflow)
                 {
                     base.OnRenderButtonBackground(e);
                     return;
                 }
 
                 bool guided = e.Item is PageLookupButton { Guided: true };
-                Color color = !e.Item.Enabled ? Muted : guided ? GuideAccent : ActionColor(e.Item.Name);
+                Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 float tintBoost = e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f;
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
                     e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, tintBoost,
@@ -571,17 +577,6 @@ namespace sweepnet
 
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
             {
-                if (e.Item is PageLookupButton lookup && !e.Item.IsOnOverflow)
-                {
-                    int inset = e.ToolStrip.LogicalToDeviceUnits(7);
-                    int iconWidth = e.ToolStrip.LogicalToDeviceUnits(23);
-                    Color iconColor = !lookup.Enabled ? Muted : lookup.Guided ? GuideAccent : Accent;
-                    DrawFeedIcon(e.Graphics, new Rectangle(inset, 0, iconWidth, lookup.Height), FeedIcon.PageLookup, iconColor);
-                    var caption = Rectangle.FromLTRB(inset + iconWidth, 0, lookup.Width - inset, lookup.Height);
-                    TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, caption, lookup.Enabled ? Text : Muted,
-                        GlyphFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                    return;
-                }
                 Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 if (ToolbarIcon(e.Item.Name) is { } icon && !e.Item.IsOnOverflow)
                 {

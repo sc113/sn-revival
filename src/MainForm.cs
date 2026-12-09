@@ -62,6 +62,7 @@ namespace sweepnet
         private ToolStripLabel articleCaption;
         private ToolStripLabel infoCaption;
         private ToolStripLabel browserCaption;
+        private ToolStripLabel openPageCaption;
         private Button feedSettings;
         private Button feedRestart;
         private bool liveFeed;
@@ -410,12 +411,12 @@ namespace sweepnet
             articleCaption = CreateGroupLabel("Overview");
             infoCaption = CreateGroupLabel("Info");
             browserCaption = CreateGroupLabel("In browser");
+            openPageCaption = CreateGroupLabel("Open a page");
             viewTools.Items.AddRange([articleCaption, d_diff, d_view, edit_page_button,
                 new ToolStripSeparator(), infoCaption, show_user_info_button, pro_mode, new ToolStripSeparator(),
                 browserCaption, button_show_in_browser, button_show_stable_version_in_browser, diff_button,
-                show_history_in_browser, edit_inside_wikipedia, new ToolStripSeparator(), open_page_button]);
-            open_page_button.AutoSize = SystemInformation.HighContrast;
-            open_page_button.Margin = new Padding(1, 3, 1, 3);
+                show_history_in_browser, edit_inside_wikipedia, new ToolStripSeparator(), openPageCaption, open_page_button]);
+            open_page_button.AutoSize = false;
             viewTools.SizeChanged += (_, _) => FitViewToolbar();
             viewTools.DpiChangedAfterParent += (_, _) => FitViewToolbar();
             revs_tool_panel.Items.Clear();
@@ -594,17 +595,17 @@ namespace sweepnet
             Size displaySize = viewTools.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
             var displayButtons = buttons.Where(button => button.Name is DesktopTheme.ThemeButton or DesktopTheme.SidebarButton).ToArray();
             int commandCount = buttons.Length - displayButtons.Length - 1;
-            int lookupWidth = SystemInformation.HighContrast ? open_page_button.GetPreferredSize(Size.Empty).Width :
-                TextRenderer.MeasureText(open_page_button.Text, open_page_button.Font).Width + viewTools.LogicalToDeviceUnits(39);
+            int lookupWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Height);
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
                 viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth) +
                 viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth) +
-                displayButtons.Length * displaySize.Width + lookupWidth;
+                displayButtons.Length * displaySize.Width + lookupWidth + CommandWidth(openPageCaption);
             int available = viewTools.ClientSize.Width - overhead;
             bool showCaptions = available >= commandCount * normalWidth +
                 CommandWidth(articleCaption) + CommandWidth(infoCaption) + CommandWidth(browserCaption);
             int buttonWidth = Math.Clamp(available / Math.Max(1, commandCount), 1, normalWidth);
             viewTools.SuspendLayout();
+            open_page_button.Size = new Size(lookupWidth, lookupWidth);
             if (!SystemInformation.HighContrast)
             {
                 foreach (ToolStripButton button in buttons)
@@ -613,9 +614,7 @@ namespace sweepnet
                         if (button.Size != displaySize)
                             button.Size = displaySize;
                     }
-                    else if (button == open_page_button)
-                        button.Size = new Size(lookupWidth, viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Height));
-                    else if (button.Width != buttonWidth)
+                    else if (button != open_page_button && button.Width != buttonWidth)
                         button.Width = buttonWidth;
             }
             articleCaption.Available = infoCaption.Available = browserCaption.Available = showCaptions;
@@ -936,8 +935,7 @@ namespace sweepnet
                     using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
                     e.Graphics.FillRectangle(backdrop, button.ClientRectangle);
                     bool guided = showHint?.Invoke() == true;
-                    DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle,
-                        guided ? DesktopTheme.GuideAccent : DesktopTheme.Accent, button.Enabled,
+                    DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle, DesktopTheme.Accent, button.Enabled,
                         active: false, hover, pressed, guided: guided);
                     if (button.Focused && button.TabStop)
                         ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(button.ClientRectangle, -4, -4));
@@ -1488,7 +1486,8 @@ namespace sweepnet
             d_diff.Text = T("Show diffs");
             d_view.Text = T("Preview page");
             TranslateControls(cancel_button, edit_page_button);
-            open_page_button.Text = T("Open a page");
+            open_page_button.Text = SystemInformation.HighContrast ? "⌕" : T("Open a page for review");
+            open_page_button.AccessibleName = T("Open a page");
             open_page_button.ToolTipText = T("Open a page for review");
             UpdateThanksButton();
             TranslateControls(button_show_stable_version_in_browser,

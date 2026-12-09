@@ -17,23 +17,24 @@ namespace sweepnet
             DoubleBuffered = true;
             AutoScroll = true;
 
+            const int formInset = 26;
             var identity = new TableLayoutPanel
             {
                 ColumnCount = 2,
                 Dock = DockStyle.Top,
-                Height = 83,
-                Padding = new Padding(26, 13, 26, 13),
-                Margin = Padding.Empty
+                Height = 76,
+                Padding = new Padding(15, 11, 15, 11),
+                Margin = new Padding(formInset, 16, formInset, 0)
             };
-            identity.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 65));
+            identity.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 57));
             identity.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             identity.Controls.Add(new PictureBox
             {
-                Image = AppIdentity.Badge, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 13, 0),
+                Image = AppIdentity.Badge, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 12, 0),
                 SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent
             }, 0, 0);
             heading.Text = Version.GetName() + " " + Version.GetVersion();
-            heading.Font = new Font("Segoe UI Semibold", 23f);
+            heading.Font = new Font("Segoe UI Semibold", 21f);
             heading.Dock = DockStyle.Fill;
             heading.Margin = Padding.Empty;
             heading.BackColor = Color.Transparent;
@@ -43,7 +44,7 @@ namespace sweepnet
             layout.Controls.Add(identity);
 
             var fields = DialogLayout.Column(DockStyle.Top);
-            fields.Padding = new Padding(26, 17, 26, 22);
+            fields.Padding = new Padding(formInset, 16, formInset, 22);
             layout.Controls.Add(fields);
 
             var projectRow = new TableLayoutPanel
@@ -186,15 +187,21 @@ namespace sweepnet
         {
             if (SystemInformation.HighContrast)
                 return;
-            var bounds = ((Control)sender).ClientRectangle;
-            if (bounds.IsEmpty)
+            var identity = (Control)sender;
+            var bounds = new Rectangle(0, 0, identity.Width - 1, identity.Height - 1);
+            if (bounds.Width < 2 || bounds.Height < 2)
                 return;
-            Color start = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, DesktopTheme.IsDark ? .18f : .11f);
-            Color end = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, .045f);
-            using var wash = new LinearGradientBrush(bounds, start, end, LinearGradientMode.Horizontal);
-            using var divider = new Pen(DesktopTheme.Border);
-            e.Graphics.FillRectangle(wash, bounds);
-            e.Graphics.DrawLine(divider, 0, bounds.Bottom - 1, bounds.Right, bounds.Bottom - 1);
+            Color start = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, DesktopTheme.IsDark ? .24f : .15f);
+            Color end = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.Accent, DesktopTheme.IsDark ? .06f : .025f);
+            using var wash = new LinearGradientBrush(bounds, start, end, 16f);
+            using var outline = new Pen(DesktopTheme.Mix(DesktopTheme.Border, DesktopTheme.Accent, .08f));
+            GraphicsState state = e.Graphics.Save();
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            int radius = identity.LogicalToDeviceUnits(12);
+            var corners = new Size(radius, radius);
+            e.Graphics.FillRoundedRectangle(wash, bounds, corners);
+            e.Graphics.DrawRoundedRectangle(outline, bounds, corners);
+            e.Graphics.Restore(state);
         }
 
         protected override void Dispose(bool disposing)

@@ -1299,7 +1299,7 @@ internal static class Program
                 "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
-                credits.Contains("Переработка — Solidest") && credits.Contains("Тестирование и идеи — Mitte27"),
+                credits.Contains("Разработка — Solidest") && credits.Contains("Тестирование и идеи — Mitte27"),
                 "About dialog credits");
         }
 
@@ -1868,8 +1868,9 @@ internal static class Program
             form.current_revision = new Element();
             feedSettings.DrawToBitmap(ordinary, pixels);
             form.current_revision = null;
-            Require(guided.GetPixel(2, pixels.Height / 2) != ordinary.GetPixel(2, pixels.Height / 2),
-                "Feed guidance renders a distinct glowing outline.");
+            Require(guided.GetPixel(1, pixels.Height / 2) != ordinary.GetPixel(1, pixels.Height / 2) &&
+                guided.GetPixel(pixels.Width / 4, pixels.Height / 2) == ordinary.GetPixel(pixels.Width / 4, pixels.Height / 2),
+                "Feed guidance adds an external glow while keeping the button fill.");
             var menus = Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripMenuItem>().ToArray();
             Require(menus.Select(menu => menu.Text).SequenceEqual(["Программа", "Информация"]) &&
                 menus[0].DropDownItems.OfType<ToolStripMenuItem>().Select(item => item.Text)
@@ -2664,8 +2665,10 @@ internal static class Program
         var lookup = Field<ToolStripButton>(form, "open_page_button");
         var comparison = Field<ToolStripButton>(form, "d_diff");
         var versions = Field<ToolStripButton>(form, "pro_mode");
-        Require(lookup.Text == "Открыть страницу" && lookup.ToolTipText == "Открыть страницу для патрулирования",
-            "The named open-page button has a localized hint.");
+        var lookupCaption = Field<ToolStripLabel>(form, "openPageCaption");
+        Require(lookupCaption.Text == "Открыть страницу" && lookup.ToolTipText == "Открыть страницу для патрулирования" &&
+            lookup.Size.Width == lookup.Size.Height && lookupCaption.Bounds.Right <= lookup.Bounds.Left,
+            "The square open-page button has a separate label on the left and a localized hint.");
         Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
@@ -2811,8 +2814,7 @@ internal static class Program
     {
         if (SystemInformation.HighContrast)
             return;
-        foreach (var button in toolbar.Items.OfType<ToolStripButton>().Where(button =>
-            button.Visible && !button.IsOnOverflow && button is not PageLookupButton))
+        foreach (var button in toolbar.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow))
         {
             using var bitmap = new Bitmap(button.Width, button.Height);
             bitmap.SetResolution(toolbar.DeviceDpi, toolbar.DeviceDpi);

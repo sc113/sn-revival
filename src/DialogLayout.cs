@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -171,6 +172,9 @@ namespace sweepnet
 
     internal class DialogButton : Button
     {
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal bool Guided { get; init; }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             if (SystemInformation.HighContrast)
@@ -192,6 +196,11 @@ namespace sweepnet
             int radius = LogicalToDeviceUnits(6);
             GraphicsState state = e.Graphics.Save();
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            if (Guided && Enabled)
+            {
+                area.Inflate(-2, -2);
+                DesktopTheme.DrawGuideGlow(e.Graphics, area, new Size(radius, radius));
+            }
             e.Graphics.FillRoundedRectangle(fill, area, new Size(radius, radius));
             e.Graphics.DrawRoundedRectangle(border, area, new Size(radius, radius));
             e.Graphics.Restore(state);
@@ -286,9 +295,9 @@ namespace sweepnet
             Margin = new Padding(0, 0, 0, 12)
         };
 
-        internal static Button Action(string title, bool primary = false)
+        internal static Button Action(string title, bool primary = false, bool guided = false)
         {
-            var button = new DialogButton { Text = title.T(), AutoSize = true, MinimumSize = new Size(94, 37),
+            var button = new DialogButton { Text = title.T(), Guided = guided, AutoSize = true, MinimumSize = new Size(94, 37),
                 Padding = new Padding(12, 0, 12, 0), Margin = new Padding(0, 0, 8, 0) };
             DesktopTheme.StyleButton(button, primary);
             return button;

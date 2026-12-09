@@ -276,14 +276,7 @@ namespace sweepnet
             shell.Controls.Add(error, 0, 1);
             var buttons = ButtonRow(FlowDirection.RightToLeft);
             buttons.Margin = new Padding(0, 14, 0, 0);
-            var apply = DialogLayout.Action("Start feed", primary: true);
-            if (guideStart && !SystemInformation.HighContrast)
-            {
-                apply.BackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .21f);
-                apply.ForeColor = DesktopTheme.Text;
-                apply.FlatAppearance.MouseOverBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .30f);
-                apply.FlatAppearance.MouseDownBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .39f);
-            }
+            var apply = DialogLayout.Action("Start feed", primary: true, guided: guideStart);
             var close = DialogLayout.Action("Close");
             close.DialogResult = DialogResult.Cancel;
             apply.Click += (_, _) => Apply();
