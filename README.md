@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/sweep-net.png" alt="" width="36" height="36" align="absmiddle">&nbsp; Sweep-Net</h1>
+<h1 align="center"><img src="docs/sweep-net.png" alt="" width="56" height="56" align="top"><br>Sweep-Net</h1>
 
 Приложение для патрулирования правок в MediaWiki (FlaggedRevs) на Windows.
 
@@ -23,4 +23,8 @@ dotnet publish src/sweepnet.csproj -c Release -r win-x64 --self-contained true -
 
 </details>
 
-Автор оригинала — Haffman. Разработка — Solidest. Тестирование и идеи — Mitte27. [Исходный Sweep-Net](https://github.com/sweep-net-wiki/sweep-net) · [GPL-3.0](LICENSE).
+- Автор оригинала — Haffman.
+- Разработка — Solidest.
+- Тестирование и идеи — Mitte27.
+
+[Исходный Sweep-Net](https://github.com/sweep-net-wiki/sweep-net) · [GPL-3.0](LICENSE).
