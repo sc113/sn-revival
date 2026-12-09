@@ -7,7 +7,8 @@ using System.Xml.Linq;
 
 namespace sweepnet
 {
-    internal sealed class WikiProjectFeed(string project, string namespaces, string redirects, int maxDiff, bool includeOtherNamespaces = false)
+    internal sealed class WikiProjectFeed(string project, string namespaces, string redirects, int maxDiff,
+        bool includeOtherNamespaces = false, string direction = "auto")
     {
         private const string BannerCategory = "Категория:Шаблоны проектов:Баннеры";
         private const string BannerPrefix = "Шаблон:Статья проекта ";
@@ -16,6 +17,7 @@ namespace sweepnet
         private readonly HashSet<int> selectedNamespaces = namespaces.Split('|', StringSplitOptions.RemoveEmptyEntries)
             .Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToHashSet();
         private readonly HashSet<long> seen = new();
+        private readonly PendingFeedOrder order = new(direction);
         private string next;
 
         internal static string[] LoadNames(MediaWikiSite site, CancellationToken token)
@@ -49,7 +51,10 @@ namespace sweepnet
             } while (continuation != null);
         }
 
-        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token)
+        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token) =>
+            order.Read(limit, token, batchSize => ReadBatch(site, batchSize, token));
+
+        private (XElement[] Items, bool Finished) ReadBatch(MediaWikiSite site, int limit, CancellationToken token)
         {
             string ns = includeOtherNamespaces ? "" : "&gcmnamespace=" +
                 string.Join("|", selectedNamespaces.SelectMany(id => new[] { id, id + 1 }).Distinct());
@@ -105,6 +110,7 @@ namespace sweepnet
                     continue;
                 page.SetAttributeValue("revid", (long)page.Attribute("lastrevid"));
                 page.SetAttributeValue("stable_revid", stable);
+                page.SetAttributeValue("pending_since", (string)page.Element("flagged")?.Attribute("pending_since"));
                 page.SetAttributeValue("diff_size", sizeChange);
                 results.Add(page);
             }

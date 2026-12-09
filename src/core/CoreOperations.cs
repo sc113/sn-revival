@@ -324,7 +324,7 @@ namespace sweepnet
                     if (StreamConfig.GetSubmode_1() == StreamConfig.PendingStabilized && mysite.IsRussianWikipedia)
                     {
                         var stabilized = stabilizedFeed ??= new StabilizedFeed(StreamConfig.GetNamespaces(), redir,
-                            StreamConfig.GetOptionInt("max_diff"));
+                            StreamConfig.GetOptionInt("max_diff"), direction);
                         UpdateFeed(token => stabilized.Read(mysite, count_p, token), backgr, fin, thr);
                         return true;
                     }
@@ -332,7 +332,7 @@ namespace sweepnet
                     {
                         var project = wikiProjectFeed ??= new WikiProjectFeed(StreamConfig.GetOption("wiki_project"),
                             StreamConfig.GetNamespaces(), redir, StreamConfig.GetOptionInt("max_diff"),
-                            StreamConfig.GetOptionInt("wiki_project_other_ns") == 1);
+                            StreamConfig.GetOptionInt("wiki_project_other_ns") == 1, direction);
                         UpdateFeed(token => project.Read(mysite, count_p, token), backgr, fin, thr);
                         return true;
                     }
@@ -435,7 +435,7 @@ namespace sweepnet
                 XElement response = mysite.Query("action=query&list=" + module + parameters + continuation, token);
                 XElement items = response.Element("query")?.Element(module);
                 if (items == null)
-                    throw new InvalidOperationException("MediaWiki did not return the requested list.");
+                    throw new InvalidOperationException("MediaWiki did not return the requested list.".T());
                 XElement[] matches = items.Elements(itemName).ToArray();
                 int examined = matches.Length;
                 if (filter != null)
@@ -648,7 +648,7 @@ namespace sweepnet
                         "&rcprop=title|ids|timestamp|sizes&rclimit=" + Options.GetOption("recent_count"), cancellation.Token)
                         .Element("query")?.Element("recentchanges");
                     if (items == null)
-                        throw new InvalidOperationException("MediaWiki did not return the requested list.");
+                        throw new InvalidOperationException("MediaWiki did not return the requested list.".T());
 
                     List<XElement> revisions = items.Elements("rc").Where(item => (long?)item.Attribute("revid") > 0).ToList();
                     var recentIds = revisions.Select(item => (long)item.Attribute("revid")).ToHashSet();

@@ -11,7 +11,7 @@ namespace sweepnet
     internal enum FeedIcon
     {
         Settings, Restart, Refresh, Play, Pause, Sidebar, Age, Size, Participants, BrowserEdit, BrowserDiff,
-        Visited, Back, Check, Next, Undo, Cross, Minus
+        Visited, Back, Check, Next, Undo, Cross, Minus, Heart, PageLookup
     }
 
     internal sealed class PageLookupButton : ToolStripButton
@@ -161,6 +161,7 @@ namespace sweepnet
         public static Color Muted => Tone(0x4c5c6f, 0xb3c0d2);
         public static Color Accent => Tone(0x245bae, 0xa4c9ff);
         internal static Color VisualAccent => Tone(0x456183, 0x92afd3);
+        internal static Color GuideAccent => Tone(0xa65216, 0xffb875);
         internal static Color AccentFill => Tone(0x245bae, 0x315a92);
         internal static Color AccentHover => Tone(0x1f4e97, 0x274e82);
         public static Color Border => Tone(0xcfdae8, 0x425168);
@@ -203,7 +204,6 @@ namespace sweepnet
         private static readonly Dictionary<string, string> Symbols = new()
         {
             ["toolStripButton6"] = "☰",
-            ["open_page_button"] = "↗",
             ["pro_mode"] = "⧉",
             ["d_diff"] = "±",
             ["d_view"] = "▤",
@@ -323,6 +323,24 @@ namespace sweepnet
                     break;
                 case FeedIcon.Minus:
                     graphics.DrawLine(pen, 4, 8, 12, 8);
+                    break;
+                case FeedIcon.Heart:
+                    using (var heart = new GraphicsPath())
+                    {
+                        heart.StartFigure();
+                        heart.AddBezier(8, 13.5f, 4, 11, 1.8f, 8.5f, 1.8f, 5.8f);
+                        heart.AddBezier(1.8f, 5.8f, 1.8f, 2.5f, 6, 1.8f, 8, 5);
+                        heart.AddBezier(8, 5, 10, 1.8f, 14.2f, 2.5f, 14.2f, 5.8f);
+                        heart.AddBezier(14.2f, 5.8f, 14.2f, 8.5f, 12, 11, 8, 13.5f);
+                        heart.CloseFigure();
+                        graphics.DrawPath(pen, heart);
+                    }
+                    break;
+                case FeedIcon.PageLookup:
+                    graphics.DrawLines(pen, [new PointF(10, 3.5f), new(8, 1.5f), new(2.5f, 1.5f),
+                        new(2.5f, 14), new(7, 14)]);
+                    graphics.DrawEllipse(pen, 7, 5.5f, 6, 6);
+                    graphics.DrawLine(pen, 12, 10.5f, 14.5f, 13);
                     break;
             }
             graphics.Restore(state);
@@ -491,6 +509,7 @@ namespace sweepnet
             "next_article_button" => FeedIcon.Next,
             "cancel_button" => FeedIcon.Undo,
             "reject_button" => FeedIcon.Cross,
+            "thank_button" => FeedIcon.Heart,
             _ => null
         };
 
@@ -524,6 +543,7 @@ namespace sweepnet
             {
                 "review_button" or "p_review" => Success,
                 "reject_button" => Error,
+                "thank_button" => Tone(0xa43961, 0xf6a7c8),
                 "cancel_button" => Warning,
                 "edit_page_button" => Tone(0x6a3d9c, 0xd3adff),
                 "diff_view_color" or "diff_view_wiki" or "diff_view_inline" or "show_user_info_button" or
@@ -533,23 +553,35 @@ namespace sweepnet
 
             protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
             {
-                if (!HasGlyph(e.Item.Name) || e.Item.IsOnOverflow)
+                if ((!HasGlyph(e.Item.Name) && e.Item is not PageLookupButton) || e.Item.IsOnOverflow)
                 {
                     base.OnRenderButtonBackground(e);
                     return;
                 }
 
-                Color color = e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
+                bool guided = e.Item is PageLookupButton { Guided: true };
+                Color color = !e.Item.Enabled ? Muted : guided ? GuideAccent : ActionColor(e.Item.Name);
                 float tintBoost = e.Item.Owner?.Name == "pages_tool_panel" ? .055f : 0f;
                 DrawGlassButton(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), color,
                     e.Item.Enabled, IsActive(e.Item), e.Item.Selected, e.Item.Pressed, tintBoost,
-                    guided: e.Item is PageLookupButton { Guided: true });
+                    guided: guided);
             }
 
             private static bool IsActive(ToolStripItem item) => item is ToolStripButton { Checked: true, Enabled: true };
 
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
             {
+                if (e.Item is PageLookupButton lookup && !e.Item.IsOnOverflow)
+                {
+                    int inset = e.ToolStrip.LogicalToDeviceUnits(7);
+                    int iconWidth = e.ToolStrip.LogicalToDeviceUnits(23);
+                    Color iconColor = !lookup.Enabled ? Muted : lookup.Guided ? GuideAccent : Accent;
+                    DrawFeedIcon(e.Graphics, new Rectangle(inset, 0, iconWidth, lookup.Height), FeedIcon.PageLookup, iconColor);
+                    var caption = Rectangle.FromLTRB(inset + iconWidth, 0, lookup.Width - inset, lookup.Height);
+                    TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, caption, lookup.Enabled ? Text : Muted,
+                        GlyphFormat | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                    return;
+                }
                 Color color = IsActive(e.Item) ? Color.White : e.Item.Enabled ? ActionColor(e.Item.Name) : Muted;
                 if (ToolbarIcon(e.Item.Name) is { } icon && !e.Item.IsOnOverflow)
                 {

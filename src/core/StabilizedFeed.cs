@@ -8,12 +8,13 @@ using System.Xml.Linq;
 
 namespace sweepnet
 {
-    internal sealed class StabilizedFeed(string namespaces, string redirects, int maxDiff)
+    internal sealed class StabilizedFeed(string namespaces, string redirects, int maxDiff, string direction = "auto")
     {
         internal const string Source = "Википедия:Стабилизация/Неотпатрулированные страницы";
         private static readonly Regex TablePage = new(@"^[\t ]*\|[\t ]*\[\[([^|\]\r\n]+)(?:\|[^\]\r\n]+)?\]\]",
             RegexOptions.Multiline | RegexOptions.NonBacktracking);
         private readonly HashSet<string> allowed = namespaces.Split('|').ToHashSet(StringComparer.Ordinal);
+        private readonly PendingFeedOrder order = new(direction);
         private string[] titles;
         private int offset;
 
@@ -22,7 +23,10 @@ namespace sweepnet
             .Where(title => title.Length > 0 && !title.Contains('#'))
             .Distinct(StringComparer.Ordinal).ToArray();
 
-        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token)
+        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token) =>
+            order.Read(limit, token, batchSize => ReadBatch(site, batchSize, token));
+
+        private (XElement[] Items, bool Finished) ReadBatch(MediaWikiSite site, int limit, CancellationToken token)
         {
             if (titles == null)
             {

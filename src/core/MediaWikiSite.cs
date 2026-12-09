@@ -15,7 +15,7 @@ namespace sweepnet
 {
     public sealed class MediaWikiSite : IDisposable
     {
-        public static readonly string UserAgent = $"{Version.GetName()}/{Version.GetVersion()} (https://github.com/sweep-net-wiki/sweep-net)";
+        public static readonly string UserAgent = $"{Version.GetName()}/{Version.GetVersion()} ({Version.RepositoryUrl})";
         internal const string EditTag = "sweep-net";
         private readonly HttpClient client;
         private readonly CookieContainer cookies;
@@ -266,18 +266,19 @@ namespace sweepnet
         public string Compare(long from, long to, bool inline = false, CancellationToken cancellation = default)
         {
             XElement comparison = Query("action=compare&prop=diff&fromrev=" + Number(from) + "&torev=" + Number(to) +
-                (inline ? "&difftype=inline" : ""), cancellation).Element("compare");
+                (inline ? "&difftype=inline" : "") + "&uselang=" + i18n.CurrentLanguage, cancellation).Element("compare");
             if (comparison == null)
-                throw new InvalidOperationException("MediaWiki did not return a diff.");
+                throw new InvalidOperationException("MediaWiki did not return a diff.".T());
             return comparison.Value;
         }
 
         public string Render(long revision)
         {
-            XElement text = Query("action=parse&prop=text&disableeditsection&disablelimitreport&oldid=" + Number(revision))
+            XElement text = Query("action=parse&prop=text&disableeditsection&disablelimitreport&oldid=" + Number(revision) +
+                "&uselang=" + i18n.CurrentLanguage)
                 .Element("parse")?.Element("text");
             if (text == null)
-                throw new InvalidOperationException("MediaWiki did not return a page preview.");
+                throw new InvalidOperationException("MediaWiki did not return a page preview.".T());
             return text.Value;
         }
 
@@ -293,6 +294,13 @@ namespace sweepnet
                 throw new InvalidOperationException("Error while loading!".T());
 
             return new WikiPageRevision((string)page.Attribute("title"), (long)revision.Attribute("revid"), slot.Value);
+        }
+
+        internal void Thank(long revision)
+        {
+            XElement result = Write("action=thank&rev=" + Number(revision) + "&source=sweep-net").Element("result");
+            if ((int?)result?.Attribute("success") != 1)
+                throw new InvalidOperationException("The wiki did not confirm the thanks.".T());
         }
 
         public void Review(long revision, bool unapprove, string summary)
@@ -367,7 +375,7 @@ namespace sweepnet
 
             XElement edit = result.Element("edit");
             if ((string)edit?.Attribute("result") != "Success")
-                throw new InvalidOperationException("MediaWiki did not confirm the edit.");
+                throw new InvalidOperationException("MediaWiki did not confirm the edit.".T());
             if (edit.Attribute("nochange") != null)
                 return 0;
 
@@ -392,7 +400,7 @@ namespace sweepnet
             string token = (string)Query("action=query&meta=tokens&type=" + type +
                 (type == "csrf" ? "&assert=user" : "")).Element("query")?.Element("tokens")?.Attribute(type + "token");
             if (string.IsNullOrEmpty(token) || (type == "csrf" && token == "+\\"))
-                throw new InvalidOperationException("MediaWiki did not return a session token.");
+                throw new InvalidOperationException("MediaWiki did not return a session token.".T());
             return token;
         }
 
@@ -440,7 +448,7 @@ namespace sweepnet
         {
             XElement result = XElement.Parse(data, LoadOptions.PreserveWhitespace);
             if (result.Name != "api")
-                throw new InvalidOperationException("Unexpected MediaWiki API response.");
+                throw new InvalidOperationException("Unexpected MediaWiki API response.".T());
 
             XElement error = result.Element("error");
             if (error != null)

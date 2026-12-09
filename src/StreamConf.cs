@@ -62,7 +62,7 @@ namespace sweepnet
 
         internal StreamConf(bool hasDisambiguation) : this(hasDisambiguation, null) { }
 
-        internal StreamConf(bool hasDisambiguation, CoreOperations connection)
+        internal StreamConf(bool hasDisambiguation, CoreOperations connection, bool guideStart = false)
         {
             this.connection = connection;
             SuspendLayout();
@@ -277,6 +277,13 @@ namespace sweepnet
             var buttons = ButtonRow(FlowDirection.RightToLeft);
             buttons.Margin = new Padding(0, 14, 0, 0);
             var apply = DialogLayout.Action("Start feed", primary: true);
+            if (guideStart && !SystemInformation.HighContrast)
+            {
+                apply.BackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .21f);
+                apply.ForeColor = DesktopTheme.Text;
+                apply.FlatAppearance.MouseOverBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .30f);
+                apply.FlatAppearance.MouseDownBackColor = DesktopTheme.Mix(DesktopTheme.Surface, DesktopTheme.GuideAccent, .39f);
+            }
             var close = DialogLayout.Action("Close");
             close.DialogResult = DialogResult.Cancel;
             apply.Click += (_, _) => Apply();
@@ -513,7 +520,8 @@ namespace sweepnet
             reviewTypes.Visible = Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles);
             sortDirection.Visible = Mode == WorkMode.Contribution ||
                 (Mode == WorkMode.DatedArticles && pendingSource is
-                    2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation);
+                    2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation or
+                    StreamConfig.PendingWikiProject or StreamConfig.PendingStabilized);
             bool showStartingOrder = Mode == WorkMode.DatedArticles && pendingSource == StreamConfig.PendingMarkupAddition;
             if (technicalDirectionLabels != showStartingOrder)
             {

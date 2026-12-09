@@ -626,4 +626,18 @@
   <phrase><orig>Could not mark revision {0} as reviewed.</orig><new>Не удалось отпатрулировать версию {0}.</new></phrase>
   <phrase><orig>Could not remove the review mark from revision {0}.</orig><new>Не удалось снять отметку с версии {0}.</new></phrase>
   <phrase><orig>Checking the saved revision…</orig><new>Проверяем отметку новой версии…</new></phrase>
+  <phrase><orig>Testing and ideas — Mitte27</orig><new>Тестирование и идеи — Mitte27</new></phrase>
+  <phrase><orig>Thank the editor</orig><new>Поблагодарить за правку</new></phrase>
+  <phrase><orig>Thank {0} for revision {1}?</orig><new>Поблагодарить {0} за правку № {1}?</new></phrase>
+  <phrase><orig>Thanks sent</orig><new>Благодарность отправлена</new></phrase>
+  <phrase><orig>Could not send thanks</orig><new>Не удалось отправить благодарность</new></phrase>
+  <phrase><orig>The wiki did not confirm the thanks.</orig><new>Вики не подтвердила отправку благодарности.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. To enter a title, click Open page.</orig><new>В «Настройках потока» можно выбрать, какие страницы проверять. Чтобы найти конкретную страницу по названию, нажмите «Открыть страницу».</new></phrase>
+  <phrase><orig>MediaWiki did not return the requested list.</orig><new>MediaWiki не вернула запрошенный список.</new></phrase>
+  <phrase><orig>Open a page</orig><new>Открыть страницу</new></phrase>
+  <phrase><orig>MediaWiki did not return a diff.</orig><new>MediaWiki не вернула сравнение версий.</new></phrase>
+  <phrase><orig>MediaWiki did not return a page preview.</orig><new>MediaWiki не вернула предпросмотр страницы.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the edit.</orig><new>MediaWiki не подтвердила правку.</new></phrase>
+  <phrase><orig>MediaWiki did not return a session token.</orig><new>MediaWiki не вернула токен сеанса.</new></phrase>
+  <phrase><orig>Unexpected MediaWiki API response.</orig><new>Неожиданный ответ API MediaWiki.</new></phrase>
 </dictionary>

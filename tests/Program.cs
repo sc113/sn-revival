@@ -20,6 +20,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
     private int reviewRequests;
     private int editRequests;
     private int csrfRequests;
+    private int thanksRequests;
     private int historyRequests;
     private int clientLoginRequests;
     private int throttleRequests;
@@ -80,6 +81,13 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 Check(data["token"] == "CSRF" + csrfRequests + "+\\", "review token");
                 Check((reviewRequests == 3) == (data["unapprove"] == "1"), "unreview request");
                 response = reviewRequests == 1 ? "<error code='badtoken' info='Expired'/>" : "<review result='Success'/>";
+                break;
+            case "thank":
+                thanksRequests++;
+                Check(request.Method == HttpMethod.Post && data["rev"] == "4294967298" &&
+                    data["assert"] == "user" && data["token"] == "CSRF" + csrfRequests + "+\\" &&
+                    data["source"] == "sweep-net", "thank the author of the selected revision");
+                response = "<result success='1' recipient='Author'/>";
                 break;
             case "edit":
                 editRequests++;
@@ -201,6 +209,8 @@ public sealed class SweepNetFixture : HttpMessageHandler
                 site.ExportSession().Cookies[0].Name == "TestSession", "restored session with expired cookie filtered");
             fixture.canPatrol = false;
             Check(site.RestoreSession(saved.Session) && !site.HasReviewRight, "restore a signed-in account without patrol rights");
+            site.Thank(4294967298);
+            Check(fixture.thanksRequests == 1, "thanks does not require the patrol right");
             fixture.canPatrol = true;
             string link = WBcallback.ProcessPage("[[Example & article]]", site);
             Check(link.Contains("https://test.invalid/wiki/w/index.php?title=Example_%26_article") &&
@@ -456,11 +466,13 @@ internal static class Program
             Application.SetDefaultFont(new Font("Segoe UI", 10));
         }
 
-        foreach (string language in new[] { "ru", "en", "uk" })
+        foreach (string language in new[] { "ru", "en", "uk", "de" })
         {
             if (!i18n.LoadLanguage(language) || i18n.GetText("diff_head").Length == 0)
                 throw new Exception("Missing locale or diff stylesheet: " + language);
         }
+        Require(i18n.GetXml("Thank the editor") == "Für die Bearbeitung danken" &&
+            i18n.GetXml("Source code on GitHub") == "Quellcode auf GitHub", "German localization loads translated UI text.");
         i18n.LoadLanguage("en");
         SweepNetFixture.Run();
         TestReleaseVersion();
@@ -634,8 +646,16 @@ internal static class Program
         var first = feed.Read(site, 2, CancellationToken.None);
         var second = feed.Read(site, 4, CancellationToken.None);
         Require(!first.Finished && (string)first.Items.Single().Attribute("title") == "Pending" &&
-            (long)first.Items.Single().Attribute("stable_revid") == 91 && second.Finished && second.Items.Length == 0,
+            (long)first.Items.Single().Attribute("stable_revid") == 91 && second.Finished &&
+            (string)second.Items.Single().Attribute("title") == "Oldest",
             "The stabilization source preserves report order, skips duplicate, expired, removed, and already reviewed entries.");
+        var sorted = new StabilizedFeed("0", "nonredirects", 0, direction: "newer");
+        var oldest = sorted.Read(site, 1, CancellationToken.None);
+        var newest = sorted.Read(site, 1, CancellationToken.None);
+        Require(!oldest.Finished && newest.Finished &&
+            (string)oldest.Items.Single().Attribute("title") == "Oldest" &&
+            (string)newest.Items.Single().Attribute("title") == "Pending",
+            "The stabilization source orders pending changes before returning the first batch.");
     }
 
     private sealed class StabilizedFixture : HttpMessageHandler
@@ -649,20 +669,29 @@ internal static class Program
                 _ when q["titles"] == StabilizedFeed.Source =>
                     "<query><pages><page><revisions><rev><slots><slot role='main'>" +
                     "{|\n|-\n| [[Pending|Label]] || 4\n|-\n| [[Expired]] || 6\n|-\n| [[Pending]] || 4\n|-\n" +
-                    "| [[Not protected]] || 2\n|-\n| [[Reviewed]] || 1\n|}\n[[Ignore]]" +
+                    "| [[Not protected]] || 2\n|-\n| [[Reviewed]] || 1\n|-\n| [[Oldest]] || 5\n|}\n[[Ignore]]" +
                     "</slot></slots></rev></revisions></page></pages></query>",
-                _ when q["titles"] == "Pending|Expired" => "<query><pages>" +
-                    Page("Expired", 102, " protection_expiry='2000-01-01T00:00:00Z'") +
-                    Page("Pending", 101, " protection_expiry='infinity'") + "</pages></query>",
-                _ when q["titles"] == "Not protected|Reviewed" => "<query><pages>" +
-                    Page("Not protected", 105, "") + Page("Reviewed", 91, " protection_expiry='infinity'") + "</pages></query>",
+                _ when q["titles"] != null => "<query><pages>" +
+                    string.Concat(q["titles"].Split('|').Select(Page)) + "</pages></query>",
                 _ => throw new InvalidOperationException("Unexpected stabilization request.")
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
         }
 
-        private static string Page(string title, long latest, string config) =>
-            $"<page ns='0' title='{title}' lastrevid='{latest}'><flagged stable_revid='91'{config}/></page>";
+        private static string Page(string title)
+        {
+            var (revision, date, expiry) = title switch
+            {
+                "Pending" => (101, "2026-02-01T00:00:00Z", "infinity"),
+                "Oldest" => (102, "2025-02-01T00:00:00Z", "infinity"),
+                "Expired" => (103, "2023-02-01T00:00:00Z", "2000-01-01T00:00:00Z"),
+                "Not protected" => (105, "2023-02-01T00:00:00Z", ""),
+                "Reviewed" => (91, "", "infinity"),
+                _ => throw new InvalidOperationException("Unexpected stabilization title.")
+            };
+            return $"<page ns='0' title='{title}' lastrevid='{revision}'><flagged stable_revid='91'" +
+                $" protection_expiry='{expiry}' pending_since='{date}'/></page>";
+        }
     }
 
     private static void TestWikiProjects()
@@ -683,6 +712,13 @@ internal static class Program
         Require(filtered.Items.Select(page => (string)page.Attribute("title")).SequenceEqual(["Файл:Изображение.jpg"]) &&
             (int)filtered.Items[0].Attribute("diff_size") == 5,
             "Project settings still filter subject namespaces, redirect status, and change size.");
+        var nearest = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, direction: "older")
+            .Read(site, 1, CancellationToken.None);
+        var earliest = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, direction: "newer")
+            .Read(site, 1, CancellationToken.None);
+        Require(!nearest.Finished && !earliest.Finished && (long)nearest.Items.Single().Attribute("pageid") == 4 &&
+            (long)earliest.Items.Single().Attribute("pageid") == 1,
+            "The WikiProject source traverses all category batches and orders the first pending revision in both directions.");
     }
 
     private sealed class WikiProjectFixture : HttpMessageHandler
@@ -718,7 +754,7 @@ internal static class Program
 
         private static string Page(int id, int ns, string title, string attributes = "") =>
             $"<page pageid='{id}' ns='{ns}' title='{title}' lastrevid='{id + 200}' length='100' {attributes}>" +
-            $"<flagged stable_revid='{id + 100}'/></page>";
+            $"<flagged stable_revid='{id + 100}' pending_since='2026-01-0{id}T00:00:00Z'/></page>";
     }
 
     private static void TestBatchMarkup()
@@ -1262,7 +1298,8 @@ internal static class Program
                 "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
-                credits.Contains("Переработка — Solidest"), "About dialog credits");
+                credits.Contains("Переработка — Solidest") && credits.Contains("Тестирование и идеи — Mitte27"),
+                "About dialog credits");
         }
 
         int dpi;
@@ -1313,7 +1350,7 @@ internal static class Program
         }
 
         var createCode = typeof(AuthForm).GetMethod("CreateCodeDialog", BindingFlags.Static | BindingFlags.NonPublic);
-        foreach (string language in new[] { "ru", "uk", "en" })
+        foreach (string language in new[] { "ru", "uk", "en", "de" })
         {
             i18n.LoadLanguage(language);
             object[] arguments = { i18n.GetXml("Enter the verification code from your authenticator app."), null };
@@ -1506,13 +1543,13 @@ internal static class Program
             foreach (bool dark in new[] { false, true })
             {
                 DesktopTheme.SetDarkMode(dark);
-                foreach (string language in new[] { "ru", "uk", "en" })
+                foreach (string language in new[] { "ru", "uk", "en", "de" })
                 {
                     i18n.LoadLanguage(language);
                     using var settings = new SettingsForm();
                     PrepareWindow(settings);
                     CheckTabsAtBothSizes(settings, Field<TabControl>(settings, "tabControl1"), 4);
-                    Require(settings.SelectedLanguage == language && Field<ComboBox>(settings, "language").Items.Count == 3 &&
+                    Require(settings.SelectedLanguage == language && Field<ComboBox>(settings, "language").Items.Count == 4 &&
                         Field<ComboBox>(settings, "project").Items.Contains("uk.wiki"),
                         "General settings offer both language and project selection");
                     using var stream = new StreamConf(hasDisambiguation: true);
@@ -1549,6 +1586,15 @@ internal static class Program
                     pendingChoices[5].PerformClick();
                     Require(pendingChoices[5].Checked && !Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                         Field<TableLayoutPanel>(stream, "categoryField").Visible, "Category selection opens its input only.");
+                    var direction = Field<ComboBox>(stream, "direction");
+                    foreach (int source in new[] { StreamConfig.PendingDisambiguation, StreamConfig.PendingWikiProject,
+                        StreamConfig.PendingStabilized })
+                    {
+                        pendingChoices[source].PerformClick();
+                        Require(direction.Visible && direction.Items.Cast<string>().SequenceEqual(
+                            new[] { "Older".T(), "Newer".T(), "Auto".T() }),
+                            "All three page selections offer the same chronological directions.");
+                    }
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
                     Require(Field<ComboBox>(stream, "direction").Items.Cast<string>().SequenceEqual(
                         new[] { "Oldest first".T(), "Newest first".T(), "Auto".T() }),
@@ -1585,7 +1631,10 @@ internal static class Program
                     var layout = details.Controls.OfType<TableLayoutPanel>().Single();
                     var card = layout.Controls.OfType<TableLayoutPanel>().Single();
                     var commands = layout.Controls.OfType<FlowLayoutPanel>().Single();
-                    string patrol = language switch { "ru" => "Патрулировать", "uk" => "Патрулювати", _ => "Patrol" };
+                    string patrol = language switch
+                    {
+                        "ru" => "Патрулировать", "uk" => "Патрулювати", "de" => "Sichten", _ => "Patrol"
+                    };
                     Require(card.Controls.OfType<Label>().Any(label =>
                             label.Text == created.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz",
                                 System.Globalization.CultureInfo.InvariantCulture)) &&
@@ -1605,7 +1654,7 @@ internal static class Program
             DesktopTheme.SetDarkMode(false);
             i18n.LoadLanguage("ru");
         }
-        Console.WriteLine("All program and feed tabs passed at default and minimum sizes in both themes and all three languages.");
+        Console.WriteLine("All program and feed tabs passed at default and minimum sizes in both themes and all four languages.");
 
         static void CheckTabsAtBothSizes(Form form, TabControl tabs, int count)
         {
@@ -1807,7 +1856,7 @@ internal static class Program
             using var guided = new Bitmap(pixels.Width, pixels.Height);
             using var ordinary = new Bitmap(pixels.Width, pixels.Height);
             feedSettings.DrawToBitmap(guided, pixels);
-            Require(!lookup.Guided, "The empty workspace guides to the visible feed settings.");
+            Require(lookup.Guided, "The empty workspace guides to both ways of opening a page.");
             form.SwitchListbox(false);
             Require(lookup.Guided, "When the feed is hidden, the empty workspace guides to opening a page.");
             form.current_revision = new Element();
@@ -2614,12 +2663,15 @@ internal static class Program
         var lookup = Field<ToolStripButton>(form, "open_page_button");
         var comparison = Field<ToolStripButton>(form, "d_diff");
         var versions = Field<ToolStripButton>(form, "pro_mode");
-        Require(lookup.Text == "Открыть страницу для патрулирования" && lookup.ToolTipText == lookup.Text, "Localized open-page hint");
+        Require(lookup.Text == "Открыть страницу" && lookup.ToolTipText == "Открыть страницу для патрулирования",
+            "The named open-page button has a localized hint.");
         Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
         RequireFeedRow(settings, restart, age, size);
-        Require(toolbar.Items.Count == 5 && comparison.Owner != toolbar &&
+        var heart = Field<ToolStripButton>(form, "thankButton");
+        Require(toolbar.Items.Count == 6 && heart.Owner == toolbar && heart.Margin.Left > toolbar.Items[4].Margin.Left &&
+            comparison.Owner != toolbar &&
             comparison.Available && comparison.Visible, "Only the review group is centered, with the diff control separate");
         Require(versions.Height == comparison.Height && versions.Bounds.Top == comparison.Bounds.Top,
             "Versions matches the height and alignment of the adjacent buttons");
@@ -2738,7 +2790,7 @@ internal static class Program
         var buttons = toolbar.Items.Cast<ToolStripItem>().Where(item => item.Visible).ToArray();
         int left = buttons.Min(item => item.Bounds.Left) + toolbar.Left;
         int right = buttons.Max(item => item.Bounds.Right) + toolbar.Left;
-        Require(buttons.Count(item => item is ToolStripButton) == 5 && !toolbar.OverflowButton.Visible &&
+        Require(buttons.Count(item => item is ToolStripButton) == 6 && !toolbar.OverflowButton.Visible &&
             Math.Abs(left + right - toolbar.Parent.ClientSize.Width) <= 7,
             $"The review group is centered: [{left}, {right}] in {toolbar.Parent.ClientSize.Width}.");
     }
@@ -2758,7 +2810,8 @@ internal static class Program
     {
         if (SystemInformation.HighContrast)
             return;
-        foreach (var button in toolbar.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow))
+        foreach (var button in toolbar.Items.OfType<ToolStripButton>().Where(button =>
+            button.Visible && !button.IsOnOverflow && button is not PageLookupButton))
         {
             using var bitmap = new Bitmap(button.Width, button.Height);
             bitmap.SetResolution(toolbar.DeviceDpi, toolbar.DeviceDpi);
@@ -2937,9 +2990,9 @@ internal static class Program
         var top = Field<ToolStrip>(form, "viewTools");
         var visibleButtons = top.Items.OfType<ToolStripButton>().Where(button => button.Visible && !button.IsOnOverflow)
             .Select(button => button.Name).Where(name => name is not (DesktopTheme.SidebarButton or DesktopTheme.ThemeButton));
-        string[] expected = ["d_diff", "d_view", "open_page_button", "edit_page_button",
+        string[] expected = ["d_diff", "d_view", "edit_page_button",
             "show_user_info_button", "pro_mode", "button_show_in_browser", "button_show_stable_version_in_browser", "diff_button",
-            "show_history_in_browser", "edit_inside_wikipedia"];
+            "show_history_in_browser", "edit_inside_wikipedia", "open_page_button"];
         Require(top.RectangleToScreen(top.ClientRectangle).Bottom <= review.PointToScreen(Point.Empty).Y &&
             visibleButtons.SequenceEqual(expected),
             $"All eleven view and browser buttons are in the row above review at width {form.Width}. " +
@@ -3236,6 +3289,9 @@ internal static class Program
             form.curr2b.revision == latest && preview.Checked, "Preview preserves the revision pair and visible list");
         ClickRow(1);
         await WaitForRevisionDocument(viewer, evaluate, middle.revid, preview: true);
+        Require(ReferenceEquals(form.RevisionForThanks, middle) &&
+            Field<ToolStripButton>(form, "thankButton").Enabled,
+            "The heart targets the selected revision, even when it is not the latest one.");
         compare.PerformClick();
         await WaitForRevisionDocument(viewer, evaluate, earlier.revid, middle.revid);
         Require(toolbarButton.Checked && compare.Checked, "Diff mode preserves the version selection");

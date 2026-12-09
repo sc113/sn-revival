@@ -71,6 +71,9 @@ namespace sweepnet
         private bool? revisionPreviewOverride;
         private bool openingPage;
         private bool reviewInProgress;
+        private readonly ToolStripButton thankButton = new() { Name = "thank_button", Enabled = false };
+        private readonly HashSet<long> thanked = new();
+        private bool sendingThanks;
         private ToolTip feedHints;
         private ToolStripButton feedVisibility;
         private CheckBox feedAgeVisibility;
@@ -389,7 +392,8 @@ namespace sweepnet
             pages_tool_panel.Items.Clear();
             pages_tool_panel.AccessibleName = T("Review tools");
             pages_tool_panel.Items.AddRange([back_article_button, review_button,
-                next_article_button, cancel_button, reject_button]);
+                next_article_button, cancel_button, reject_button, thankButton]);
+            thankButton.Click += async (_, _) => await ThankSelectedRevisionAsync();
             pages_tool_panel.CanOverflow = false;
             pages_tool_panel.Padding = new Padding(4, 0, 4, 0);
 
@@ -404,10 +408,12 @@ namespace sweepnet
             articleCaption = CreateGroupLabel("Overview");
             infoCaption = CreateGroupLabel("Info");
             browserCaption = CreateGroupLabel("In browser");
-            viewTools.Items.AddRange([articleCaption, d_diff, d_view, open_page_button, edit_page_button,
+            viewTools.Items.AddRange([articleCaption, d_diff, d_view, edit_page_button,
                 new ToolStripSeparator(), infoCaption, show_user_info_button, pro_mode, new ToolStripSeparator(),
                 browserCaption, button_show_in_browser, button_show_stable_version_in_browser, diff_button,
-                show_history_in_browser, edit_inside_wikipedia]);
+                show_history_in_browser, edit_inside_wikipedia, new ToolStripSeparator(), open_page_button]);
+            open_page_button.AutoSize = SystemInformation.HighContrast;
+            open_page_button.Margin = new Padding(1, 3, 1, 3);
             viewTools.SizeChanged += (_, _) => FitViewToolbar();
             viewTools.DpiChangedAfterParent += (_, _) => FitViewToolbar();
             revs_tool_panel.Items.Clear();
@@ -585,11 +591,13 @@ namespace sweepnet
             int normalWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Width);
             Size displaySize = viewTools.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
             var displayButtons = buttons.Where(button => button.Name is DesktopTheme.ThemeButton or DesktopTheme.SidebarButton).ToArray();
-            int commandCount = buttons.Length - displayButtons.Length;
+            int commandCount = buttons.Length - displayButtons.Length - 1;
+            int lookupWidth = SystemInformation.HighContrast ? open_page_button.GetPreferredSize(Size.Empty).Width :
+                TextRenderer.MeasureText(open_page_button.Text, open_page_button.Font).Width + viewTools.LogicalToDeviceUnits(39);
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
                 viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth) +
                 viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth) +
-                displayButtons.Length * displaySize.Width;
+                displayButtons.Length * displaySize.Width + lookupWidth;
             int available = viewTools.ClientSize.Width - overhead;
             bool showCaptions = available >= commandCount * normalWidth +
                 CommandWidth(articleCaption) + CommandWidth(infoCaption) + CommandWidth(browserCaption);
@@ -603,6 +611,8 @@ namespace sweepnet
                         if (button.Size != displaySize)
                             button.Size = displaySize;
                     }
+                    else if (button == open_page_button)
+                        button.Size = new Size(lookupWidth, viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Height));
                     else if (button.Width != buttonWidth)
                         button.Width = buttonWidth;
             }
@@ -657,6 +667,8 @@ namespace sweepnet
         {
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
             Size ideal = pages_tool_panel.LogicalToDeviceUnits(new Size(43, 38));
+            thankButton.Margin = new Padding(pages_tool_panel.LogicalToDeviceUnits(9), thankButton.Margin.Top,
+                thankButton.Margin.Right, thankButton.Margin.Bottom);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
             if (width <= overhead)
                 return;
@@ -852,7 +864,7 @@ namespace sweepnet
                 button.Size = FeedButtonSize;
                 button.Text = "";
             }
-            PaintFeedSymbol(feedSettings, FeedIcon.Settings, () => list_visible && ShowStartHint);
+            PaintFeedSymbol(feedSettings, FeedIcon.Settings, () => list_visible && ShowStartHint && !running);
             PaintFeedSymbol(feedRestart, FeedIcon.Restart);
             PaintFeedSymbol(reload, FeedIcon.Refresh);
             PaintFeedSymbol(start, FeedIcon.Play);
@@ -921,8 +933,10 @@ namespace sweepnet
                     bool pressed = hover && button.Capture && MouseButtons.HasFlag(MouseButtons.Left);
                     using var backdrop = new SolidBrush(DesktopTheme.FeedControls);
                     e.Graphics.FillRectangle(backdrop, button.ClientRectangle);
-                    DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle, DesktopTheme.Accent, button.Enabled,
-                        active: false, hover, pressed, guided: showHint?.Invoke() == true);
+                    bool guided = showHint?.Invoke() == true;
+                    DesktopTheme.DrawGlassButton(e.Graphics, button.ClientRectangle,
+                        guided ? DesktopTheme.GuideAccent : DesktopTheme.Accent, button.Enabled,
+                        active: false, hover, pressed, guided: guided);
                     if (button.Focused && button.TabStop)
                         ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(button.ClientRectangle, -4, -4));
                 }
@@ -1050,6 +1064,7 @@ namespace sweepnet
                             current_diff = aw.dc.GetRevDiff(current_revision);
                             if (current_diff == null) return;
                             UpdateReviewButton();
+                            UpdateThanksButton();
                             String q = current_diff.data;
                             Logging.AddLog("diff for " + current_revision.title + " sent to browser [" + q.Length + "]");
                             pro_mode.Enabled = HasRevisionHistory;
@@ -1198,6 +1213,7 @@ namespace sweepnet
             reload.Enabled = feedRestart.Enabled = value || running;
             show_user_info_button.Enabled = value;
             open_page_button.Enabled = !openingPage;
+            UpdateThanksButton();
             UpdateStartHint();
             if (value == false) { pro_mode.Enabled = value; }
         }
@@ -1210,7 +1226,7 @@ namespace sweepnet
             de?.Stop();
             diff_browser.DocumentText = "<html><body><main class=\"sweep-start\"><h1>Sweep-Net</h1><p>" +
                 HttpUtility.HtmlEncode(T("Choose a page from the list on the right to review its changes.")) + "</p><p>" +
-                HttpUtility.HtmlEncode(T("To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.")) +
+                HttpUtility.HtmlEncode(T("To choose what to review, open Feed settings. To enter a title, click Open page.")) +
                 "</p></main></body></html>";
         }
 
@@ -1401,6 +1417,7 @@ namespace sweepnet
             revisionPreviewOverride = null;
             UpdateDiffViewVisibility();
             contextRevision = revisionFocus = curr2a = curr2b = null;
+            UpdateThanksButton();
             p_gmc.Enabled = p_back.Enabled = p_next.Enabled = p_review.Enabled = false;
             rl?.Clear();
         }
@@ -1440,7 +1457,7 @@ namespace sweepnet
 
         private void UpdateStartHint()
         {
-            open_page_button.Guided = ShowStartHint && !list_visible;
+            open_page_button.Guided = ShowStartHint;
             open_page_button.Invalidate();
             feedSettings.Invalidate();
         }
@@ -1468,7 +1485,10 @@ namespace sweepnet
             pro_mode.ToolTipText = T("Show page revisions");
             d_diff.Text = T("Show diffs");
             d_view.Text = T("Preview page");
-            TranslateControls(cancel_button, edit_page_button, open_page_button);
+            TranslateControls(cancel_button, edit_page_button);
+            open_page_button.Text = T("Open a page");
+            open_page_button.ToolTipText = T("Open a page for review");
+            UpdateThanksButton();
             TranslateControls(button_show_stable_version_in_browser,
                 button_show_in_browser, diff_button, button_show_in_browser,
                 show_history_in_browser, edit_inside_wikipedia);
@@ -1500,6 +1520,52 @@ namespace sweepnet
 
 
         // Шаблоны для событий
+
+        internal WikiRevision RevisionForThanks => pro_mode.Checked ? curr2b?.revision : current_revision?.page?.curr;
+
+        private void UpdateThanksButton()
+        {
+            WikiRevision revision = RevisionForThanks;
+            bool sent = revision != null && thanked.Contains(revision.revid);
+            string user = revision?.user;
+            thankButton.Enabled = activated && !sendingThanks && !sent && revision?.revid > 0 &&
+                !string.IsNullOrWhiteSpace(user) && !Tools.IsValidIPAddress(user) &&
+                !string.Equals(user, aw.SignedInUser?.Split('@', 2)[0], StringComparison.OrdinalIgnoreCase);
+            string label = T(sent ? "Thanks sent" : "Thank the editor");
+            thankButton.ToolTipText = thankButton.AccessibleName = label;
+            thankButton.Text = SystemInformation.HighContrast ? "♡" : label;
+        }
+
+        private async Task ThankSelectedRevisionAsync()
+        {
+            if (!thankButton.Enabled || RevisionForThanks is not { } revision)
+                return;
+            string prompt = string.Format(T("Thank {0} for revision {1}?"), revision.user, revision.revid);
+            if (MessageBox.Show(this, prompt, T("Thank the editor"), MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            sendingThanks = true;
+            UpdateThanksButton();
+            try
+            {
+                await Task.Run(() => aw.mysite.Thank(revision.revid));
+                thanked.Add(revision.revid);
+                if (!closing && !IsDisposed)
+                    SetStatus(T("Thanks sent"));
+            }
+            catch (Exception error)
+            {
+                if (!closing && !IsDisposed)
+                    MessageBox.Show(this, error.Message, T("Could not send thanks"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                sendingThanks = false;
+                if (!closing && !IsDisposed)
+                    UpdateThanksButton();
+            }
+        }
 
         private static bool CheckingSavedRevision(Element article) =>
             article is { RetainAfterEditOrReview: true } && article.page?.maxid != article.curr_id;
@@ -1564,7 +1630,7 @@ namespace sweepnet
         {
             if (!de.CanLeave())
                 return;
-            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia, aw);
+            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia, aw, guideStart: ShowStartHint && !running);
             if (configuration.ShowDialog(this) == DialogResult.OK && de.CanLeave())
             {
                 Stop_Work();
@@ -1794,6 +1860,7 @@ namespace sweepnet
             (curr2a, curr2b) = first.revision.revid > second.revision.revid ? (second, first) : (first, second);
             revisionFocus = focus;
             revisionPreviewOverride = preview;
+            UpdateThanksButton();
             UpdateDiffViewVisibility();
             rl.Highlight(focus, curr2a, curr2b);
             DoProfCheckReviewButton();

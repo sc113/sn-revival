@@ -626,4 +626,18 @@
   <phrase><orig>Could not mark revision {0} as reviewed.</orig><new>Не вдалося відпатрулювати версію {0}.</new></phrase>
   <phrase><orig>Could not remove the review mark from revision {0}.</orig><new>Не вдалося зняти позначку з версії {0}.</new></phrase>
   <phrase><orig>Checking the saved revision…</orig><new>Перевіряємо позначку нової версії…</new></phrase>
+  <phrase><orig>Testing and ideas — Mitte27</orig><new>Тестування та ідеї — Mitte27</new></phrase>
+  <phrase><orig>Thank the editor</orig><new>Подякувати за редагування</new></phrase>
+  <phrase><orig>Thank {0} for revision {1}?</orig><new>Подякувати {0} за редагування № {1}?</new></phrase>
+  <phrase><orig>Thanks sent</orig><new>Подяку надіслано</new></phrase>
+  <phrase><orig>Could not send thanks</orig><new>Не вдалося надіслати подяку</new></phrase>
+  <phrase><orig>The wiki did not confirm the thanks.</orig><new>Вікі не підтвердила надсилання подяки.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. To enter a title, click Open page.</orig><new>У «Налаштуваннях потоку» можна вибрати, які сторінки перевіряти. Щоб знайти сторінку за назвою, натисніть «Відкрити сторінку».</new></phrase>
+  <phrase><orig>MediaWiki did not return the requested list.</orig><new>MediaWiki не повернула запитаний список.</new></phrase>
+  <phrase><orig>Open a page</orig><new>Відкрити сторінку</new></phrase>
+  <phrase><orig>MediaWiki did not return a diff.</orig><new>MediaWiki не повернула порівняння версій.</new></phrase>
+  <phrase><orig>MediaWiki did not return a page preview.</orig><new>MediaWiki не повернула попередній перегляд сторінки.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the edit.</orig><new>MediaWiki не підтвердила редагування.</new></phrase>
+  <phrase><orig>MediaWiki did not return a session token.</orig><new>MediaWiki не повернула токен сеансу.</new></phrase>
+  <phrase><orig>Unexpected MediaWiki API response.</orig><new>Неочікувана відповідь API MediaWiki.</new></phrase>
 </dictionary>

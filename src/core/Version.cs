@@ -6,6 +6,7 @@ namespace sweepnet
     public static class Version
     {
         internal const string Release = "3.2";
+        internal const string RepositoryUrl = "https://github.com/sc113/sn-revival";
         public static bool single = false;
 
         public static String GetName()
