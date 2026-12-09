@@ -1,7 +1,4 @@
-<p align="center">
-  <img src="docs/sweep-net.png" alt="" width="56" height="56">
-</p>
-<h1 align="center">Sweep-Net</h1>
+<h1 align="center"><img src="docs/sweep-net.png" alt="" width="36" height="36" align="absmiddle">&nbsp; Sweep-Net</h1>
 
 Приложение для патрулирования правок в MediaWiki (FlaggedRevs) на Windows.
 
