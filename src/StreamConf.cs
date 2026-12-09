@@ -15,11 +15,12 @@ namespace sweepnet
         private readonly DialogTabs modes = new();
         private readonly ToolTip sourceHints = new();
         private readonly Dictionary<int, RadioButton> pendingChoices = new();
+        private readonly Dictionary<int, RadioButton> unreviewedChoices = new();
         private int pendingSource;
+        private int unreviewedSource;
         private bool technicalDirectionLabels;
         private TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
         private readonly Button technicalSettings;
-        private readonly ComboBox unreviewed = Choice();
         private readonly ComboBox contribution = Choice();
         private readonly ComboBox direction = Choice();
         private readonly TextBox pendingDate = new();
@@ -120,11 +121,11 @@ namespace sweepnet
                 (5, "From a category", "Show only pending pages in the specified category.")
             };
             if (hasDisambiguation)
-            {
-                subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages", "Show pending disambiguation pages from the alphabetical category."));
+                subsets.Add((StreamConfig.PendingDisambiguation, "Disambiguation pages", "Show pending disambiguation pages from this wiki's category."));
+            if (connection?.mysite.IsRussianWikipedia ?? hasDisambiguation)
                 subsets.Add((StreamConfig.PendingWikiProject, "WikiProject article", "Show pending articles of the chosen Russian Wikipedia project."));
-                subsets.Add((StreamConfig.PendingStabilized, "Stabilized pages", "Show stabilized pages with pending edits from the Russian Wikipedia list."));
-            }
+            if ((connection?.mysite.IsRussianWikipedia ?? hasDisambiguation) || connection?.mysite.IsUkrainianWikipedia == true)
+                subsets.Add((StreamConfig.PendingStabilized, "Stabilized pages", "Show stabilized pages with pending edits in this wiki."));
             var pagesGroup = PendingGroup("Page selection", subsets.ToArray());
             pendingBody.Controls.Add(pagesGroup);
             categoryField = Field("Category name", category, "Enter the name without the category prefix.");
@@ -166,10 +167,12 @@ namespace sweepnet
             newTab.Controls.Add(newBody);
             newBody.Controls.Add(DialogLayout.Heading("Unreviewed pages"));
             newBody.Controls.Add(Hint("These pages have no reviewed version yet."));
-            AddChoices(unreviewed, "Alphabetically", "Starting from a page");
-            newBody.Controls.Add(Field("Start of the list", unreviewed));
+            var startGroup = SourceGroup("Start of the list", unreviewedChoices, SelectUnreviewedSource,
+                (0, "Alphabetically", "These pages have no reviewed version yet."),
+                (1, "Starting from a page", "Page title"));
+            newBody.Controls.Add(startGroup);
             startPageField = Field("Page title", startPage);
-            newBody.Controls.Add(startPageField);
+            startGroup.Controls.Add(startPageField);
 
             TabPage listTab = NewTab("List");
             var listBody = DialogLayout.Column(DockStyle.Fill);
@@ -285,10 +288,12 @@ namespace sweepnet
             shell.Controls.Add(buttons, 0, 2);
             CancelButton = close;
 
+            int sourceWidth = pendingChoices.Values.Concat(unreviewedChoices.Values).Max(button => button.PreferredSize.Width);
+            foreach (RadioButton button in pendingChoices.Values.Concat(unreviewedChoices.Values))
+                button.MinimumSize = new Size(sourceWidth, button.MinimumSize.Height);
             LoadConfig();
             modes.SelectedIndexChanged += (_, _) => UpdateFields();
             Shown += (_, _) => { contributorPicker.ShowChips(); LoadWikiProjects(); };
-            unreviewed.SelectedIndexChanged += (_, _) => UpdateFields();
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
             foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff, minPending, maxPending })
@@ -298,7 +303,11 @@ namespace sweepnet
 
         private WorkMode Mode => (WorkMode)modes.SelectedIndex;
 
-        private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices)
+        private TableLayoutPanel PendingGroup(string title, params (int Id, string Label, string Hint)[] choices) =>
+            SourceGroup(title, pendingChoices, SelectPendingSource, choices);
+
+        private TableLayoutPanel SourceGroup(string title, Dictionary<int, RadioButton> items, Action<int> select,
+            params (int Id, string Label, string Hint)[] choices)
         {
             int columns = choices.Length == 1 ? 1 : 2;
             var grid = new TableLayoutPanel
@@ -325,18 +334,12 @@ namespace sweepnet
                 }
                 button.Click += (_, _) =>
                 {
-                    SelectPendingSource(id);
+                    select(id);
                     UpdateFields();
                 };
                 sourceHints.SetToolTip(button, button.AccessibleDescription);
                 grid.Controls.Add(button, index % columns, index / columns);
-                pendingChoices.Add(id, button);
-            }
-            if (columns > 1)
-            {
-                int buttonWidth = grid.Controls.OfType<RadioButton>().Max(button => button.PreferredSize.Width);
-                foreach (RadioButton button in grid.Controls)
-                    button.MinimumSize = new Size(buttonWidth, button.MinimumSize.Height);
+                items.Add(id, button);
             }
             var group = Group(title, grid);
             group.Padding = new Padding(10, 5, 6, 3);
@@ -382,7 +385,18 @@ namespace sweepnet
         private void SelectPendingSource(int id)
         {
             pendingSource = id;
-            foreach (var (choice, button) in pendingChoices)
+            StyleSourceOptions(pendingChoices, id);
+        }
+
+        private void SelectUnreviewedSource(int id)
+        {
+            unreviewedSource = id;
+            StyleSourceOptions(unreviewedChoices, id);
+        }
+
+        private static void StyleSourceOptions(Dictionary<int, RadioButton> choices, int id)
+        {
+            foreach (var (choice, button) in choices)
             {
                 button.Checked = choice == id;
                 if (SystemInformation.HighContrast)
@@ -492,7 +506,7 @@ namespace sweepnet
             pendingDate.Text = StreamConfig.GetStart_1();
             category.Text = StreamConfig.GetParamCategory();
             otherProjectNamespaces.Checked = StreamConfig.GetOptionInt("wiki_project_other_ns") == 1;
-            unreviewed.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_2(), 0, unreviewed.Items.Count - 1);
+            SelectUnreviewedSource(Math.Clamp(StreamConfig.GetSubmode_2(), 0, 1));
             startPage.Text = StreamConfig.GetStart_2();
             pages.Lines = StreamConfig.list.ToArray();
             contribution.SelectedIndex = Math.Clamp(StreamConfig.GetSubmode_4(), 0, contribution.Items.Count - 1);
@@ -506,7 +520,7 @@ namespace sweepnet
             categoryField.Visible = pendingSource == 5;
             wikiProjectField.Visible = pendingSource == StreamConfig.PendingWikiProject;
             otherProjectNamespaces.Visible = Mode == WorkMode.DatedArticles && pendingSource == StreamConfig.PendingWikiProject;
-            startPageField.Visible = unreviewed.SelectedIndex == 1;
+            startPageField.Visible = unreviewedSource == 1;
             contributionDateField.Visible = contribution.SelectedIndex == 1;
 
             pageTypes.Visible = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
@@ -609,9 +623,9 @@ namespace sweepnet
                     StreamConfig.SetOption("category", category.Text.Trim());
                     break;
                 case WorkMode.UnreviewedArticles:
-                    if (unreviewed.SelectedIndex == 1 && InvalidName(startPage.Text))
+                    if (unreviewedSource == 1 && InvalidName(startPage.Text))
                     { ShowError("Incorrect page name!", startPage); return; }
-                    StreamConfig.SetOption("smode_2", unreviewed.SelectedIndex);
+                    StreamConfig.SetOption("smode_2", unreviewedSource);
                     StreamConfig.SetOption("start_2", startPage.Text.Trim());
                     break;
                 case WorkMode.List:

@@ -609,6 +609,14 @@ internal static class Program
         Require(!first.Finished && !second.Finished && last.Finished &&
             first.Items.Concat(second.Items).Concat(last.Items).Select(row => (string)row.Attribute("title"))
                 .SequenceEqual(["A name", "Template:B", "C", "Template:D", "E"]), "Independent namespace cursors merge alphabetically");
+        var original = new WikiRevision { revid = 21, user = "Creator", timestamp = "2026-12-01T10:00:00Z", comm = "" };
+        var current = new WikiRevision { revid = 22, user = "Editor", timestamp = "2026-12-01T11:00:00Z", comm = "" };
+        var page = new SweepNetPage(site, "A name") { list = [original, current], curr = current };
+        var element = new Element { page = page, UnreviewedOnly = true };
+        var wholePage = DiffBase._GetDiff(new CoreOperations { mysite = site }, element);
+        Require(wholePage?.data.Contains("Complete current text") == true &&
+            !wholePage.data.Contains("data-sweep-comparison") && page.ComparisonBase == original,
+            "Never-reviewed pages show the whole current wikitext even when they have several revisions.");
     }
 
     private sealed class UnreviewedFixture : HttpMessageHandler
@@ -619,6 +627,9 @@ internal static class Program
             string response;
             if (query["meta"] == "siteinfo")
                 response = "<query><general/></query>";
+            else if (query["revids"] == "22")
+                response = "<query><pages><page title='A name'><revisions><rev revid='22'><slots><slot role='main'>" +
+                    "Complete current text</slot></slots></rev></revisions></page></pages></query>";
             else
             {
                 Require(query["generator"] == "unreviewedpages" && query["prop"] == "info|flagged" &&
@@ -657,6 +668,17 @@ internal static class Program
             (string)oldest.Items.Single().Attribute("title") == "Oldest" &&
             (string)newest.Items.Single().Attribute("title") == "Pending",
             "The stabilization source orders pending changes before returning the first batch.");
+
+        using var ukrainian = new MediaWikiSite("https://uk.wikipedia.org/w/api.php", new StabilizedFixture());
+        ukrainian.Discover();
+        var ukFeed = new StabilizedFeed("0", "nonredirects", 0);
+        var ukFirst = ukFeed.Read(ukrainian, 3, CancellationToken.None);
+        var ukLast = ukFeed.Read(ukrainian, 3, CancellationToken.None);
+        Require(!ukFirst.Finished && ukLast.Finished &&
+            ukFirst.Items.Concat(ukLast.Items).Select(row => (string)row.Attribute("title")).SequenceEqual(["Pending", "Oldest"]) &&
+            ukrainian.DisambiguationCategory == "Усі сторінки неоднозначності" &&
+            new Uri(ukrainian.PatrolLogUrl).Host == "uk.wikipedia.org",
+            "Ukrainian Wikipedia uses its configured pages, its own disambiguation category, and its own patrol log.");
     }
 
     private sealed class StabilizedFixture : HttpMessageHandler
@@ -667,6 +689,10 @@ internal static class Program
             string response = q switch
             {
                 _ when q["meta"] == "siteinfo" => "<query><general/></query>",
+                _ when q["generator"] == "configuredpages" && q["gcpnamespace"] == "0" && q["gcpstart"] == null =>
+                    "<continue gcpstart='3'/><query><pages>" + Page("Pending") + Page("Expired") + Page("Reviewed") + "</pages></query>",
+                _ when q["generator"] == "configuredpages" && q["gcpstart"] == "3" =>
+                    "<query><pages>" + Page("Oldest") + Page("Not protected") + "</pages></query>",
                 _ when q["titles"] == StabilizedFeed.Source =>
                     "<query><pages><page><revisions><rev><slots><slot role='main'>" +
                     "{|\n|-\n| [[Pending|Label]] || 4\n|-\n| [[Expired]] || 6\n|-\n| [[Pending]] || 4\n|-\n" +
@@ -1575,7 +1601,8 @@ internal static class Program
                     Require(pendingChoices.Count == 10 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,
                         "Russian Wikipedia has ten pending-review choices grouped in three sections.");
                     var sourceHints = Field<ToolTip>(stream, "sourceHints");
-                    Require(pendingChoices.Values.All(button => sourceHints.GetToolTip(button).Length > 0) &&
+                    Require(pendingChoices.Values.Select(button => button.Width).Distinct().Count() == 1 &&
+                        pendingChoices.Values.All(button => sourceHints.GetToolTip(button).Length > 0) &&
                         pendingChoices.Values.GroupBy(button => button.Parent).All(group =>
                             group.Select(button => button.Width).Distinct().Count() == 1 &&
                             group.Key.Parent.Controls.OfType<Label>().Single().Font.Bold),
@@ -1617,6 +1644,13 @@ internal static class Program
                     var technicalChoice = pendingChoices[StreamConfig.PendingMarkupAddition];
                     Require(gear.Visible && gear.Left == technicalChoice.Right && gear.Height == technicalChoice.Height &&
                         sourceHints.GetToolTip(gear).Length > 0, "The filter settings gear sits beside the source and has a tooltip.");
+                    Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.UnreviewedArticles;
+                    var starts = Field<Dictionary<int, RadioButton>>(stream, "unreviewedChoices");
+                    var startField = Field<TableLayoutPanel>(stream, "startPageField");
+                    starts[1].PerformClick();
+                    Require(starts[1].Checked && !starts[0].Checked && startField.Visible, "The starting-page button reveals its input.");
+                    starts[0].PerformClick();
+                    Require(starts[0].Checked && !starts[1].Checked && !startField.Visible, "The alphabetic button hides the starting-page input.");
                     using var technical = new TechnicalEditSettingsForm(TechnicalEditOptions.Default);
                     PrepareWindow(technical);
                     var technicalBody = technical.Controls.OfType<TableLayoutPanel>().Single();
@@ -2010,8 +2044,9 @@ internal static class Program
                 new[] { "d_diff", "d_view", "next_article_button", "open_page_button" }
                     .All(name => Field<ToolStripButton>(form, name).Enabled) && Field<Button>(form, "feedRestart").Enabled,
                 "The read-only workspace keeps browsing and feed controls enabled and disables write commands.");
-            Require(Field<MenuStrip>(form, "main_menu").Items.OfType<ToolStripLabel>()
-                .Any(label => label.Available && label.Text == "Только чтение · нет прав патрулирования" && label.ToolTipText.Length > 0),
+            Require(Field<MenuStrip>(form, "main_menu").Items.OfType<ToolbarBadge>()
+                .Any(label => label.Available && label.Text == "Только чтение · нет прав патрулирования" &&
+                    label.ToolTipText == Field<ToolStripButton>(form, "review_button").ToolTipText && label.ToolTipText.Length > 0),
                 "The workspace explains why write actions are disabled.");
             var page = new Element { title = "Read-only fixture", curr_id = 101, stable_id = 91 };
             form.current_revision = page;
@@ -2535,8 +2570,8 @@ internal static class Program
     private static async Task CheckThemeAsync(MainForm form, Control sidebar, object viewer, MethodInfo evaluate)
     {
         var toggle = Field<ToolStripButton>(form, "themeToggle");
-        var reviewed = Field<ProgressBadge>(form, "reviewedCount");
-        var viewed = Field<ProgressBadge>(form, "viewedCount");
+        var reviewed = Field<ToolbarBadge>(form, "reviewedCount");
+        var viewed = Field<ToolbarBadge>(form, "viewedCount");
         var status = Field<Label>(form, "feedStatus");
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
@@ -2963,8 +2998,8 @@ internal static class Program
     private static void CheckProgressBadges(MainForm form)
     {
         var toolbar = Field<ToolStrip>(form, "viewTools");
-        var reviewed = Field<ProgressBadge>(form, "reviewedCount");
-        var viewed = Field<ProgressBadge>(form, "viewedCount");
+        var reviewed = Field<ToolbarBadge>(form, "reviewedCount");
+        var viewed = Field<ToolbarBadge>(form, "viewedCount");
         var theme = Field<ToolStripButton>(form, "themeToggle");
         var sidebar = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Owner == toolbar && viewed.Owner == toolbar && reviewed.Visible && viewed.Visible &&

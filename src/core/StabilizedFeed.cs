@@ -17,6 +17,7 @@ namespace sweepnet
         private readonly PendingFeedOrder order = new(direction);
         private string[] titles;
         private int offset;
+        private string continuation;
 
         internal static string[] ReadTitles(string wikitext) => TablePage.Matches(wikitext)
             .Select(match => match.Groups[1].Value.Trim().Replace('_', ' '))
@@ -28,6 +29,9 @@ namespace sweepnet
 
         private (XElement[] Items, bool Finished) ReadBatch(MediaWikiSite site, int limit, CancellationToken token)
         {
+            if (site.IsUkrainianWikipedia)
+                return ReadConfiguredPages(site, limit, token);
+
             if (titles == null)
             {
                 XElement response = site.Query("action=query&prop=revisions&rvprop=content&rvslots=main&titles=" +
@@ -50,9 +54,7 @@ namespace sweepnet
                 foreach (string title in batch)
                 {
                     if (byTitle.TryGetValue(normalized?.GetValueOrDefault(title) ?? title, out XElement page) &&
-                        allowed.Contains((string)page.Attribute("ns") ?? "") &&
-                        (redirects == "all" || (page.Attribute("redirect") != null) == (redirects == "redirects")) &&
-                        HasActiveStabilization(page))
+                        Matches(page))
                         pages.Add(page);
                 }
             }
@@ -61,6 +63,23 @@ namespace sweepnet
             offset += requested.Length;
             return (result, offset >= titles.Length);
         }
+
+        private (XElement[] Items, bool Finished) ReadConfiguredPages(MediaWikiSite site, int limit, CancellationToken token)
+        {
+            XElement response = site.Query("action=query&generator=configuredpages&prop=info|flagged" +
+                "&gcpnamespace=" + MediaWikiSite.Encode(namespaces) + "&gcplimit=" + Math.Clamp(limit, 1, 50) +
+                continuation, token);
+            XElement[] result = WikiProjectFeed.FormatPendingPages(site, response.Descendants("page").Where(Matches), maxDiff, token);
+            token.ThrowIfCancellationRequested();
+            string next = MediaWikiSite.ContinueWith(response);
+            bool finished = next == null || next == continuation;
+            continuation = next;
+            return (result, finished);
+        }
+
+        private bool Matches(XElement page) => allowed.Contains((string)page.Attribute("ns") ?? "") &&
+            (redirects == "all" || (page.Attribute("redirect") != null) == (redirects == "redirects")) &&
+            HasActiveStabilization(page);
 
         private static bool HasActiveStabilization(XElement page)
         {

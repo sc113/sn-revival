@@ -322,7 +322,8 @@ namespace sweepnet
                     AddFromList(StreamConfig.list);
                     return true;
                 case WorkMode.DatedArticles:
-                    if (StreamConfig.GetSubmode_1() == StreamConfig.PendingStabilized && mysite.IsRussianWikipedia)
+                    if (StreamConfig.GetSubmode_1() == StreamConfig.PendingStabilized &&
+                        (mysite.IsRussianWikipedia || mysite.IsUkrainianWikipedia))
                     {
                         var stabilized = stabilizedFeed ??= new StabilizedFeed(StreamConfig.GetNamespaces(), redir,
                             StreamConfig.GetOptionInt("max_diff"), direction);
@@ -393,8 +394,12 @@ namespace sweepnet
                 options = "&orfilterwatched=watched";
             if (mode == 5)
                 options = "&orcategory=" + MediaWikiSite.Encode(StreamConfig.GetParamCategory().Trim().Replace(' ', '_'));
-            if (mode == StreamConfig.PendingDisambiguation && mysite.IsRussianWikipedia)
-                options = "&orcategory=" + MediaWikiSite.Encode("Страницы_значений_по_алфавиту");
+            if (mode == StreamConfig.PendingDisambiguation)
+            {
+                string category = mysite.DisambiguationCategory ??
+                    throw new InvalidOperationException("Error while loading!".T());
+                options = "&orcategory=" + MediaWikiSite.Encode(category.Replace(' ', '_'));
+            }
 
             return filters + "&orlimit=" + count_p + "&ordir=" + (direction == "auto" ? "older" : direction) + options;
         }

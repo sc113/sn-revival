@@ -53,8 +53,9 @@ namespace sweepnet
         private ToolStrip viewTools;
         private ToolStripButton themeToggle;
         private ToolStrip diffViewButtons;
-        private ProgressBadge reviewedCount;
-        private ProgressBadge viewedCount;
+        private ToolbarBadge reviewedCount;
+        private ToolbarBadge viewedCount;
+        private string PatrolUnavailableHint => T("You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki.");
         private ToolStripLabel actionStatus;
         private Label feedStatus;
         private LinkLabel feedContinue;
@@ -398,6 +399,7 @@ namespace sweepnet
                 next_article_button, cancel_button, reject_button, thankButton]);
             thankButton.Click += async (_, _) => await ThankSelectedRevisionAsync();
             pages_tool_panel.CanOverflow = false;
+            pages_tool_panel.ShowItemToolTips = true;
             pages_tool_panel.Padding = new Padding(4, 0, 4, 0);
 
             viewTools = new ToolStrip
@@ -421,6 +423,7 @@ namespace sweepnet
             viewTools.DpiChangedAfterParent += (_, _) => FitViewToolbar();
             revs_tool_panel.Items.Clear();
             revs_tool_panel.Items.AddRange([p_back, p_review, p_next, p_gmc]);
+            revs_tool_panel.ShowItemToolTips = true;
             revs_tool_panel.Visible = false;
 
             ConfigureMainMenu();
@@ -474,16 +477,18 @@ namespace sweepnet
                     OpenUrl("https://ru.wikipedia.org/wiki/Служебная:Свежие_правки?days=30&limit=500&tagfilter=" + MediaWikiSite.EditTag)));
             }
             information.DropDownItems.Add(new ToolStripMenuItem(T("Patrol log"), null, (_, _) =>
-                OpenUrl("https://ru.wikipedia.org/wiki/Служебная:Журналы?type=review")));
+                OpenUrl(aw.mysite.PatrolLogUrl)));
             information.DropDownItems.Add(new ToolStripSeparator());
             information.DropDownItems.Add(new ToolStripMenuItem(T("About"), null, (_, _) => DoOpenAboutForm()));
 
             actionStatus = new ToolStripLabel { Alignment = ToolStripItemAlignment.Right, Margin = new Padding(8, 1, 0, 1) };
-            var readOnly = new ToolStripLabel(T("Read-only · no patrol rights"))
+            var readOnly = new ToolbarBadge(() => DesktopTheme.Warning)
             {
+                Text = T("Read-only · no patrol rights"),
                 Alignment = ToolStripItemAlignment.Right,
-                ToolTipText = T("You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki."),
+                ToolTipText = PatrolUnavailableHint,
                 Available = !aw.mysite.HasReviewRight,
+                Padding = new Padding(9, 1, 9, 1),
                 Margin = new Padding(8, 1, 4, 1)
             };
             main_menu.Items.AddRange([application, information, readOnly, actionStatus]);
@@ -569,7 +574,9 @@ namespace sweepnet
             diff_browser.SetDiffView((DiffView)current);
         }
 
-        private static ProgressBadge CreateProgressBadge(bool reviewed) => new(reviewed)
+        private static ToolbarBadge CreateProgressBadge(bool reviewed) => new(
+            () => reviewed ? DesktopTheme.Success : DesktopTheme.Accent,
+            () => reviewed && DesktopTheme.IsDark ? Color.FromArgb(23, 44, 41) : DesktopTheme.Surface)
         {
             Alignment = ToolStripItemAlignment.Right, Overflow = ToolStripItemOverflow.Never,
             Padding = new Padding(9, 1, 9, 1), Margin = new Padding(3, 1, reviewed ? 2 : 8, 1)
@@ -598,7 +605,7 @@ namespace sweepnet
             int lookupWidth = viewTools.LogicalToDeviceUnits(DesktopTheme.ToolbarButtonSize.Height);
             int overhead = viewTools.Padding.Horizontal + 8 + buttons.Sum(button => button.Margin.Horizontal) +
                 viewTools.Items.OfType<ToolStripSeparator>().Sum(CommandWidth) +
-                viewTools.Items.OfType<ProgressBadge>().Where(badge => badge.Available).Sum(CommandWidth) +
+                viewTools.Items.OfType<ToolbarBadge>().Where(badge => badge.Available).Sum(CommandWidth) +
                 displayButtons.Length * displaySize.Width + lookupWidth + CommandWidth(openPageCaption);
             int available = viewTools.ClientSize.Width - overhead;
             bool showCaptions = available >= commandCount * normalWidth +
@@ -1085,7 +1092,7 @@ namespace sweepnet
                                 de.Initialize(current_diff.pieces, current_diff.element, diff_browser);
                                 diff_browser.DocumentText = current_diff.data;
                             }
-                            diff_button.Enabled = current_revision.page.ComparisonBase is { } baseline &&
+                            diff_button.Enabled = current_revision.ComparisonBase is { } baseline &&
                                 baseline.revid != current_revision.page.curr?.revid;
 
                         }
@@ -1194,7 +1201,7 @@ namespace sweepnet
             }
 
             SweepNetPage page = current_revision.page;
-            return (page.ComparisonBase?.revid ?? -1, page.curr?.revid ?? 0);
+            return (current_revision.ComparisonBase?.revid ?? -1, page.curr?.revid ?? 0);
         }
 
         private void SetEnable(bool value)
@@ -1202,7 +1209,7 @@ namespace sweepnet
             activated = value;
 
             bool canChange = value && aw.mysite.HasReviewRight;
-            review_button.Enabled = canChange && !reviewInProgress;
+            UpdateReviewButton();
             reject_button.Enabled = edit_page_button.Enabled =
                 cancel_button.Enabled = edit_inside_wikipedia.Enabled = canChange;
             button_show_stable_version_in_browser.Enabled = value;
@@ -1499,7 +1506,7 @@ namespace sweepnet
 
             back_article_button.Text = T("Back");
             next_article_button.Text = T("Skip") + " (" + AllHotKeys.list["next"].name + ")";
-            review_button.Text = T("Review") + " (" + AllHotKeys.list["review"].name + ")";
+            UpdateReviewButton();
             reject_button.Text = T("Revert changes") + " (" + AllHotKeys.list["revert"].name + ")";
             show_user_info_button.Text = T("Show information about the editors") + " (" + AllHotKeys.list["authors"].name + ")";
 
@@ -1508,6 +1515,7 @@ namespace sweepnet
             p_next.Text = T("Newer revision");
             p_gmc.Text = T("Group consecutive edits by author");
             p_review.Text = T("Review the selected changes");
+            p_review.ToolTipText = aw.mysite.HasReviewRight ? p_review.Text : PatrolUnavailableHint;
             feedHints = new ToolTip(components);
             AddHint(feedHints, feedSettings, "Stream configuration");
             AddHint(feedHints, reload, "Refresh feed");
@@ -1580,8 +1588,9 @@ namespace sweepnet
             review_button.Checked = !checking && current_revision?.reviewed == true;
             review_button.Enabled = activated && aw.mysite.HasReviewRight && !reviewInProgress && !checking;
             string action = T(review_button.Checked ? "Unreview" : "Review");
-            review_button.Text = review_button.ToolTipText = checking ? T("Checking the saved revision…")
+            review_button.Text = checking ? T("Checking the saved revision…")
                 : action + " (" + AllHotKeys.list["review"].name + ")";
+            review_button.ToolTipText = aw.mysite.HasReviewRight ? review_button.Text : PatrolUnavailableHint;
         }
 
         public async void DoReviewArticle(bool s)
@@ -1634,7 +1643,7 @@ namespace sweepnet
         {
             if (!de.CanLeave())
                 return;
-            using var configuration = new StreamConf(aw.mysite.IsRussianWikipedia, aw, guideStart: ShowStartHint && !running);
+            using var configuration = new StreamConf(aw.mysite.DisambiguationCategory != null, aw, guideStart: ShowStartHint && !running);
             if (configuration.ShowDialog(this) == DialogResult.OK && de.CanLeave())
             {
                 Stop_Work();
@@ -1764,8 +1773,8 @@ namespace sweepnet
         public void DoOpenDiff()
         {
             if (current_revision == null) { return; }
-            var baseline = current_revision.page.ComparisonBase;
-            if (baseline == null)
+            var baseline = current_revision.ComparisonBase;
+            if (baseline == null || baseline.revid == current_revision.curr_id)
                 return;
             OpenUrl(domain + aw.mysite.ScriptPath + "index.php?action=historysubmit&diff=" +
                 current_revision.curr_id + "&oldid=" + baseline.revid);
@@ -1837,7 +1846,7 @@ namespace sweepnet
                 .Where(revision => revision.revid >= start && revision.revid <= end)
                 .All(revision => revision.flagged);
             p_review.Text = p_review.Checked ? T("Unreview the selected changes") : T("Review the selected changes");
-            p_review.ToolTipText = p_review.Text;
+            p_review.ToolTipText = aw.mysite.HasReviewRight ? p_review.Text : PatrolUnavailableHint;
         }
 
         private static RevisionNode PreviousRevision(RevisionNode revision)

@@ -491,7 +491,7 @@
   <phrase><orig>Start at a random point among the pending edits.</orig><new>Начнёт со случайной позиции в списке непроверенных правок.</new></phrase>
   <phrase><orig>Show only pending pages on your watchlist.</orig><new>Покажет только страницы из вашего списка наблюдения, которые ждут перепроверки.</new></phrase>
   <phrase><orig>Show only pending pages in the specified category.</orig><new>Покажет только страницы указанной категории, которые ждут перепроверки.</new></phrase>
-  <phrase><orig>Show pending disambiguation pages from the alphabetical category.</orig><new>Покажет страницы, которые ждут перепроверки, из категории «Страницы значений по алфавиту».</new></phrase>
+  <phrase><orig>Show pending disambiguation pages from this wiki's category.</orig><new>Страницы значений из местной категории с правками, ожидающими перепроверки.</new></phrase>
   <phrase><orig>Show pages where the first unreviewed edit added exactly one template, category or file without other changes.</orig><new>Покажет страницы, где первая непроверенная правка добавила ровно один шаблон, категорию или файл без других изменений.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Страницы значений</new></phrase>
   <phrase><orig>Page details</orig><new>Сведения о странице</new></phrase>
@@ -610,7 +610,7 @@
   <phrase><orig>One replacement counts as one character.</orig><new>Одна замена считается за один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Выберите хотя бы один критерий технической правки.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>
-  <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Стабилизированные страницы с непроверенными правками из списка русской Википедии.</new></phrase>
+  <phrase><orig>Show stabilized pages with pending edits in this wiki.</orig><new>Стабилизированные страницы этого раздела Вики с непроверенными правками.</new></phrase>
   <phrase><orig>Could not load the stabilization list.</orig><new>Не удалось загрузить список стабилизированных страниц.</new></phrase>
   <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Ручные отметки за последние {0} дней. Загрузка до {1:N0} записей журнала или {2} секунд.</new></phrase>
   <phrase><orig>Partial ranking for {0} days · {1:N0} log entries</orig><new>Частичный результат за {0} дн. · {1:N0} записей</new></phrase>

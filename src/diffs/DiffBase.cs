@@ -31,7 +31,7 @@ namespace sweepnet
 
         public static DiffTemporaryResult _GetDiff(CoreOperations aw, Element el)
         {
-            var baseline = el.page.ComparisonBase;
+            var baseline = el.ComparisonBase;
             return baseline == null ? __GetDiff(aw, el.page.curr, null, el)
                 : __GetDiff(aw, baseline, el.page.curr, el);
         }
@@ -97,7 +97,7 @@ namespace sweepnet
             {
                 SweepNetPage page = el.page;
                 if (page.list.Count == 0) { return ""; }
-                var baseline = page.ComparisonBase;
+                var baseline = el.ComparisonBase;
                 string data = aw.mysite.Render(page.curr.revid);
 
                 String diffrez = "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">" + PreviewBase(aw) + Properties.Resources.view_css_style+"</head><body>";
@@ -152,10 +152,11 @@ namespace sweepnet
         private static string PageSummary(SweepNetPage page, long first, long last, int sizeDelta, bool fullText = false)
         {
             string authors = Tools.GetColoredListOfUsers(page.Site, page.GetHashtableofcontributors(first, last));
-            var result = SummaryHeading(page.title, sizeDelta);
+            var result = SummaryHeading(page.title, sizeDelta, isDelta: !fullText);
             if (fullText && page.stable == null)
                 result.Append("<div class=\"sweep-summary-mode\">")
-                    .Append(HttpUtility.HtmlEncode("Wikitext of the first revision".T())).Append("</div>");
+                    .Append(HttpUtility.HtmlEncode((page.list.Count == 1 ? "Wikitext of the first revision" : "Revision text").T()))
+                    .Append("</div>");
             result.Append("<div>").Append(string.Format("Edits — {0} · Editors — {1}".T(),
                     page.GeCountOfEdits(first, last), authors)).Append("</div>");
 

@@ -28,6 +28,17 @@ namespace sweepnet
 
         public string SiteRoot { get { return apiUrl.GetLeftPart(UriPartial.Authority); } }
         internal bool IsRussianWikipedia => apiUrl.IdnHost == "ru.wikipedia.org";
+        internal bool IsUkrainianWikipedia => apiUrl.IdnHost == "uk.wikipedia.org";
+        internal string PatrolLogUrl => PageUrl("Special:Log") + "&type=review";
+        // Q9700479 links these maintenance categories. German Wikipedia uses its local category.
+        internal string DisambiguationCategory => apiUrl.IdnHost switch
+        {
+            "ru.wikipedia.org" => "Страницы значений по алфавиту",
+            "uk.wikipedia.org" => "Усі сторінки неоднозначності",
+            "en.wikipedia.org" => "All disambiguation pages",
+            "de.wikipedia.org" => "Begriffsklärung",
+            _ => null
+        };
         internal bool HasReviewRight { get; set; }
         internal string AccountName { get; private set; }
         public string ScriptPath { get { return new Uri(apiUrl, ".").AbsolutePath; } }

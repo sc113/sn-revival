@@ -79,6 +79,7 @@ namespace sweepnet
         public bool skipped = false, error = false;
         internal bool OpenedManually;
         internal bool UnreviewedOnly;
+        internal WikiRevision ComparisonBase => UnreviewedOnly ? page?.stable : page?.ComparisonBase;
         internal bool RetainAfterEditOrReview;
         internal (long Stable, long Current)? TechnicalMatch;
 
@@ -137,7 +138,7 @@ namespace sweepnet
             if (OpenedManually || RetainAfterEditOrReview)
                 return;
 
-            if ((TechnicalMatch is { } match && match != (stable_id, curr_id)) ||
+            if ((UnreviewedOnly && stable_id > 0) || (TechnicalMatch is { } match && match != (stable_id, curr_id)) ||
                 !StreamConfig.PendingRevisions.Includes(page.unflagged_count))
             {
                 delete_me = skip_me = true;
@@ -150,7 +151,7 @@ namespace sweepnet
             if (reviewed) { delete_me = true; skip_me = true; return; }
 
             if (stable_id < 1 && !StreamConfig.IsArticlesEnabled()) { delete_me = true; return; }
-            if (stable_id > 0 && (UnreviewedOnly || !StreamConfig.IsDiffsEnabled())) { delete_me = true; return; }
+            if (stable_id > 0 && !StreamConfig.IsDiffsEnabled()) { delete_me = true; return; }
         }
 
         public void MakeRevisions()

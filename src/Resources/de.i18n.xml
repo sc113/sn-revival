@@ -449,7 +449,7 @@
   <phrase><orig>Start at a random point among the pending edits.</orig><new>Beginne an einer zufälligen Stelle unter den ungesichteten Änderungen.</new></phrase>
   <phrase><orig>Show only pending pages on your watchlist.</orig><new>Nur Seiten der Beobachtungsliste mit offenen Änderungen anzeigen.</new></phrase>
   <phrase><orig>Show only pending pages in the specified category.</orig><new>Nur Seiten der angegebenen Kategorie mit offenen Änderungen anzeigen.</new></phrase>
-  <phrase><orig>Show pending disambiguation pages from the alphabetical category.</orig><new>Begriffsklärungsseiten aus der alphabetischen Kategorie mit offenen Änderungen anzeigen.</new></phrase>
+  <phrase><orig>Show pending disambiguation pages from this wiki's category.</orig><new>Begriffsklärungsseiten aus der Kategorie dieses Wikis mit Änderungen, die auf Sichtung warten.</new></phrase>
   <phrase><orig>Show pages where the first unreviewed edit added exactly one template, category or file without other changes.</orig><new>Zeigt Seiten, deren erste ungesichtete Bearbeitung nur eine Vorlage, Kategorie oder Datei hinzugefügt hat.</new></phrase>
   <phrase><orig>Disambiguation pages</orig><new>Begriffsklärungsseiten</new></phrase>
   <phrase><orig>Page details</orig><new>Seitendetails</new></phrase>
@@ -568,7 +568,7 @@
   <phrase><orig>One replacement counts as one character.</orig><new>Das Ersetzen eines Zeichens zählt als eine Änderung.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Wähle mindestens ein technisches Kriterium aus.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Seiten mit Sichtungsschutz</new></phrase>
-  <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Seiten mit Sichtungsschutz und offenen Änderungen aus der Liste der russischsprachigen Wikipedia anzeigen.</new></phrase>
+  <phrase><orig>Show stabilized pages with pending edits in this wiki.</orig><new>Seiten mit Sichtungsschutz und offenen Änderungen in diesem Wiki.</new></phrase>
   <phrase><orig>Could not load the stabilization list.</orig><new>Die Liste der Seiten mit Sichtungsschutz konnte nicht geladen werden.</new></phrase>
   <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Aktuelle manuelle Sichtungen der letzten {0} Tage. Lädt bis zu {1:N0} Logbucheinträge oder höchstens {2} Sekunden lang.</new></phrase>
   <phrase><orig>Partial ranking for {0} days · {1:N0} log entries</orig><new>Teilergebnis für {0} Tage · {1:N0} Logbucheinträge</new></phrase>

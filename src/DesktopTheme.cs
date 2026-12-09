@@ -107,7 +107,7 @@ namespace sweepnet
         }
     }
 
-    internal sealed class ProgressBadge(bool reviewed) : ToolStripLabel
+    internal sealed class ToolbarBadge(Func<Color> accentColor, Func<Color> surfaceColor = null) : ToolStripLabel
     {
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -124,9 +124,9 @@ namespace sweepnet
             if (bounds.Width < 2 || bounds.Height < 2)
                 return;
 
-            Color accent = reviewed ? DesktopTheme.Success : DesktopTheme.Accent;
+            Color accent = accentColor();
             bool dark = DesktopTheme.IsDark;
-            Color surface = reviewed && dark ? Color.FromArgb(23, 44, 41) : DesktopTheme.Surface;
+            Color surface = surfaceColor?.Invoke() ?? DesktopTheme.Surface;
             using var fill = new LinearGradientBrush(bounds,
                 DesktopTheme.Mix(surface, accent, dark ? .24f : .08f),
                 DesktopTheme.Mix(surface, accent, dark ? .13f : .15f), LinearGradientMode.Vertical);
