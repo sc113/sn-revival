@@ -1,0 +1,601 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dictionary>
+  <entry><name>LANGUAGE_0</name><value>Deutsche Sprache</value></entry>
+  <entry><name>LANGUAGE_1</name><value>Deutsch</value></entry>
+  <entry><name>LANGUAGE_2</name><value>Deutsche Sprache</value></entry>
+  <entry><name>LANGUAGE_3</name><value>Deutsch</value></entry>
+  <entry><name>ROLLBACK_SUMMARY</name><value>Version {0} wiederhergestellt</value></entry>
+  <phrase><orig>Save</orig><new>Speichern</new></phrase>
+  <phrase><orig>Close</orig><new>Schließen</new></phrase>
+  <phrase><orig>Warning</orig><new>Warnung</new></phrase>
+  <phrase><orig>Error</orig><new>Fehler</new></phrase>
+  <phrase><orig>Result</orig><new>Ergebnis</new></phrase>
+  <phrase><orig>Version</orig><new>Version</new></phrase>
+  <phrase><orig>Options</orig><new>Einstellungen</new></phrase>
+  <phrase><orig>Hot Keys</orig><new>Tastenkürzel</new></phrase>
+  <phrase><orig>Check updates</orig><new>Nach Updates suchen</new></phrase>
+  <phrase><orig>About</orig><new>Über Sweep-Net</new></phrase>
+  <phrase><orig>Articles</orig><new>Artikel</new></phrase>
+  <phrase><orig>Revs:    </orig><new>Versionen:</new></phrase>
+  <phrase><orig>Stream configuration</orig><new>Feed-Einstellungen</new></phrase>
+  <phrase><orig>Back</orig><new>Zurück</new></phrase>
+  <phrase><orig>Skip</orig><new>Überspringen</new></phrase>
+  <phrase><orig>Review</orig><new>Sichten</new></phrase>
+  <phrase><orig>Unreview</orig><new>Sichtung aufheben</new></phrase>
+  <phrase><orig>Revert changes</orig><new>Änderungen zurücksetzen</new></phrase>
+  <phrase><orig>Cancel (with custom summary)</orig><new>Mit eigener Begründung rückgängig machen</new></phrase>
+  <phrase><orig>Show information about the editors</orig><new>Informationen zu Bearbeitern anzeigen</new></phrase>
+  <phrase><orig>Edit page</orig><new>Seite bearbeiten</new></phrase>
+  <phrase><orig>Show source code (difference)</orig><new>Quelltextvergleich anzeigen</new></phrase>
+  <phrase><orig>Show parsed page</orig><new>Seitenvorschau anzeigen</new></phrase>
+  <phrase><orig>Pass stable version to your browser</orig><new>Gesichtete Version im Browser öffnen</new></phrase>
+  <phrase><orig>Pass current version to your browser</orig><new>Aktuelle Version im Browser öffnen</new></phrase>
+  <phrase><orig>Pass the difference page to your browser</orig><new>Versionsvergleich im Browser öffnen</new></phrase>
+  <phrase><orig>Open this page's history in your browser</orig><new>Versionsgeschichte im Browser öffnen</new></phrase>
+  <phrase><orig>Edit this page in your browser</orig><new>Seite im Browser bearbeiten</new></phrase>
+  <phrase><orig>Restart the stream</orig><new>Feed neu starten</new></phrase>
+  <phrase><orig>To the previous difference</orig><new>Zum vorherigen Vergleich</new></phrase>
+  <phrase><orig>To the following difference</orig><new>Zum nächsten Vergleich</new></phrase>
+  <phrase><orig>Take grouping into account</orig><new>Gruppierung berücksichtigen</new></phrase>
+  <phrase><orig>Enable pro mode</orig><new>Erweiterten Modus einschalten</new></phrase>
+  <phrase><orig>Disable pro mode</orig><new>Erweiterten Modus ausschalten</new></phrase>
+  <phrase><orig>Source text</orig><new>Quelltext</new></phrase>
+  <phrase><orig>Parsed revision</orig><new>Vorschau der Version</new></phrase>
+  <phrase><orig>Restore this revision and review it</orig><new>Diese Version wiederherstellen und sichten</new></phrase>
+  <phrase><orig>Unreview the selected changes</orig><new>Sichtung der ausgewählten Änderungen aufheben</new></phrase>
+  <phrase><orig>Review the selected changes</orig><new>Ausgewählte Änderungen sichten</new></phrase>
+  <phrase><orig>You can't step back!</orig><new>Zurückspringen ist nicht möglich.</new></phrase>
+  <phrase><orig>You can't step forward!</orig><new>Weiterspringen ist nicht möglich.</new></phrase>
+  <phrase><orig>You dont have an 'editor' flag!</orig><new>Dein Konto hat kein Sichterrecht.</new></phrase>
+  <phrase><orig>Updating..</orig><new>Wird aktualisiert …</new></phrase>
+  <phrase><orig>Wrong login or password!</orig><new>Benutzername oder Passwort ist falsch.</new></phrase>
+  <phrase><orig>Updated</orig><new>Aktualisiert</new></phrase>
+  <phrase><orig>No data</orig><new>Keine Daten</new></phrase>
+  <phrase><orig>An error occured whlie updating the list! Restart it.</orig><new>Beim Aktualisieren der Liste ist ein Fehler aufgetreten. Starte den Feed neu.</new></phrase>
+  <phrase><orig>We've run out of available articles! It is time to change the stream settings.</orig><new>Es sind keine weiteren Artikel verfügbar. Ändere die Feed-Einstellungen.</new></phrase>
+  <phrase><orig>The list is not yet completely fetched! Wait</orig><new>Die Liste wird noch geladen. Bitte warte.</new></phrase>
+  <phrase><orig>We've run out of available data! Wait for a while and restart the stream.</orig><new>Es sind keine weiteren Daten verfügbar. Warte etwas und starte den Feed neu.</new></phrase>
+  <phrase><orig>The changes have been reverted.</orig><new>Die Änderungen wurden zurückgesetzt.</new></phrase>
+  <phrase><orig>Page: {0};      Changes: {1} bytes</orig><new>Seite: {0} · Änderung: {1} Bytes</new></phrase>
+  <phrase><orig>Unreviewed</orig><new>Ungesichtet</new></phrase>
+  <phrase><orig>Due to an exception the "{0}" page has not been reviewed. Dou you want to open it in a web browser?</orig><new>Die Seite „{0}“ konnte nicht gesichtet werden. Möchtest du sie im Browser öffnen?</new></phrase>
+  <phrase><orig>Do you really want to restore that revision as current?</orig><new>Diese Version als aktuelle Version wiederherstellen?</new></phrase>
+  <phrase><orig>Error. Check, may be the pending changes have been made only by anonymous editors.</orig><new>Ein Fehler ist aufgetreten. Prüfe, ob die ungesichteten Änderungen nur von anonymen Bearbeitern stammen.</new></phrase>
+  <phrase><orig>Review the changes: </orig><new>Änderungen sichten:</new></phrase>
+  <phrase><orig>Switch to the next page: </orig><new>Zur nächsten Seite wechseln:</new></phrase>
+  <phrase><orig>Rollback the changes: </orig><new>Änderungen zurücksetzen:</new></phrase>
+  <phrase><orig>Scroll: </orig><new>Scrollen:</new></phrase>
+  <phrase><orig>Fetch information about the editors: </orig><new>Informationen zu Bearbeitern laden:</new></phrase>
+  <phrase><orig>Undo the edit</orig><new>Bearbeitung rückgängig machen</new></phrase>
+  <phrase><orig>No earlier revision to restore.</orig><new>Es gibt keine frühere Version zum Wiederherstellen.</new></phrase>
+  <phrase><orig>Undid revision {0} by {1}:</orig><new>Version {0} von {1} rückgängig gemacht:</new></phrase>
+  <phrase><orig>Optional reason</orig><new>Optionale Begründung</new></phrase>
+  <phrase><orig>Editor</orig><new>Bearbeitungsfenster</new></phrase>
+  <phrase><orig>Wikitext</orig><new>Wikitext</new></phrase>
+  <phrase><orig>Minor edit</orig><new>Kleine Änderung</new></phrase>
+  <phrase><orig>Line</orig><new>Zeile</new></phrase>
+  <phrase><orig>Go</orig><new>Springen</new></phrase>
+  <phrase><orig>Minor?</orig><new>Kleine Änderung?</new></phrase>
+  <phrase><orig>Review it</orig><new>Sichten</new></phrase>
+  <phrase><orig>It must be a number!</orig><new>Gib eine Zahl ein.</new></phrase>
+  <phrase><orig>Out of limits!</orig><new>Der Wert liegt außerhalb des zulässigen Bereichs.</new></phrase>
+  <phrase><orig>Error while loading!</orig><new>Fehler beim Laden.</new></phrase>
+  <phrase><orig>Summary is longer than it should be!</orig><new>Die Zusammenfassung ist zu lang.</new></phrase>
+  <phrase><orig>You are not supposed to clear the text!</orig><new>Der Text darf nicht leer sein.</new></phrase>
+  <phrase><orig>Error occured while applying the changes: </orig><new>Fehler beim Übernehmen der Änderungen:</new></phrase>
+  <phrase><orig>List of projects</orig><new>Projektliste</new></phrase>
+  <phrase><orig>Remove the entry</orig><new>Ausgewählten Eintrag entfernen</new></phrase>
+  <phrase><orig>Project name</orig><new>Projektname</new></phrase>
+  <phrase><orig>Wiki address</orig><new>Wiki-Adresse</new></phrase>
+  <phrase><orig>Add project</orig><new>Projekt hinzufügen</new></phrase>
+  <phrase><orig>Remove</orig><new>Entfernen</new></phrase>
+  <phrase><orig>Enter both a name and a wiki address.</orig><new>Gib den Projektnamen und die Wiki-Adresse ein.</new></phrase>
+  <phrase><orig>There must be no duplicated names!</orig><new>Projektnamen müssen eindeutig sein.</new></phrase>
+  <phrase><orig>Do you really want to remove this entry?</orig><new>Diesen Eintrag wirklich entfernen?</new></phrase>
+  <phrase><orig>Enter your login and password</orig><new>Gib Benutzername und Passwort ein</new></phrase>
+  <phrase><orig>Authorization</orig><new>Anmeldung</new></phrase>
+  <phrase><orig>Language</orig><new>Sprache</new></phrase>
+  <phrase><orig>Remember password</orig><new>Passwort speichern</new></phrase>
+  <phrase><orig>Authorize</orig><new>Anmelden</new></phrase>
+  <phrase><orig>Choose project!</orig><new>Wähle ein Projekt aus.</new></phrase>
+  <phrase><orig>Check your login and password!</orig><new>Überprüfe Benutzername und Passwort.</new></phrase>
+  <phrase><orig>Settings</orig><new>Einstellungen</new></phrase>
+  <phrase><orig>Common</orig><new>Allgemein</new></phrase>
+  <phrase><orig>Detailed</orig><new>Erweitert</new></phrase>
+  <phrase><orig>Review summary (optional)</orig><new>Sichtungszusammenfassung (optional)</new></phrase>
+  <phrase><orig>Rejection summary ({0} is the revision number)</orig><new>Begründung beim Zurücksetzen ({0} ist die Versionsnummer)</new></phrase>
+  <phrase><orig>Pro mode</orig><new>Erweiterter Modus</new></phrase>
+  <phrase><orig>Default</orig><new>Standardwerte</new></phrase>
+  <phrase><orig>Updates</orig><new>Updates</new></phrase>
+  <phrase><orig>Real-time changes</orig><new>Letzte Änderungen</new></phrase>
+  <phrase><orig>Pages</orig><new>Seiten</new></phrase>
+  <phrase><orig>Check updates every launch</orig><new>Beim Start nach Updates suchen</new></phrase>
+  <phrase><orig>Grant the ability to check the existence of pages</orig><new>Überprüfen, ob Seiten existieren</new></phrase>
+  <phrase><orig>Authomatically scroll page to the first difference</orig><new>Automatisch zur ersten Änderung scrollen</new></phrase>
+  <phrase><orig>Control the state of </orig><new>Letzte Änderungen verfolgen</new></phrase>
+  <phrase><orig>recent edits</orig><new>Letzte Änderungen</new></phrase>
+  <phrase><orig>Diff style</orig><new>Darstellung des Versionsvergleichs</new></phrase>
+  <phrase><orig>New///Old</orig><new>Neu///Alt</new></phrase>
+  <phrase><orig>Reviewing</orig><new>Sichtung</new></phrase>
+  <phrase><orig>Buffers</orig><new>Zwischenspeicher</new></phrase>
+  <phrase><orig>Skip articles with no difference between current and stable versions</orig><new>Artikel ohne Unterschied zwischen aktueller und gesichteter Version überspringen</new></phrase>
+  <phrase><orig>Apply only to this project</orig><new>Nur für dieses Projekt</new></phrase>
+  <phrase><orig>Custom review summary (leave empty if you want to use the default one)</orig><new>Eigene Sichtungszusammenfassung (leer lassen für den Standardtext)</new></phrase>
+  <phrase><orig>Custom reject summary (similarly; {0} stands for the revision number)</orig><new>Eigene Begründung beim Zurücksetzen ({0} steht für die Versionsnummer)</new></phrase>
+  <phrase><orig>Preload data for</orig><new>Daten vorab laden für</new></phrase>
+  <phrase><orig>In real-time changes mode preload for</orig><new>Im Modus „Letzte Änderungen“ vorab laden für</new></phrase>
+  <phrase><orig>Preload differences for</orig><new>Vergleiche vorab laden für</new></phrase>
+  <phrase><orig>articles</orig><new>Artikel</new></phrase>
+  <phrase><orig>Revision list</orig><new>Versionsliste</new></phrase>
+  <phrase><orig>Delay between choosing revisions and displaying difference</orig><new>Wartezeit zwischen Versionsauswahl und Vergleich</new></phrase>
+  <phrase><orig>(ms, 1s = 1000ms)</orig><new>(ms, 1 s = 1000 ms)</new></phrase>
+  <phrase><orig>Check the preloading data buffer size!</orig><new>Prüfe die Größe des Datenpuffers.</new></phrase>
+  <phrase><orig>Check the size of real-time changes buffer!</orig><new>Prüfe die Puffergröße für letzte Änderungen.</new></phrase>
+  <phrase><orig>Check the size of diffs buffer!</orig><new>Prüfe die Puffergröße für Vergleiche.</new></phrase>
+  <phrase><orig>Check the recent changes number!</orig><new>Prüfe die Anzahl der letzten Änderungen.</new></phrase>
+  <phrase><orig>Your custom summary is too long!</orig><new>Die eigene Zusammenfassung ist zu lang.</new></phrase>
+  <phrase><orig>Check the delay length number!</orig><new>Prüfe den Wert der Wartezeit.</new></phrase>
+  <phrase><orig>Authomatically switch to the pro mode when needed</orig><new>Bei Bedarf automatisch in den erweiterten Modus wechseln</new></phrase>
+  <phrase><orig>Namespaces</orig><new>Namensräume</new></phrase>
+  <phrase><orig>Page types</orig><new>Seitentypen</new></phrase>
+  <phrase><orig>Maximum diff size</orig><new>Maximale Größe der Änderung</new></phrase>
+  <phrase><orig>(bytes; 0 - unlimited)</orig><new>(Bytes, 0 bedeutet unbegrenzt)</new></phrase>
+  <phrase><orig>Work with</orig><new>Auswahl</new></phrase>
+  <phrase><orig>Direction</orig><new>Richtung</new></phrase>
+  <phrase><orig>Main///File///Template///Category</orig><new>Hauptnamensraum///Datei///Vorlage///Kategorie</new></phrase>
+  <phrase><orig>Articles///Redirects</orig><new>Artikel///Weiterleitungen</new></phrase>
+  <phrase><orig>Pages///Differences</orig><new>Seiten///Unterschiede</new></phrase>
+  <phrase><orig>Older///Newer///Auto</orig><new>Zu älteren///Zu neueren///Automatisch</new></phrase>
+  <phrase><orig>Real-time changes///Pending pages///Unreviewed pages///Data from a list///User's contribution</orig><new>Letzte Änderungen///Zur Nachsichtung///Ungesichtete Seiten///Aus einer Liste///Benutzerbeiträge</new></phrase>
+  <phrase><orig>In this mode you can check real-time changes being made in the chosen wiki project.\r\nYou can configure your stream in the boxes to the right of this text.\r\nSome other options can be found in the settings form.</orig><new>In diesem Modus kannst du die letzten Änderungen im ausgewählten Wiki sichten.\r\nDie Filter findest du rechts.\r\nWeitere Optionen stehen in den Einstellungen.</new></phrase>
+  <phrase><orig>How to choose data</orig><new>Quelle auswählen</new></phrase>
+  <phrase><orig>The most recent changes</orig><new>Neueste Änderungen</new></phrase>
+  <phrase><orig>Starting from a date (UTC)</orig><new>Ab einem Datum (UTC)</new></phrase>
+  <phrase><orig>dd.mm.yyyy (hh:mm:ss)</orig><new>TT.MM.JJJJ (hh:mm:ss)</new></phrase>
+  <phrase><orig>Starting from a random position</orig><new>Ab einer zufälligen Position</new></phrase>
+  <phrase><orig>The oldest changes</orig><new>Älteste Änderungen</new></phrase>
+  <phrase><orig>From your watchlist</orig><new>Aus der Beobachtungsliste</new></phrase>
+  <phrase><orig>Category</orig><new>Kategorie</new></phrase>
+  <phrase><orig>(without the "Category:" prefix)</orig><new>(ohne das Präfix „Kategorie:“)</new></phrase>
+  <phrase><orig>Pending pages are those which were once revieved but since then they have been modificated\r\nand need to be reviewed again.</orig><new>Diese Seiten wurden bereits gesichtet, haben aber neuere ungesichtete Änderungen.\r\nSie müssen erneut gesichtet werden.</new></phrase>
+  <phrase><orig>Alphabetically</orig><new>Alphabetisch</new></phrase>
+  <phrase><orig>Starting from</orig><new>Ab Seite</new></phrase>
+  <phrase><orig>(prefixes are allowed)</orig><new>(Präfixe sind erlaubt)</new></phrase>
+  <phrase><orig>Enter a list of pages you want to work with (page per line).</orig><new>Gib pro Zeile einen Seitentitel ein.</new></phrase>
+  <phrase><orig>(without the "User:" prefix)</orig><new>(ohne das Präfix „Benutzer:“)</new></phrase>
+  <phrase><orig>Full contribution</orig><new>Alle Beiträge</new></phrase>
+  <phrase><orig>Beware that in this mode you would have to deal with ARTICLES from user's contribution!\r\nIt means that you'd probably have to review other changes in those articles as well.</orig><new>Dieser Modus lädt Seiten aus den Beiträgen des Benutzers.\r\nAuf diesen Seiten können auch Änderungen anderer Benutzer offen sein.</new></phrase>
+  <phrase><orig>Choose at least one namespace!</orig><new>Wähle mindestens einen Namensraum aus.</new></phrase>
+  <phrase><orig>Choose at least one page type!</orig><new>Wähle mindestens einen Seitentyp aus.</new></phrase>
+  <phrase><orig>Check the diff size!</orig><new>Prüfe die Größe der Änderung.</new></phrase>
+  <phrase><orig>Choose what you want to work with!</orig><new>Wähle aus, was im Feed angezeigt werden soll.</new></phrase>
+  <phrase><orig>You haven't chosen a mode!</orig><new>Wähle einen Modus aus.</new></phrase>
+  <phrase><orig>Incorrect date!</orig><new>Ungültiges Datum.</new></phrase>
+  <phrase><orig>Incorrect category!</orig><new>Ungültige Kategorie.</new></phrase>
+  <phrase><orig>Incorrect page name!</orig><new>Ungültiger Seitentitel.</new></phrase>
+  <phrase><orig>The list is empty!</orig><new>Die Liste ist leer.</new></phrase>
+  <phrase><orig>Incorrect user!</orig><new>Ungültiger Benutzername.</new></phrase>
+  <phrase><orig>Check the existence</orig><new>Existenz prüfen</new></phrase>
+  <phrase><orig>file "{0}" exists</orig><new>Die Datei „{0}“ existiert.</new></phrase>
+  <phrase><orig>file "{0}" does not exist</orig><new>Die Datei „{0}“ existiert nicht.</new></phrase>
+  <phrase><orig>Check a page or file</orig><new>Seite oder Datei prüfen</new></phrase>
+  <phrase><orig>Page or file name</orig><new>Seiten- oder Dateiname</new></phrase>
+  <phrase><orig>Check</orig><new>Prüfen</new></phrase>
+  <phrase><orig>Example: File:Example.jpg</orig><new>Beispiel: Datei:Beispiel.jpg</new></phrase>
+  <phrase><orig>Cancel</orig><new>Abbrechen</new></phrase>
+  <phrase><orig>page "{0}" exists</orig><new>Die Seite „{0}“ existiert.</new></phrase>
+  <phrase><orig>page "{0}" does not exist</orig><new>Die Seite „{0}“ existiert nicht.</new></phrase>
+  <phrase><orig>{0} edits have been made by: {1}</orig><new>{0} Bearbeitungen von {1}</new></phrase>
+  <phrase><orig>Summary</orig><new>Zusammenfassung</new></phrase>
+  <phrase><orig>Stable revision</orig><new>Gesichtete Version</new></phrase>
+  <phrase><orig>First revision</orig><new>Erste Version</new></phrase>
+  <phrase><orig>No noticeable changes</orig><new>Keine sichtbaren Änderungen</new></phrase>
+  <phrase><orig>These revisions are the same</orig><new>Diese Versionen sind identisch</new></phrase>
+  <phrase><orig>Due to internal errors the application did not manage to apply the changes you've made.</orig><new>Die Änderungen konnten wegen eines internen Fehlers nicht übernommen werden.</new></phrase>
+  <phrase><orig>Enter a summary</orig><new>Bearbeitungszusammenfassung eingeben</new></phrase>
+  <phrase><orig>Minor change?</orig><new>Kleine Änderung?</new></phrase>
+  <phrase><orig>Apply changes</orig><new>Änderungen übernehmen</new></phrase>
+  <phrase><orig>Save all changes</orig><new>Alle Änderungen speichern</new></phrase>
+  <phrase><orig>Edits — {0} · Editors — {1}</orig><new>Bearbeitungen · {0} · Bearbeiter · {1}</new></phrase>
+  <phrase><orig>Switch to dark theme</orig><new>Zum dunklen Design wechseln</new></phrase>
+  <phrase><orig>Switch to light theme</orig><new>Zum hellen Design wechseln</new></phrase>
+  <phrase><orig>Reviewed / viewed pages</orig><new>Gesichtete und angesehene Seiten</new></phrase>
+  <phrase><orig>Reviewed {0}</orig><new>Gesichtet {0}</new></phrase>
+  <phrase><orig>Viewed {0}</orig><new>Angesehen {0}</new></phrase>
+  <phrase><orig>Refreshing the feed…</orig><new>Feed wird aktualisiert …</new></phrase>
+  <phrase><orig>Feed refreshed</orig><new>Feed aktualisiert</new></phrase>
+  <phrase><orig>No pages in the feed</orig><new>Keine Seiten im Feed</new></phrase>
+  <phrase><orig>Connecting to the feed…</orig><new>Feed wird geladen …</new></phrase>
+  <phrase><orig>Auto-refresh every {0} s</orig><new>Automatische Aktualisierung alle {0} s</new></phrase>
+  <phrase><orig>Automatic refresh paused</orig><new>Automatische Aktualisierung pausiert</new></phrase>
+  <phrase><orig>Traffic: sent {0}, received {1}</orig><new>Datenverkehr: gesendet {0}, empfangen {1}</new></phrase>
+  <phrase><orig>Discard draft</orig><new>Entwurf verwerfen</new></phrase>
+  <phrase><orig>Keep this change in the draft</orig><new>Diese Änderung im Entwurf behalten</new></phrase>
+  <phrase><orig>Save only this line to the wiki</orig><new>Nur diese Zeile im Wiki speichern</new></phrase>
+  <phrase><orig>Edit this line</orig><new>Diese Zeile bearbeiten</new></phrase>
+  <phrase><orig>Cancel editing this line</orig><new>Bearbeitung der Zeile abbrechen</new></phrase>
+  <phrase><orig>Wait.. applying changes..</orig><new>Änderungen werden übernommen …</new></phrase>
+  <phrase><orig>The changes have been successfully applied! You can now review the page.</orig><new>Die Änderungen wurden gespeichert. Du kannst die Seite jetzt sichten.</new></phrase>
+  <phrase><orig>Error occured while reviewing "{0}"</orig><new>Fehler beim Sichten der Seite „{0}“</new></phrase>
+  <phrase><orig>An update is available!</orig><new>Ein Update ist verfügbar.</new></phrase>
+  <phrase><orig>The update will be authomatically downloaded and applied.</orig><new>Das Update wird automatisch heruntergeladen und installiert.</new></phrase>
+  <phrase><orig>Enter a valid HTTPS URL for the wiki.</orig><new>Gib eine gültige HTTPS-Adresse für das Wiki ein.</new></phrase>
+  <phrase><orig>MediaWiki API not found. Specify the HTTPS address of api.php.</orig><new>Die MediaWiki-API wurde nicht gefunden. Gib die HTTPS-Adresse von api.php ein.</new></phrase>
+  <phrase><orig>The wiki did not confirm the sign-in.</orig><new>Das Wiki hat die Anmeldung nicht bestätigt.</new></phrase>
+  <phrase><orig>A new version is available. Open the releases page?</orig><new>Eine neue Version ist verfügbar. Möchtest du die Downloadseite öffnen?</new></phrase>
+  <phrase><orig>Sign in to the wiki</orig><new>Im Wiki anmelden</new></phrase>
+  <phrase><orig>Project</orig><new>Projekt</new></phrase>
+  <phrase><orig>Sign-in method</orig><new>Anmeldemethode</new></phrase>
+  <phrase><orig>Wiki username</orig><new>Wiki-Benutzername</new></phrase>
+  <phrase><orig>Bot password name</orig><new>Name des Bot-Passworts</new></phrase>
+  <phrase><orig>For example, Sweep-Net</orig><new>Beispiel: Sweep-Net</new></phrase>
+  <phrase><orig>Password</orig><new>Passwort</new></phrase>
+  <phrase><orig>Sign in</orig><new>Anmelden</new></phrase>
+  <phrase><orig>Wiki account</orig><new>Wiki-Konto</new></phrase>
+  <phrase><orig>Bot password</orig><new>Bot-Passwort</new></phrase>
+  <phrase><orig>Remember bot password</orig><new>Bot-Passwort speichern</new></phrase>
+  <phrase><orig>Create or manage bot passwords</orig><new>Bot-Passwörter erstellen oder verwalten</new></phrase>
+  <phrase><orig>Enter the name you chose on the Bot passwords page and the separate password it generated.</orig><new>Gib den Namen ein, den du für das Bot-Passwort gewählt hast, und das dort erzeugte Passwort.</new></phrase>
+  <phrase><orig>Use your usual wiki username and password. If needed, the wiki will ask for a verification code.</orig><new>Gib deinen üblichen Wiki-Benutzernamen und dein Passwort ein. Bei Bedarf fragt das Wiki nach einem Bestätigungscode.</new></phrase>
+  <phrase><orig>Enter your wiki username, bot password name and bot password.</orig><new>Gib den Wiki-Benutzernamen, den Namen des Bot-Passworts und das Bot-Passwort ein.</new></phrase>
+  <phrase><orig>Enter your usual wiki username and password.</orig><new>Gib deinen üblichen Wiki-Benutzernamen und dein Passwort ein.</new></phrase>
+  <phrase><orig>Connecting to the wiki…</orig><new>Verbindung zum Wiki wird hergestellt …</new></phrase>
+  <phrase><orig>Unable to save local settings</orig><new>Lokale Einstellungen konnten nicht gespeichert werden</new></phrase>
+  <phrase><orig>Sign-in cancelled.</orig><new>Anmeldung abgebrochen.</new></phrase>
+  <phrase><orig>Verification code</orig><new>Bestätigungscode</new></phrase>
+  <phrase><orig>Continue</orig><new>Weiter</new></phrase>
+  <phrase><orig>This sign-in method requires a browser. Try a bot password.</orig><new>Für diese Anmeldung ist ein Browser nötig. Versuche es mit einem Bot-Passwort.</new></phrase>
+  <phrase><orig>This verification method is unavailable. Try a bot password.</orig><new>Diese Bestätigungsmethode ist nicht verfügbar. Versuche es mit einem Bot-Passwort.</new></phrase>
+  <phrase><orig>Enter the verification code from your authenticator app.</orig><new>Gib den Bestätigungscode aus deiner Authenticator-App ein.</new></phrase>
+  <phrase><orig>Enter the verification code requested by the wiki.</orig><new>Gib den vom Wiki angeforderten Bestätigungscode ein.</new></phrase>
+  <phrase><orig>The wiki did not accept the verification code.</orig><new>Das Wiki hat den Bestätigungscode nicht akzeptiert.</new></phrase>
+  <phrase><orig>Unable to start Microsoft Edge WebView2.</orig><new>Microsoft Edge WebView2 konnte nicht gestartet werden.</new></phrase>
+  <phrase><orig>The page has changed. Reload the diff and try again.</orig><new>Die Seite wurde geändert. Lade den Vergleich neu und versuche es erneut.</new></phrase>
+  <phrase><orig>Recent edits</orig><new>Letzte Änderungen</new></phrase>
+  <phrase><orig>Pending review</orig><new>Zur Nachsichtung</new></phrase>
+  <phrase><orig>Unreviewed pages</orig><new>Ungesichtete Seiten</new></phrase>
+  <phrase><orig>Page list</orig><new>Seitenliste</new></phrase>
+  <phrase><orig>Contributions</orig><new>Beiträge</new></phrase>
+  <phrase><orig>User's contributions</orig><new>Benutzerbeiträge</new></phrase>
+  <phrase><orig>Follow new edits as they appear. Pause or refresh the feed from the main window.</orig><new>Verfolge neue Bearbeitungen. Im Hauptfenster kannst du den Feed pausieren oder aktualisieren.</new></phrase>
+  <phrase><orig>These pages have a reviewed version and newer changes waiting for review.</orig><new>Diese Seiten haben eine gesichtete Version und neuere ungesichtete Änderungen.</new></phrase>
+  <phrase><orig>These pages have no reviewed version yet.</orig><new>Diese Seiten haben noch keine gesichtete Version.</new></phrase>
+  <phrase><orig>Review pages that the selected user has edited.</orig><new>Sichte Seiten, die der ausgewählte Benutzer bearbeitet hat.</new></phrase>
+  <phrase><orig>Newest first</orig><new>Neueste zuerst</new></phrase>
+  <phrase><orig>Oldest first</orig><new>Älteste zuerst</new></phrase>
+  <phrase><orig>From a category</orig><new>Aus einer Kategorie</new></phrase>
+  <phrase><orig>Source</orig><new>Quelle</new></phrase>
+  <phrase><orig>Date and time (UTC)</orig><new>Datum und Uhrzeit (UTC)</new></phrase>
+  <phrase><orig>Category name</orig><new>Kategoriename</new></phrase>
+  <phrase><orig>Enter the name without the category prefix.</orig><new>Gib den Namen ohne das Präfix „Kategorie:“ ein.</new></phrase>
+  <phrase><orig>Starting from a page</orig><new>Ab einer bestimmten Seite</new></phrase>
+  <phrase><orig>Start of the list</orig><new>Anfang der Liste</new></phrase>
+  <phrase><orig>Page title</orig><new>Seitentitel</new></phrase>
+  <phrase><orig>Open text file</orig><new>Textdatei öffnen</new></phrase>
+  <phrase><orig>Save as text file</orig><new>Als Textdatei speichern</new></phrase>
+  <phrase><orig>Text files (*.txt)|*.txt|All files (*.*)|*.*</orig><new>Textdateien (*.txt)|*.txt|Alle Dateien (*.*)|*.*</new></phrase>
+  <phrase><orig>Enter the name without the user prefix.</orig><new>Gib den Namen ohne das Präfix „Benutzer:“ ein.</new></phrase>
+  <phrase><orig>Period</orig><new>Zeitraum</new></phrase>
+  <phrase><orig>Filters</orig><new>Filter</new></phrase>
+  <phrase><orig>Main namespace</orig><new>Hauptnamensraum</new></phrase>
+  <phrase><orig>Files</orig><new>Dateien</new></phrase>
+  <phrase><orig>Templates</orig><new>Vorlagen</new></phrase>
+  <phrase><orig>Categories</orig><new>Kategorien</new></phrase>
+  <phrase><orig>Regular pages</orig><new>Normale Seiten</new></phrase>
+  <phrase><orig>Maximum diff size (bytes)</orig><new>Maximale Größe der Änderung (Bytes)</new></phrase>
+  <phrase><orig>Pending revisions</orig><new>Ungesichtete Versionen</new></phrase>
+  <phrase><orig>Minimum</orig><new>Minimum</new></phrase>
+  <phrase><orig>Maximum</orig><new>Maximum</new></phrase>
+  <phrase><orig>Enter a non-negative number of pending revisions.</orig><new>Gib eine nicht negative Anzahl ungesichteter Versionen ein.</new></phrase>
+  <phrase><orig>The maximum must be at least the minimum.</orig><new>Das Maximum muss mindestens so groß sein wie das Minimum.</new></phrase>
+  <phrase><orig>0 means no limit.</orig><new>0 bedeutet unbegrenzt.</new></phrase>
+  <phrase><orig>0 means no limit for that bound.</orig><new>Bei 0 gilt für diesen Wert keine Grenze.</new></phrase>
+  <phrase><orig>Waiting for the wiki to return pages…</orig><new>Warte auf Seiten vom Wiki …</new></phrase>
+  <phrase><orig>Checking this batch: {0:N0} pages…</orig><new>Dieser Stapel wird geprüft: {0:N0} Seiten …</new></phrase>
+  <phrase><orig>Pages checked: {0:N0}</orig><new>Geprüfte Seiten: {0:N0}</new></phrase>
+  <phrase><orig>No matches in this part</orig><new>Keine Treffer in diesem Abschnitt</new></phrase>
+  <phrase><orig>Search finished · no more matches</orig><new>Suche abgeschlossen · keine weiteren Treffer</new></phrase>
+  <phrase><orig>Continue searching</orig><new>Suche fortsetzen</new></phrase>
+  <phrase><orig>There are more pages to check. Continue from the current position or change the filters.</orig><new>Es gibt weitere Seiten zu prüfen. Setze die Suche fort oder ändere die Filter.</new></phrase>
+  <phrase><orig>Show in the feed</orig><new>Im Feed anzeigen</new></phrase>
+  <phrase><orig>Changes to reviewed pages</orig><new>Änderungen an gesichteten Seiten</new></phrase>
+  <phrase><orig>Older</orig><new>Zu älteren</new></phrase>
+  <phrase><orig>Newer</orig><new>Zu neueren</new></phrase>
+  <phrase><orig>Auto</orig><new>Automatisch</new></phrase>
+  <phrase><orig>Start feed</orig><new>Feed starten</new></phrase>
+  <phrase><orig>Resume feed</orig><new>Feed fortsetzen</new></phrase>
+  <phrase><orig>Pause feed</orig><new>Feed pausieren</new></phrase>
+  <phrase><orig>Refresh feed</orig><new>Feed aktualisieren</new></phrase>
+  <phrase><orig>The wiki took too long to load the feed. Restart the feed to try again.</orig><new>Das Wiki hat zu lange gebraucht. Starte den Feed neu.</new></phrase>
+  <phrase><orig>Feed paused · restart to retry</orig><new>Feed pausiert · zum Wiederholen neu starten</new></phrase>
+  <phrase><orig>Wiki timed out · retry the feed</orig><new>Zeitüberschreitung beim Wiki · erneut versuchen</new></phrase>
+  <phrase><orig>Retry loading the feed</orig><new>Feed erneut laden</new></phrase>
+  <phrase><orig>Toggle page list</orig><new>Seitenliste ein- oder ausblenden</new></phrase>
+  <phrase><orig>Desktop tool for reviewing edits in MediaWiki (FlaggedRevs).</orig><new>Desktopprogramm zum Sichten von Bearbeitungen in MediaWiki (FlaggedRevs).</new></phrase>
+  <phrase><orig>Source code on GitHub</orig><new>Quellcode auf GitHub</new></phrase>
+  <phrase><orig>GPL-3.0 or later</orig><new>GPL-3.0 oder neuer</new></phrase>
+  <phrase><orig>Original author — Haffman</orig><new>Original — Haffman</new></phrase>
+  <phrase><orig>Redesign — Solidest</orig><new>Überarbeitung — Solidest</new></phrase>
+  <phrase><orig>Wikitext of the first revision</orig><new>Wikitext der ersten Version</new></phrase>
+  <phrase><orig>Temporary account</orig><new>Temporäres Konto</new></phrase>
+  <phrase><orig>File uploader</orig><new>Datei-Hochlader</new></phrase>
+  <phrase><orig>Fresh</orig><new>Aktuell</new></phrase>
+  <phrase><orig>Re-review</orig><new>Nachsichtung</new></phrase>
+  <phrase><orig>Never reviewed</orig><new>Ungesichtet</new></phrase>
+  <phrase><orig>List</orig><new>Liste</new></phrase>
+  <phrase><orig>Redirects</orig><new>Weiterleitungen</new></phrase>
+  <phrase><orig>Stay signed in</orig><new>Angemeldet bleiben</new></phrase>
+  <phrase><orig>Restoring your session…</orig><new>Sitzung wird wiederhergestellt …</new></phrase>
+  <phrase><orig>Your session has expired. Sign in again.</orig><new>Deine Sitzung ist abgelaufen. Melde dich erneut an.</new></phrase>
+  <phrase><orig>Change account</orig><new>Konto wechseln</new></phrase>
+  <phrase><orig>Application</orig><new>Programm</new></phrase>
+  <phrase><orig>Information</orig><new>Informationen</new></phrase>
+  <phrase><orig>Sign out of Sweep-Net and switch to another account?</orig><new>Von Sweep-Net abmelden und das Konto wechseln?</new></phrase>
+  <phrase><orig>Check for a new version</orig><new>Nach neuer Version suchen</new></phrase>
+  <phrase><orig>Edits tagged Sweep-Net</orig><new>Bearbeitungen mit Sweep-Net-Markierung</new></phrase>
+  <phrase><orig>Patrol log</orig><new>Sichtungslogbuch</new></phrase>
+  <phrase><orig>Sweep-Net {0} is available.</orig><new>Sweep-Net {0} ist verfügbar.</new></phrase>
+  <phrase><orig>Wikipedia lists Sweep-Net {0}. Your version {1} is newer.</orig><new>Wikipedia nennt Sweep-Net {0}. Deine Version {1} ist neuer.</new></phrase>
+  <phrase><orig>You have the latest version of Sweep-Net ({0}).</orig><new>Du verwendest die neueste Version von Sweep-Net ({0}).</new></phrase>
+  <phrase><orig>Could not check the latest version.</orig><new>Die neueste Version konnte nicht ermittelt werden.</new></phrase>
+  <phrase><orig>The release version is missing from the Wikipedia page.</orig><new>Auf der Wikipedia-Seite fehlt die Versionsnummer.</new></phrase>
+  <phrase><orig>Review tools</orig><new>Sichtungswerkzeuge</new></phrase>
+  <phrase><orig>Overview</orig><new>Übersicht</new></phrase>
+  <phrase><orig>Info</orig><new>Info</new></phrase>
+  <phrase><orig>Open a page for review</orig><new>Seite zum Sichten öffnen</new></phrase>
+  <phrase><orig>Open page</orig><new>Seite öffnen</new></phrase>
+  <phrase><orig>Enter a title from the current wiki</orig><new>Gib einen Titel aus dem aktuellen Wiki ein</new></phrase>
+  <phrase><orig>This page has no pending edits.</orig><new>Für diese Seite gibt es keine offenen Änderungen.</new></phrase>
+  <phrase><orig>Last edit: {0}</orig><new>Letzte Bearbeitung: {0}</new></phrase>
+  <phrase><orig>Edit ages</orig><new>Alter der Bearbeitungen</new></phrase>
+  <phrase><orig>Age</orig><new>Alter</new></phrase>
+  <phrase><orig>Size</orig><new>Größe</new></phrase>
+  <phrase><orig>Latest edit size change</orig><new>Größenänderung der letzten Bearbeitung</new></phrase>
+  <phrase><orig>{0} B</orig><new>{0} B</new></phrase>
+  <phrase><orig>&lt;1 min</orig><new>&lt;1 Min.</new></phrase>
+  <phrase><orig>{0} min</orig><new>{0} Min.</new></phrase>
+  <phrase><orig>{0} h</orig><new>{0} Std.</new></phrase>
+  <phrase><orig>{0} d</orig><new>{0} T.</new></phrase>
+  <phrase><orig>Show diffs</orig><new>Versionsvergleich anzeigen</new></phrase>
+  <phrase><orig>Preview page</orig><new>Seitenvorschau</new></phrase>
+  <phrase><orig>In browser</orig><new>Im Browser</new></phrase>
+  <phrase><orig>Feed tools</orig><new>Feed-Werkzeuge</new></phrase>
+  <phrase><orig>Pages in the feed</orig><new>Seiten im Feed</new></phrase>
+  <phrase><orig>Revisions</orig><new>Versionen</new></phrase>
+  <phrase><orig>Reviewed in this feed</orig><new>In diesem Feed gesichtet</new></phrase>
+  <phrase><orig>Changes reverted</orig><new>Änderungen zurückgesetzt</new></phrase>
+  <phrase><orig>No reviewed revision</orig><new>Keine gesichtete Version</new></phrase>
+  <phrase><orig>Waiting for review</orig><new>Wartet auf Sichtung</new></phrase>
+  <phrase><orig>Open in the viewer</orig><new>Im Vergleich geöffnet</new></phrase>
+  <phrase><orig>Previously opened in this feed</orig><new>In diesem Feed bereits angesehen</new></phrase>
+  <phrase><orig>Diff not loaded yet</orig><new>Vergleich noch nicht geladen</new></phrase>
+  <phrase><orig>Action</orig><new>Aktion</new></phrase>
+  <phrase><orig>Key</orig><new>Taste</new></phrase>
+  <phrase><orig>Next page</orig><new>Nächste Seite</new></phrase>
+  <phrase><orig>Scroll the diff</orig><new>Versionsvergleich scrollen</new></phrase>
+  <phrase><orig>Spacebar</orig><new>Leertaste</new></phrase>
+  <phrase><orig>{0} bytes</orig><new>{0} Bytes</new></phrase>
+  <phrase><orig>Size change</orig><new>Größenänderung</new></phrase>
+  <phrase><orig>Revision size</orig><new>Größe der Version</new></phrase>
+  <phrase><orig>Current revision</orig><new>Aktuelle Version</new></phrase>
+  <phrase><orig>Revision</orig><new>Version</new></phrase>
+  <phrase><orig>Earlier revision</orig><new>Ältere Version</new></phrase>
+  <phrase><orig>Later revision</orig><new>Neuere Version</new></phrase>
+  <phrase><orig>Check the page. Ctrl+click to open it in your browser.</orig><new>Seite prüfen. Strg+Klick öffnet sie im Browser.</new></phrase>
+  <phrase><orig>Show page revisions</orig><new>Seitenversionen anzeigen</new></phrase>
+  <phrase><orig>Edit summaries</orig><new>Bearbeitungszusammenfassungen</new></phrase>
+  <phrase><orig>Click to see an edit. Ctrl+click to compare two revisions.</orig><new>Klick zeigt die Bearbeitung. Strg+Klick vergleicht zwei Versionen.</new></phrase>
+  <phrase><orig>Older revision</orig><new>Ältere Version</new></phrase>
+  <phrase><orig>Newer revision</orig><new>Neuere Version</new></phrase>
+  <phrase><orig>Group consecutive edits by author</orig><new>Aufeinanderfolgende Bearbeitungen desselben Autors gruppieren</new></phrase>
+  <phrase><orig>Back to comparison</orig><new>Zurück zum Vergleich</new></phrase>
+  <phrase><orig>Revision text</orig><new>Quelltext der Version</new></phrase>
+  <phrase><orig>Revision preview</orig><new>Vorschau der Version</new></phrase>
+  <phrase><orig>Revision comparison</orig><new>Versionsvergleich</new></phrase>
+  <phrase><orig>Loading revision…</orig><new>Version wird geladen …</new></phrase>
+  <phrase><orig>Hidden author</orig><new>Verborgener Autor</new></phrase>
+  <phrase><orig>{0} · {1} edits</orig><new>{0} · {1} Bearbeitungen</new></phrase>
+  <phrase><orig>Reviewed</orig><new>Gesichtet</new></phrase>
+  <phrase><orig>Not reviewed</orig><new>Ungesichtet</new></phrase>
+  <phrase><orig>Selected revision</orig><new>Ausgewählte Version</new></phrase>
+  <phrase><orig>Before</orig><new>Vorher</new></phrase>
+  <phrase><orig>After</orig><new>Nachher</new></phrase>
+  <phrase><orig>Hide page revisions</orig><new>Seitenversionen ausblenden</new></phrase>
+  <phrase><orig>Choose a page from the list or wait for the feed.</orig><new>Wähle eine Seite aus der Liste oder warte auf den Feed.</new></phrase>
+  <phrase><orig>This page is no longer in the feed.</orig><new>Diese Seite ist nicht mehr im Feed.</new></phrase>
+  <phrase><orig>Could not load editor details.</orig><new>Informationen zu Bearbeitern konnten nicht geladen werden.</new></phrase>
+  <phrase><orig>No registered editors to display.</orig><new>Keine registrierten Bearbeiter vorhanden.</new></phrase>
+  <phrase><orig>Editor details</orig><new>Informationen zu Bearbeitern</new></phrase>
+  <phrase><orig>User</orig><new>Benutzer</new></phrase>
+  <phrase><orig>Edit count</orig><new>Bearbeitungen</new></phrase>
+  <phrase><orig>Registered</orig><new>Registriert</new></phrase>
+  <phrase><orig>User groups</orig><new>Benutzergruppen</new></phrase>
+  <phrase><orig>Other groups</orig><new>Weitere Gruppen</new></phrase>
+  <phrase><orig>Engineer</orig><new>Technischer Administrator</new></phrase>
+  <phrase><orig>Interface administrator</orig><new>Oberflächenadministrator</new></phrase>
+  <phrase><orig>Block status</orig><new>Sperrstatus</new></phrase>
+  <phrase><orig>Blocked</orig><new>Gesperrt</new></phrase>
+  <phrase><orig>Clear of blocks</orig><new>Nicht gesperrt</new></phrase>
+  <phrase><orig>Administrator</orig><new>Administrator</new></phrase>
+  <phrase><orig>Patroller</orig><new>Sichter</new></phrase>
+  <phrase><orig>Autopatrolled</orig><new>Passiver Sichter</new></phrase>
+  <phrase><orig>Bot</orig><new>Bot</new></phrase>
+  <phrase><orig>Bureaucrat</orig><new>Bürokrat</new></phrase>
+  <phrase><orig>Rollbacker</orig><new>Zurücksetzer</new></phrase>
+  <phrase><orig>Confirmed</orig><new>Bestätigter Benutzer</new></phrase>
+  <phrase><orig>Registered user</orig><new>Registrierter Benutzer</new></phrase>
+  <phrase><orig>Language and project</orig><new>Sprache und Projekt</new></phrase>
+  <phrase><orig>Display</orig><new>Darstellung</new></phrase>
+  <phrase><orig>Colored</orig><new>Farbig</new></phrase>
+  <phrase><orig>Wikipedia style</orig><new>Wikipedia-Stil</new></phrase>
+  <phrase><orig>Inline</orig><new>Einspaltig</new></phrase>
+  <phrase><orig>Choose a page from the list on the right to review its changes.</orig><new>Wähle rechts eine Seite aus, um ihre Änderungen zu prüfen.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. You can also open a specific page from the Overview toolbar.</orig><new>Wähle in den Feed-Einstellungen aus, was du sichten möchtest. Du kannst auch in der Werkzeugleiste eine Seite nach Titel öffnen.</new></phrase>
+  <phrase><orig>Created: {0}</orig><new>Erstellt: {0}</new></phrase>
+  <phrase><orig>Creator: {0}</orig><new>Erstellt von: {0}</new></phrase>
+  <phrase><orig>Order</orig><new>Reihenfolge</new></phrase>
+  <phrase><orig>From a date</orig><new>Ab einem Datum</new></phrase>
+  <phrase><orig>Random position</orig><new>Zufällige Position</new></phrase>
+  <phrase><orig>Page selection</orig><new>Seitenauswahl</new></phrase>
+  <phrase><orig>Pending edit criteria</orig><new>Kriterien für ungesichtete Bearbeitungen</new></phrase>
+  <phrase><orig>Only adds a template, category or file</orig><new>Fügt nur eine Vorlage, Kategorie oder Datei hinzu</new></phrase>
+  <phrase><orig>Could not reuse your Wikipedia session.</orig><new>Die Wikipedia-Sitzung konnte nicht übernommen werden.</new></phrase>
+  <phrase><orig>Sign in to the selected wiki to continue.</orig><new>Melde dich im ausgewählten Wiki an, um fortzufahren.</new></phrase>
+  <phrase><orig>Read-only · no patrol rights</orig><new>Lesemodus · kein Sichterrecht</new></phrase>
+  <phrase><orig>You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki.</orig><new>Feed und Vergleiche sind verfügbar. Sichten, Bearbeiten und Rückgängigmachen sind in diesem Wiki deaktiviert.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the shortest time.</orig><new>Beginne mit den Seiten, die am kürzesten auf Sichtung warten.</new></phrase>
+  <phrase><orig>Start with the pages that have been waiting for review the longest time.</orig><new>Beginne mit den Seiten, die am längsten auf Sichtung warten.</new></phrase>
+  <phrase><orig>Start at the specified date and time in UTC.</orig><new>Beginne am angegebenen Datum und zur angegebenen Uhrzeit (UTC).</new></phrase>
+  <phrase><orig>Start at a random point among the pending edits.</orig><new>Beginne an einer zufälligen Stelle unter den ungesichteten Änderungen.</new></phrase>
+  <phrase><orig>Show only pending pages on your watchlist.</orig><new>Nur Seiten der Beobachtungsliste mit offenen Änderungen anzeigen.</new></phrase>
+  <phrase><orig>Show only pending pages in the specified category.</orig><new>Nur Seiten der angegebenen Kategorie mit offenen Änderungen anzeigen.</new></phrase>
+  <phrase><orig>Show pending disambiguation pages from the alphabetical category.</orig><new>Begriffsklärungsseiten aus der alphabetischen Kategorie mit offenen Änderungen anzeigen.</new></phrase>
+  <phrase><orig>Show pages where the first unreviewed edit added exactly one template, category or file without other changes.</orig><new>Zeigt Seiten, deren erste ungesichtete Bearbeitung nur eine Vorlage, Kategorie oder Datei hinzugefügt hat.</new></phrase>
+  <phrase><orig>Disambiguation pages</orig><new>Begriffsklärungsseiten</new></phrase>
+  <phrase><orig>Page details</orig><new>Seitendetails</new></phrase>
+  <phrase><orig>File details</orig><new>Dateidetails</new></phrase>
+  <phrase><orig>Patrol</orig><new>Sichten</new></phrase>
+  <phrase><orig>Open in browser</orig><new>Im Browser öffnen</new></phrase>
+  <phrase><orig>Status</orig><new>Status</new></phrase>
+  <phrase><orig>Exists</orig><new>Vorhanden</new></phrase>
+  <phrase><orig>Not found</orig><new>Nicht gefunden</new></phrase>
+  <phrase><orig>Creation date</orig><new>Erstellungsdatum</new></phrase>
+  <phrase><orig>First revision author</orig><new>Autor der ersten Version</new></phrase>
+  <phrase><orig>Exit</orig><new>Beenden</new></phrase>
+  <phrase><orig>Wiki connection</orig><new>Wiki-Verbindung</new></phrase>
+  <phrase><orig>Interface settings</orig><new>Oberfläche</new></phrase>
+  <phrase><orig>Start the feed from the beginning</orig><new>Feed von vorn starten</new></phrase>
+  <phrase><orig>Use a bare username or a prefix such as User: or u:.</orig><new>Verwende den Benutzernamen oder ein Präfix wie Benutzer:, User: oder u:.</new></phrase>
+  <phrase><orig>Remember this username</orig><new>Benutzernamen merken</new></phrase>
+  <phrase><orig>Remove {0} from saved usernames</orig><new>„{0}“ aus den gespeicherten Benutzern entfernen</new></phrase>
+  <phrase><orig>Active editors without autopatrol</orig><new>Aktive Bearbeiter ohne automatische Sichtung</new></phrase>
+  <phrase><orig>24 hours</orig><new>24 Stunden</new></phrase>
+  <phrase><orig>7 days</orig><new>7 Tage</new></phrase>
+  <phrase><orig>30 days</orig><new>30 Tage</new></phrase>
+  <phrase><orig>Authors of edits I reviewed</orig><new>Autoren meiner gesichteten Bearbeitungen</new></phrase>
+  <phrase><orig>Cancel loading</orig><new>Laden abbrechen</new></phrase>
+  <phrase><orig>My patrol activity</orig><new>Meine Sichtungen</new></phrase>
+  <phrase><orig>Count current manual patrol marks by your account, grouped by the revision author.</orig><new>Zählt die aktuellen manuellen Sichtungen deines Kontos nach Autor der Bearbeitung.</new></phrase>
+  <phrase><orig>Rank registered editors by recent edits. The wiki may take time to return the full period.</orig><new>Zeigt registrierte Bearbeiter nach Anzahl neuer Bearbeitungen. Je nach Zeitraum kann das Laden dauern.</new></phrase>
+  <phrase><orig>Loading editor ranking…</orig><new>Rangliste der Bearbeiter wird geladen …</new></phrase>
+  <phrase><orig>Entries read: {0:N0}</orig><new>Gelesene Einträge: {0:N0}</new></phrase>
+  <phrase><orig>Loading cancelled.</orig><new>Laden abgebrochen.</new></phrase>
+  <phrase><orig>Could not load the editor ranking.</orig><new>Die Rangliste konnte nicht geladen werden.</new></phrase>
+  <phrase><orig>No editors found.</orig><new>Keine Bearbeiter gefunden.</new></phrase>
+  <phrase><orig>Wikilinks</orig><new>Wiki-Links</new></phrase>
+  <phrase><orig>internal links</orig><new>interne Links</new></phrase>
+  <phrase><orig>Layout</orig><new>Formatierung</new></phrase>
+  <phrase><orig>formatting</orig><new>Formatierung angepasst</new></phrase>
+  <phrase><orig>Style</orig><new>Stil</new></phrase>
+  <phrase><orig>style</orig><new>Stil angepasst</new></phrase>
+  <phrase><orig>Spelling</orig><new>Rechtschreibung</new></phrase>
+  <phrase><orig>spelling</orig><new>Rechtschreibung korrigiert</new></phrase>
+  <phrase><orig>Punctuation</orig><new>Zeichensetzung</new></phrase>
+  <phrase><orig>punctuation</orig><new>Zeichensetzung korrigiert</new></phrase>
+  <phrase><orig>Grammar</orig><new>Grammatik</new></phrase>
+  <phrase><orig>grammar</orig><new>Grammatik korrigiert</new></phrase>
+  <phrase><orig>Typos</orig><new>Tippfehler</new></phrase>
+  <phrase><orig>corrected typos</orig><new>Tippfehler korrigiert</new></phrase>
+  <phrase><orig>categories</orig><new>Kategorien angepasst</new></phrase>
+  <phrase><orig>Images</orig><new>Bilder</new></phrase>
+  <phrase><orig>illustrations</orig><new>Bilder ergänzt</new></phrase>
+  <phrase><orig>Sources</orig><new>Belege</new></phrase>
+  <phrase><orig>sources</orig><new>Belege ergänzt</new></phrase>
+  <phrase><orig>Citation needed</orig><new>Beleg fehlt</new></phrase>
+  <phrase><orig>requested a source</orig><new>Beleg angefragt</new></phrase>
+  <phrase><orig>External links</orig><new>Weblinks</new></phrase>
+  <phrase><orig>external links</orig><new>Weblinks angepasst</new></phrase>
+  <phrase><orig>Additions</orig><new>Ergänzung</new></phrase>
+  <phrase><orig>additional information</orig><new>Informationen ergänzt</new></phrase>
+  <phrase><orig>Clarification</orig><new>Präzisierung</new></phrase>
+  <phrase><orig>clarification</orig><new>Angaben präzisiert</new></phrase>
+  <phrase><orig>Corrections</orig><new>Korrekturen</new></phrase>
+  <phrase><orig>corrected inaccuracies</orig><new>Ungenauigkeiten korrigiert</new></phrase>
+  <phrase><orig>Update</orig><new>Aktualisierung</new></phrase>
+  <phrase><orig>updated information</orig><new>Informationen aktualisiert</new></phrase>
+  <phrase><orig>Terminology</orig><new>Terminologie</new></phrase>
+  <phrase><orig>terminology</orig><new>Terminologie angepasst</new></phrase>
+  <phrase><orig>Copyedit</orig><new>Sprachliche Überarbeitung</new></phrase>
+  <phrase><orig>copyediting</orig><new>sprachlich überarbeitet</new></phrase>
+  <phrase><orig>Vandalism</orig><new>Vandalismus</new></phrase>
+  <phrase><orig>vandalism</orig><new>Vandalismus rückgängig gemacht</new></phrase>
+  <phrase><orig>No source</orig><new>Ohne Belege</new></phrase>
+  <phrase><orig>changes without sources</orig><new>Änderungen ohne Belege</new></phrase>
+  <phrase><orig>Deletion</orig><new>Entfernung</new></phrase>
+  <phrase><orig>unexplained removal of content</orig><new>Unbegründete Entfernung von Inhalten</new></phrase>
+  <phrase><orig>Incorrect</orig><new>Fehlerhaft</new></phrase>
+  <phrase><orig>factually incorrect changes</orig><new>Sachlich falsche Änderungen</new></phrase>
+  <phrase><orig>Advertising</orig><new>Werbung</new></phrase>
+  <phrase><orig>removed promotional material</orig><new>Werbung entfernt</new></phrase>
+  <phrase><orig>Spam</orig><new>Spam</new></phrase>
+  <phrase><orig>removed spam</orig><new>Spam entfernt</new></phrase>
+  <phrase><orig>Neutrality</orig><new>Neutralität</new></phrase>
+  <phrase><orig>neutrality concerns</orig><new>Neutralität fraglich</new></phrase>
+  <phrase><orig>Unconstructive</orig><new>Unkonstruktiv</new></phrase>
+  <phrase><orig>unconstructive changes</orig><new>Unkonstruktive Änderungen</new></phrase>
+  <phrase><orig>Duplicate</orig><new>Doppelt</new></phrase>
+  <phrase><orig>duplicate content</orig><new>Doppelte Inhalte</new></phrase>
+  <phrase><orig>Broken markup</orig><new>Formatierungsfehler</new></phrase>
+  <phrase><orig>the edit broke the markup</orig><new>Wikicode beschädigt</new></phrase>
+  <phrase><orig>Lost sources</orig><new>Entfernte Belege</new></phrase>
+  <phrase><orig>restored removed sources</orig><new>Entfernte Belege wiederhergestellt</new></phrase>
+  <phrase><orig>Talk page</orig><new>Diskussionsseite</new></phrase>
+  <phrase><orig>please discuss on the talk page</orig><new>Bitte auf der Diskussionsseite besprechen</new></phrase>
+  <phrase><orig>Quick summaries</orig><new>Schnelle Bearbeitungskommentare</new></phrase>
+  <phrase><orig>WikiProject article</orig><new>WikiProjekt-Artikel</new></phrase>
+  <phrase><orig>WikiProject</orig><new>WikiProjekt</new></phrase>
+  <phrase><orig>Show pending articles of the chosen Russian Wikipedia project.</orig><new>Seiten des gewählten Projekts der russischsprachigen Wikipedia mit offenen Änderungen anzeigen.</new></phrase>
+  <phrase><orig>Loading WikiProjects…</orig><new>WikiProjekte werden geladen …</new></phrase>
+  <phrase><orig>No WikiProjects with article categories were found.</orig><new>Keine WikiProjekte mit Artikelkategorien gefunden.</new></phrase>
+  <phrase><orig>Could not load WikiProjects.</orig><new>Die WikiProjekte konnten nicht geladen werden.</new></phrase>
+  <phrase><orig>Choose a WikiProject!</orig><new>Wähle ein WikiProjekt aus.</new></phrase>
+  <phrase><orig>Other namespaces</orig><new>Weitere Namensräume</new></phrase>
+  <phrase><orig>Minor technical edit</orig><new>Kleine technische Änderung</new></phrase>
+  <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Jede ungesichtete Bearbeitung muss innerhalb des Limits zu mindestens einem der gewählten Kriterien passen.</new></phrase>
+  <phrase><orig>Configure minor technical edits</orig><new>Kleine technische Änderungen konfigurieren</new></phrase>
+  <phrase><orig>Addition of one template</orig><new>Eine Vorlage hinzugefügt</new></phrase>
+  <phrase><orig>Addition of one category</orig><new>Eine Kategorie hinzugefügt</new></phrase>
+  <phrase><orig>Addition of one file</orig><new>Eine Datei hinzugefügt</new></phrase>
+  <phrase><orig>Wikilinks with unchanged visible text</orig><new>Wiki-Links mit unverändertem Anzeigetext</new></phrase>
+  <phrase><orig>Punctuation changes</orig><new>Änderungen der Zeichensetzung</new></phrase>
+  <phrase><orig>Other symbol changes</orig><new>Änderungen anderer Zeichen</new></phrase>
+  <phrase><orig>Maximum changed characters per edit</orig><new>Maximale Zahl geänderter Zeichen pro Bearbeitung</new></phrase>
+  <phrase><orig>Maximum pending edits</orig><new>Maximale Zahl ungesichteter Bearbeitungen</new></phrase>
+  <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Dieser Stapel: {0:N0} von bis zu {1:N0}</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Gelesen: {0:N0} · {1:0.#} / 24 Std.</new></phrase>
+  <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Gelesen: {0:N0} · {1:0.#} / {2} T.</new></phrase>
+  <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Die Mindestzahl ungesichteter Versionen übersteigt das Limit für technische Änderungen.</new></phrase>
+  <phrase><orig>One replacement counts as one character.</orig><new>Das Ersetzen eines Zeichens zählt als eine Änderung.</new></phrase>
+  <phrase><orig>Choose at least one technical criterion.</orig><new>Wähle mindestens ein technisches Kriterium aus.</new></phrase>
+  <phrase><orig>Stabilized pages</orig><new>Seiten mit Sichtungsschutz</new></phrase>
+  <phrase><orig>Show stabilized pages with pending edits from the Russian Wikipedia list.</orig><new>Seiten mit Sichtungsschutz und offenen Änderungen aus der Liste der russischsprachigen Wikipedia anzeigen.</new></phrase>
+  <phrase><orig>Could not load the stabilization list.</orig><new>Die Liste der Seiten mit Sichtungsschutz konnte nicht geladen werden.</new></phrase>
+  <phrase><orig>Current manual patrol marks from the last {0} days. Loads up to {1:N0} log entries or {2} seconds.</orig><new>Aktuelle manuelle Sichtungen der letzten {0} Tage. Lädt bis zu {1:N0} Logbucheinträge oder höchstens {2} Sekunden lang.</new></phrase>
+  <phrase><orig>Partial ranking for {0} days · {1:N0} log entries</orig><new>Teilergebnis für {0} Tage · {1:N0} Logbucheinträge</new></phrase>
+  <phrase><orig>Another {0} days</orig><new>Weitere {0} Tage</new></phrase>
+  <phrase><orig>Continue loading</orig><new>Weiterladen</new></phrase>
+  <phrase><orig>Resume the current period.</orig><new>Den aktuellen Zeitraum weiterladen.</new></phrase>
+  <phrase><orig>Add the preceding period to the ranking.</orig><new>Den vorherigen Zeitraum zur Rangliste hinzufügen.</new></phrase>
+  <phrase><orig>Patrols in the last {0} days</orig><new>Sichtungen der letzten {0} Tage</new></phrase>
+  <phrase><orig>This revision has no review mark to remove.</orig><new>Für diese Version gibt es keine Sichtung, die aufgehoben werden kann.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the review change.</orig><new>MediaWiki hat die Änderung der Sichtung nicht bestätigt.</new></phrase>
+  <phrase><orig>The wiki still reports a review mark on this revision.</orig><new>Das Wiki meldet für diese Version weiterhin eine Sichtung.</new></phrase>
+  <phrase><orig>The revision is no longer available.</orig><new>Diese Version ist nicht mehr verfügbar.</new></phrase>
+  <phrase><orig>Could not mark revision {0} as reviewed.</orig><new>Version {0} konnte nicht gesichtet werden.</new></phrase>
+  <phrase><orig>Could not remove the review mark from revision {0}.</orig><new>Die Sichtung für Version {0} konnte nicht aufgehoben werden.</new></phrase>
+  <phrase><orig>Checking the saved revision…</orig><new>Gespeicherte Version wird geprüft …</new></phrase>
+  <phrase><orig>Testing and ideas — Mitte27</orig><new>Tests und Ideen — Mitte27</new></phrase>
+  <phrase><orig>Thank the editor</orig><new>Für die Bearbeitung danken</new></phrase>
+  <phrase><orig>Thank {0} for revision {1}?</orig><new>{0} für die Bearbeitung in Version {1} danken?</new></phrase>
+  <phrase><orig>Thanks sent</orig><new>Dank gesendet</new></phrase>
+  <phrase><orig>Could not send thanks</orig><new>Der Dank konnte nicht gesendet werden</new></phrase>
+  <phrase><orig>The wiki did not confirm the thanks.</orig><new>Das Wiki hat den Dank nicht bestätigt.</new></phrase>
+  <phrase><orig>To choose what to review, open Feed settings. To enter a title, click Open page.</orig><new>In den Feed-Einstellungen wählst du die zu sichtenden Seiten. Über „Seite öffnen“ kannst du direkt einen Titel eingeben.</new></phrase>
+  <phrase><orig>MediaWiki did not return the requested list.</orig><new>MediaWiki hat die angeforderte Liste nicht zurückgegeben.</new></phrase>
+  <phrase><orig>Open a page</orig><new>Seite öffnen</new></phrase>
+  <phrase><orig>MediaWiki did not return a diff.</orig><new>MediaWiki hat keinen Versionsvergleich geliefert.</new></phrase>
+  <phrase><orig>MediaWiki did not return a page preview.</orig><new>MediaWiki hat keine Seitenvorschau geliefert.</new></phrase>
+  <phrase><orig>MediaWiki did not confirm the edit.</orig><new>MediaWiki hat die Bearbeitung nicht bestätigt.</new></phrase>
+  <phrase><orig>MediaWiki did not return a session token.</orig><new>MediaWiki hat kein Sitzungstoken geliefert.</new></phrase>
+  <phrase><orig>Unexpected MediaWiki API response.</orig><new>Unerwartete Antwort der MediaWiki-API.</new></phrase>
+</dictionary>

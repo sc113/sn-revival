@@ -139,6 +139,9 @@
   <data name="en_i18n" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\resources\en.i18n.xml;System.String, mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
   </data>
+  <data name="de_i18n" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\de.i18n.xml;System.String, mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089;utf-8</value>
+  </data>
   <assembly alias="System.Drawing" name="System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" />
   <data name="list_new" type="System.Drawing.Bitmap, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
     <value>

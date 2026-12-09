@@ -45,8 +45,11 @@ namespace sweepnet
                 case "uk":
                     tmp = Properties.Resources.uk_i18n;
                     break;
+                case "de":
+                    tmp = Properties.Resources.ResourceManager.GetString("de_i18n");
+                    break;
             }
-            if (tmp.Equals("")) { return false; }
+            if (string.IsNullOrEmpty(tmp)) { return false; }
 
             XmlDocument xmlDoc = new XmlDocument();
             xmlDoc.LoadXml(tmp);
@@ -95,6 +98,7 @@ namespace sweepnet
             tmp.Add(new Language("ru","Русский","Русский язык","[[ru:Haffman]]"));
             tmp.Add(new Language("en", "English", "English language", "[[ru:Haffman]]"));
             tmp.Add(new Language("uk", "Українська", "Українська мова", "[[ru:Base]]"));
+            tmp.Add(new Language("de", "Deutsch", "Deutsche Sprache", ""));
 
             return tmp.ToArray();
         }
@@ -106,6 +110,7 @@ namespace sweepnet
             {
                 case "uk":
                     return Properties.Resources.ResourceManager.GetObject(name + "_uk_i18n").ToString();
+                case "de":
                 case "en":
                     return Properties.Resources.ResourceManager.GetObject(name + "_en_i18n").ToString();
                 case "ru":
