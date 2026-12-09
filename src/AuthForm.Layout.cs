@@ -39,6 +39,8 @@ namespace sweepnet
             heading.Margin = Padding.Empty;
             heading.BackColor = Color.Transparent;
             heading.TextAlign = ContentAlignment.MiddleLeft;
+            if (!SystemInformation.HighContrast)
+                heading.ForeColor = Color.FromArgb(248, 250, 255);
             identity.Controls.Add(heading, 1, 0);
             identity.Paint += PaintIdentity;
             layout.Controls.Add(identity);
@@ -191,26 +193,39 @@ namespace sweepnet
             var bounds = new Rectangle(0, 0, identity.Width - 1, identity.Height - 1);
             if (bounds.Width < 2 || bounds.Height < 2)
                 return;
-            Color surface = DesktopTheme.Surface;
             bool dark = DesktopTheme.IsDark;
-            Color violet = DesktopTheme.Mix(surface, Color.FromArgb(120, 71, 203), dark ? .24f : .16f);
-            Color rose = DesktopTheme.Mix(surface, Color.FromArgb(209, 99, 150), dark ? .15f : .105f);
-            Color amber = DesktopTheme.Mix(surface, Color.FromArgb(230, 160, 76), dark ? .16f : .13f);
-            using var wash = new LinearGradientBrush(bounds, violet, amber, 16f)
+            Color navy = dark ? Color.FromArgb(29, 42, 84) : Color.FromArgb(19, 39, 78);
+            Color indigo = dark ? Color.FromArgb(63, 53, 117) : Color.FromArgb(48, 45, 114);
+            Color teal = dark ? Color.FromArgb(22, 86, 109) : Color.FromArgb(18, 93, 115);
+            using var wash = new LinearGradientBrush(bounds, navy, teal, 14f)
             {
                 InterpolationColors = new ColorBlend
                 {
-                    Colors = [violet, rose, amber], Positions = [0f, .52f, 1f]
+                    Colors = [navy, indigo, teal], Positions = [0f, .49f, 1f]
                 }
             };
-            using var outline = new Pen(DesktopTheme.Mix(DesktopTheme.Border, violet, .18f));
-            GraphicsState state = e.Graphics.Save();
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             int radius = identity.LogicalToDeviceUnits(12);
-            var corners = new Size(radius, radius);
-            e.Graphics.FillRoundedRectangle(wash, bounds, corners);
-            e.Graphics.DrawRoundedRectangle(outline, bounds, corners);
-            e.Graphics.Restore(state);
+            using var frame = new GraphicsPath();
+            frame.AddRoundedRectangle(bounds, new Size(radius, radius));
+            using var reflection = new GraphicsPath();
+            reflection.AddBezier(bounds.Right * .59f, bounds.Bottom, bounds.Right * .83f, bounds.Bottom,
+                bounds.Right * .73f, bounds.Top, bounds.Right * .94f, bounds.Top);
+            reflection.AddLine(bounds.Right, bounds.Top, bounds.Right, bounds.Bottom);
+            reflection.CloseFigure();
+            using var sheen = new LinearGradientBrush(bounds, Color.Transparent,
+                Color.FromArgb(33, 161, 234, 255), LinearGradientMode.ForwardDiagonal);
+            using var outline = new Pen(Color.FromArgb(dark ? 65 : 35, 185, 210, 255));
+
+            var graphics = e.Graphics;
+            GraphicsState state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.FillPath(wash, frame);
+            GraphicsState reflectionState = graphics.Save();
+            graphics.SetClip(frame, CombineMode.Intersect);
+            graphics.FillPath(sheen, reflection);
+            graphics.Restore(reflectionState);
+            graphics.DrawPath(outline, frame);
+            graphics.Restore(state);
         }
 
         protected override void Dispose(bool disposing)
