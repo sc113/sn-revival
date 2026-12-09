@@ -34,6 +34,7 @@ namespace sweepnet
         private WikiProjectFeed wikiProjectFeed;
         private StabilizedFeed stabilizedFeed;
         private string[] wikiProjects;
+        internal ContributionRankings.PersonalHistory PersonalPatrols { get; } = new();
         private bool feedFinished;
         private volatile bool feedPausedByError;
         private volatile FeedScanProgress feedScan;

@@ -12,7 +12,7 @@ namespace sweepnet
         public override string ToString() => $"{Name} · {Count:N0}";
     }
 
-    internal readonly record struct PersonalRanking(ContributorCount[] Editors, int EntriesRead, int Days, bool Limited);
+    internal sealed record PersonalRanking(ContributorCount[] Editors, int EntriesRead, int Days, bool Limited);
     internal readonly record struct RankingProgress(int Entries, int? EntryLimit = null, TimeSpan Scanned = default, int Days = 0);
 
     internal static class ContributionRankings
@@ -64,6 +64,27 @@ namespace sweepnet
                 progress?.Report(new RankingProgress(read, Scanned: coverage, Days: days));
             }
             return Top(counts);
+        }
+
+        internal sealed class PersonalHistory
+        {
+            private readonly SemaphoreSlim load = new(1);
+            private ReviewHistory history;
+            private volatile PersonalRanking result;
+
+            internal PersonalRanking Result => result;
+
+            internal PersonalRanking ReadMore(MediaWikiSite site, string signedInUser, IProgress<RankingProgress> progress,
+                CancellationToken token)
+            {
+                load.Wait(token);
+                try
+                {
+                    history ??= new ReviewHistory(site.AccountName ?? signedInUser.Split('@')[0], DateTimeOffset.UtcNow);
+                    return result = history.ReadMore(site, progress, token);
+                }
+                finally { load.Release(); }
+            }
         }
 
         internal sealed class ReviewHistory(string reviewer, DateTimeOffset now)

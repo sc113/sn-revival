@@ -1190,6 +1190,17 @@ internal static class Program
         if (failure != null)
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
 
+        using var reopened = new StreamConf(hasDisambiguation: false, connection);
+        Field<TabControl>(reopened, "modes").SelectedIndex = (int)WorkMode.Contribution;
+        PrepareWindow(reopened);
+        var reopenedTab = Field<TabControl>(reopened, "modes").SelectedTab;
+        var reopenedGroup = reopenedTab.Controls[0].Controls.OfType<Panel>().Last().Controls.OfType<TableLayoutPanel>().Single();
+        var restored = reopenedGroup.Controls.OfType<ListBox>().Last();
+        Require(restored.Visible && restored.Items.Count == extraEditors + 1 &&
+            restored.Items[0] is ContributorCount { Count: 3 } &&
+            reopenedGroup.Controls.OfType<FlowLayoutPanel>().Last().Controls.OfType<Label>().Single().Text.Contains("180"),
+            "Reopening feed settings restores the personal ranking and its extended period.");
+
         async Task CheckRankings()
         {
             Rectangle initialBounds = stream.Bounds;

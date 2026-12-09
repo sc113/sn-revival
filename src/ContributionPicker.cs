@@ -19,8 +19,6 @@ namespace sweepnet
         private readonly FlowLayoutPanel chips = new() { Dock = DockStyle.Top, AutoScroll = true, WrapContents = false, Visible = false };
         private readonly List<Button> rankingButtons = new();
         private readonly Dictionary<int, ContributorCount[]> rankings = new();
-        private ContributionRankings.ReviewHistory personalHistory;
-        private PersonalRanking? personalRanking;
         private Button morePatrols;
         private bool arrangingRankings;
         private CancellationTokenSource request;
@@ -140,6 +138,8 @@ namespace sweepnet
             rankingButtons.Add(morePatrols);
             group.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             group.RowCount = 9;
+            if (connection?.PersonalPatrols.Result is { } savedRanking)
+                DisplayPersonal(personal, personalSource, savedRanking);
             viewport.SizeChanged += (_, _) => ResizeTables();
             viewport.VisibleChanged += (_, _) => ResizeTables();
             active.ContentsChanged += ResizeTables;
@@ -215,7 +215,7 @@ namespace sweepnet
         {
             if (request != null)
                 return;
-            if (days == 0 && !extend && personalRanking is { } savedRanking)
+            if (days == 0 && !extend && connection.PersonalPatrols.Result is { } savedRanking)
             {
                 DisplayPersonal(section, source, savedRanking);
                 return;
@@ -245,12 +245,11 @@ namespace sweepnet
             {
                 if (days == 0)
                 {
-                    personalHistory ??= new ContributionRankings.ReviewHistory(
-                        connection.mysite.AccountName ?? connection.SignedInUser.Split('@')[0], DateTimeOffset.UtcNow);
-                    personalRanking = await Task.Run(() => personalHistory.ReadMore(connection.mysite, progress, operation.Token),
+                    var result = await Task.Run(() => connection.PersonalPatrols.ReadMore(connection.mysite,
+                        connection.SignedInUser, progress, operation.Token),
                         operation.Token);
                     if (!IsDisposed)
-                        DisplayPersonal(section, source, personalRanking.Value);
+                        DisplayPersonal(section, source, result);
                 }
                 else
                 {
@@ -279,7 +278,7 @@ namespace sweepnet
                 request = null;
                 if (!IsDisposed)
                 {
-                    if (days == 0 && personalRanking.HasValue)
+                    if (days == 0 && connection.PersonalPatrols.Result != null)
                         morePatrols.Visible = true;
                     section.EndLoading();
                     foreach (Button button in rankingButtons)
