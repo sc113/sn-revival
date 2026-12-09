@@ -1056,6 +1056,8 @@ internal static class Program
         Application.DoEvents();
     }
 
+    private static Rectangle ScreenBounds(Control control) => control.RectangleToScreen(control.ClientRectangle);
+
     private static void RequireEscapeCloses(Form dialog, IWin32Window owner = null, Action beforeEscape = null)
     {
         dialog.Opacity = 0;
@@ -1270,14 +1272,28 @@ internal static class Program
             dpi = auth.DeviceDpi;
             Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.2", "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
+            method.SelectedIndex = 0;
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
                 Field<CheckBox>(auth, "remember").Text == "Запомнить вход", "Remember option and icon on account login");
             Button signIn = Field<Button>(auth, "signIn");
+            var botName = Field<TextBox>(auth, "botName");
+            var project = Field<ComboBox>(auth, "project");
+            var language = Field<ComboBox>(auth, "language");
+            var projects = Field<Button>(auth, "projects");
+            Require(ScreenBounds(project).Top == ScreenBounds(language).Top &&
+                ScreenBounds(project).Top == ScreenBounds(projects).Top && project.Height == projects.Height &&
+                ScreenBounds(project).Right < ScreenBounds(projects).Left && ScreenBounds(projects).Right < ScreenBounds(language).Left,
+                "Project and language share a row with room for the project manager.");
+            int accountHeight = auth.ClientSize.Height;
             foreach (int mode in new[] { 0, 1, 0 })
             {
                 method.SelectedIndex = mode;
                 auth.PerformLayout();
-                Require(signIn.Height <= auth.LogicalToDeviceUnits(44) && signIn.Bottom + signIn.Height / 4 <= auth.ClientSize.Height,
+                bool bot = mode == 1;
+                var button = auth.RectangleToClient(ScreenBounds(signIn));
+                Require(signIn.Height <= auth.LogicalToDeviceUnits(44) &&
+                    button.Bottom + signIn.Height / 4 <= auth.ClientSize.Height &&
+                    botName.Visible == bot && (bot ? auth.ClientSize.Height > accountHeight : auth.ClientSize.Height == accountHeight),
                     $"Sign-in button overflow at {auth.DeviceDpi} DPI, mode {mode}: {signIn.Bounds} / {auth.ClientSize}");
             }
             auth.Close();
@@ -1291,12 +1307,12 @@ internal static class Program
             using var codeDialog = (Form)createCode.Invoke(null, arguments);
             PrepareWindow(codeDialog);
             var code = (TextBox)arguments[1];
-            var prompt = (Label)code.Parent.Controls[0];
+            var prompt = codeDialog.Controls[0].Controls.OfType<Label>().Single();
             var button = (Button)codeDialog.AcceptButton;
             Point buttonEnd = codeDialog.PointToClient(button.PointToScreen(new Point(button.Width, button.Height)));
             Require(prompt.Height >= prompt.GetPreferredSize(new Size(prompt.Width, 0)).Height &&
                 !code.UseSystemPasswordChar && code.PasswordChar == '\0' &&
-                prompt.Bottom < code.Top && code.Bottom < buttonEnd.Y - button.Height &&
+                ScreenBounds(prompt).Bottom < ScreenBounds(code).Top && ScreenBounds(code).Bottom < ScreenBounds(button).Top &&
                 buttonEnd.X < codeDialog.ClientSize.Width && buttonEnd.Y < codeDialog.ClientSize.Height,
                 $"Verification dialog layout failed at {codeDialog.DeviceDpi} DPI in {language}");
             codeDialog.Close();
@@ -1426,7 +1442,7 @@ internal static class Program
             var signIn = Field<Button>(auth, "signIn");
             var remember = Field<CheckBox>(auth, "remember");
             var setEnabled = typeof(AuthForm).GetMethod("SetInputsEnabled", BindingFlags.Instance | BindingFlags.NonPublic);
-            var originalBounds = (passwordLabel.Bounds, password.Bounds, remember.Bounds);
+            var originalBounds = (ScreenBounds(passwordLabel), ScreenBounds(password), ScreenBounds(remember));
             setEnabled.Invoke(auth, [false]);
             Application.DoEvents();
             Require(username.ReadOnly && username.ForeColor == DesktopTheme.Muted && username.BackColor == DesktopTheme.InactiveField &&
@@ -1434,8 +1450,8 @@ internal static class Program
                 !signIn.Enabled && Pixel(signIn, 6, 4) == DesktopTheme.InactiveField &&
                 ContainsInk(signIn, DesktopTheme.Muted) && ContainsInk(remember, DesktopTheme.Muted),
                 "The busy sign-in form keeps its locked fields and buttons readable.");
-            Require(originalBounds == (passwordLabel.Bounds, password.Bounds, remember.Bounds) &&
-                passwordLabel.Bottom <= password.Top && password.Bottom < remember.Top &&
+            Require(originalBounds == (ScreenBounds(passwordLabel), ScreenBounds(password), ScreenBounds(remember)) &&
+                ScreenBounds(passwordLabel).Bottom <= ScreenBounds(password).Top && ScreenBounds(password).Bottom < ScreenBounds(remember).Top &&
                 Pixel(remember, remember.Width - 4, remember.Height / 2) == auth.BackColor,
                 "Restoring a session keeps the password and checkbox rows separate and repaints the checkbox background.");
             setEnabled.Invoke(auth, [true]);
@@ -1507,7 +1523,7 @@ internal static class Program
                     {
                         var header = (FlowLayoutPanel)filter.GetControlFromPosition(0, 0);
                         var info = header.Controls.OfType<Button>().Single();
-                        Require(filter.Controls.Count == 2 && info.Text == "ⓘ" && info.TabStop &&
+                        Require(filter.Controls.Count == 2 && info is DialogInfoButton && info.TabStop &&
                             Field<ToolTip>(stream, "sourceHints").GetToolTip(info) == text.T() &&
                             info.AccessibleDescription == text.T() && header.Right <= filter.ClientSize.Width &&
                             filter.GetControlFromPosition(0, 1).Top >= header.Bottom,

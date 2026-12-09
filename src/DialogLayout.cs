@@ -52,15 +52,34 @@ namespace sweepnet
 
     internal sealed class DialogChoice : ComboBox
     {
-        internal DialogChoice()
+        private readonly bool rounded;
+
+        internal DialogChoice(bool rounded = false)
         {
+            this.rounded = rounded && !SystemInformation.HighContrast;
             DropDownStyle = ComboBoxStyle.DropDownList;
-            if (!DesktopTheme.IsDark || SystemInformation.HighContrast)
+            if ((!DesktopTheme.IsDark && !this.rounded) || SystemInformation.HighContrast)
                 return;
             SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             DrawMode = DrawMode.OwnerDrawFixed;
+            if (this.rounded)
+                ItemHeight = Font.Height + LogicalToDeviceUnits(9);
             BackColor = DesktopTheme.Field;
             ForeColor = DesktopTheme.Text;
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            if (rounded)
+                ItemHeight = Font.Height + LogicalToDeviceUnits(9);
+        }
+
+        protected override void OnDpiChangedAfterParent(EventArgs e)
+        {
+            base.OnDpiChangedAfterParent(e);
+            if (rounded)
+                ItemHeight = Font.Height + LogicalToDeviceUnits(9);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -69,14 +88,21 @@ namespace sweepnet
             Color text = Enabled ? DesktopTheme.Text : DesktopTheme.Muted;
             using var fill = new SolidBrush(Enabled ? DesktopTheme.Field : DesktopTheme.InactiveField);
             using var border = new Pen(Enabled && (Focused || DroppedDown) ? DesktopTheme.Accent : DesktopTheme.Border);
-            e.Graphics.FillRectangle(fill, bounds);
-            e.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
+            if (rounded)
+                DialogLayout.DrawField(e.Graphics, this, fill.Color, border.Color);
+            else
+            {
+                e.Graphics.FillRectangle(fill, bounds);
+                e.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
+            }
             int arrowWidth = LogicalToDeviceUnits(23);
             DrawText(e.Graphics, Text, Rectangle.FromLTRB(bounds.Left, bounds.Top, bounds.Right - arrowWidth, bounds.Bottom), text);
             int x = bounds.Right - arrowWidth / 2;
             int y = bounds.Height / 2;
+            int dx = LogicalToDeviceUnits(4);
+            int dy = LogicalToDeviceUnits(2);
             using var arrow = new Pen(text, 1.25f);
-            e.Graphics.DrawLines(arrow, [new Point(x - 4, y - 2), new Point(x, y + 2), new Point(x + 4, y - 2)]);
+            e.Graphics.DrawLines(arrow, [new Point(x - dx, y - dy), new Point(x, y + dy), new Point(x + dx, y - dy)]);
         }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
@@ -90,12 +116,57 @@ namespace sweepnet
         }
 
         private void DrawText(Graphics graphics, string text, Rectangle bounds, Color color) =>
-            TextRenderer.DrawText(graphics, text, Font, Rectangle.Inflate(bounds, -LogicalToDeviceUnits(5), 0), color,
+            TextRenderer.DrawText(graphics, text, Font, Rectangle.Inflate(bounds, -LogicalToDeviceUnits(rounded ? 8 : 5), 0), color,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
         protected override void OnSelectedIndexChanged(EventArgs e) { base.OnSelectedIndexChanged(e); Invalidate(); }
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    }
+
+    internal sealed class DialogInfoButton : Button
+    {
+        private bool hot;
+
+        internal DialogInfoButton()
+        {
+            Text = "ⓘ";
+            Size = new Size(22, 22);
+            Margin = Padding.Empty;
+            Anchor = AnchorStyles.Left;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast)
+            {
+                base.OnPaint(e);
+                return;
+            }
+
+            e.Graphics.Clear(Parent?.BackColor ?? DesktopTheme.Surface);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            float scale = DeviceDpi / 96f;
+            float x = Width / 2f, y = Height / 2f;
+            bool focused = Focused && ShowFocusCues;
+            if (hot || focused)
+            {
+                using var background = new SolidBrush(DesktopTheme.Hover);
+                e.Graphics.FillEllipse(background, x - 10 * scale, y - 10 * scale, 20 * scale, 20 * scale);
+            }
+            Color ink = hot || focused ? DesktopTheme.Accent : DesktopTheme.Muted;
+            using var line = new Pen(ink, 1.15f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            using var dot = new SolidBrush(ink);
+            e.Graphics.DrawEllipse(line, x - 6 * scale, y - 6 * scale, 12 * scale, 12 * scale);
+            e.Graphics.FillEllipse(dot, x - .8f * scale, y - 3.5f * scale, 1.6f * scale, 1.6f * scale);
+            e.Graphics.DrawLine(line, x, y - .6f * scale, x, y + 3 * scale);
+        }
     }
 
     internal sealed class DialogButton : Button
@@ -158,6 +229,23 @@ namespace sweepnet
 
     internal static class DialogLayout
     {
+        internal static void DrawField(Graphics graphics, Control field, Color fill, Color outline)
+        {
+            if (field.Width < 2 || field.Height < 2)
+                return;
+            using var background = new SolidBrush(field.Parent?.BackColor ?? DesktopTheme.Surface);
+            graphics.FillRectangle(background, field.ClientRectangle);
+            using var brush = new SolidBrush(fill);
+            using var border = new Pen(outline);
+            var bounds = new Rectangle(0, 0, field.Width - 1, field.Height - 1);
+            int radius = field.LogicalToDeviceUnits(7);
+            GraphicsState state = graphics.Save();
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.FillRoundedRectangle(brush, bounds, new Size(radius, radius));
+            graphics.DrawRoundedRectangle(border, bounds, new Size(radius, radius));
+            graphics.Restore(state);
+        }
+
         internal static TableLayoutPanel Column(DockStyle dock)
         {
             var column = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,

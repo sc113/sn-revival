@@ -418,21 +418,13 @@ namespace sweepnet
             var heading = (Label)group.GetControlFromPosition(0, 0);
             group.Controls.Remove(heading);
             heading.Anchor = AnchorStyles.Left;
-            heading.Margin = new Padding(0, 0, 4, 0);
+            heading.Margin = new Padding(0, 0, 2, 0);
             string hint = text.T();
-            var info = new Button
+            var info = new DialogInfoButton
             {
-                Text = "ⓘ", AccessibleName = heading.Text, AccessibleDescription = hint,
-                Size = new Size(22, 21), Margin = Padding.Empty, Anchor = AnchorStyles.Left,
-                FlatStyle = FlatStyle.Flat, BackColor = DesktopTheme.Surface, ForeColor = DesktopTheme.Muted
+                AccessibleName = heading.Text,
+                AccessibleDescription = hint
             };
-            if (SystemInformation.HighContrast)
-            {
-                info.BackColor = SystemColors.Window;
-                info.ForeColor = SystemColors.WindowText;
-            }
-            info.FlatAppearance.BorderSize = 0;
-            info.FlatAppearance.MouseOverBackColor = DesktopTheme.Hover;
             sourceHints.SetToolTip(info, hint);
             info.Click += (_, _) => sourceHints.Show(hint, info, 0, info.Height, 5000);
             info.LostFocus += (_, _) => sourceHints.Hide(info);

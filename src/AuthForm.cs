@@ -8,9 +8,8 @@ using System.Windows.Forms;
 
 namespace sweepnet
 {
-    public sealed class AuthForm : Form
+    public sealed partial class AuthForm : Form
     {
-        private readonly TableLayoutPanel layout = new();
         private readonly Label heading = new();
         private readonly Label projectLabel = new();
         private readonly Label languageLabel = new();
@@ -22,9 +21,9 @@ namespace sweepnet
         private readonly TextBox username = new();
         private readonly TextBox password = new() { UseSystemPasswordChar = true };
         private readonly TextBox botName = new();
-        private readonly ComboBox project = Choice();
-        private readonly ComboBox language = Choice();
-        private readonly ComboBox method = Choice();
+        private readonly ComboBox project = new DialogChoice(rounded: true);
+        private readonly ComboBox language = new DialogChoice(rounded: true);
+        private readonly ComboBox method = new DialogChoice(rounded: true);
         private readonly Button projects = new DialogButton { Text = "+" };
         private readonly Button signIn = new DialogButton();
         private readonly LinkLabel botHelp = new();
@@ -42,80 +41,8 @@ namespace sweepnet
         {
             switchingProject = selectedProject != null;
             SuspendLayout();
-            DoubleBuffered = true;
-            StartPosition = FormStartPosition.CenterScreen;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            AutoScaleDimensions = new SizeF(96, 96);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(460, 460);
-            Icon = AppIdentity.Icon;
-            BackColor = DesktopTheme.Surface;
-            DesktopTheme.ThemeTitleBar(this);
-            Font = new Font("Segoe UI", 10);
-            ForeColor = DesktopTheme.Text;
-
-            layout.Dock = DockStyle.Top;
-            layout.AutoSize = true;
-            layout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            layout.SizeChanged += (_, _) => FitToContents();
-            layout.Padding = new Padding(30, 22, 30, 18);
-            layout.ColumnCount = 1;
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            Controls.Add(layout);
-
-            heading.Font = new Font(Font.FontFamily, 23, FontStyle.Bold);
-            heading.Text = Version.GetName() + " " + Version.GetVersion();
-            heading.TextAlign = ContentAlignment.MiddleLeft;
-            var identity = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill };
-            identity.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 55));
-            identity.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            identity.Controls.Add(new PictureBox { Image = AppIdentity.Badge, Dock = DockStyle.Fill,
-                Margin = new Padding(0, 2, 7, 4), SizeMode = PictureBoxSizeMode.Zoom }, 0, 0);
-            heading.Dock = DockStyle.Fill;
-            identity.Controls.Add(heading, 1, 0);
-            Add(identity, 60);
-            Add(projectLabel, 24);
-
-            var projectRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty };
-            projectRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            projectRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
-            project.Dock = DockStyle.Fill;
-            project.Margin = new Padding(0, 2, 6, 0);
-            projects.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            projects.Margin = new Padding(0, 2, 0, 0);
-            projects.Height = project.Height;
-            project.SizeChanged += (_, _) => projects.Height = project.Height;
+            BuildLayout();
             projects.Click += (_, _) => EditProjects();
-            DesktopTheme.StyleButton(projects);
-            projectRow.Controls.Add(project);
-            projectRow.Controls.Add(projects, 1, 0);
-            Add(projectRow, 38);
-
-            Add(languageLabel, 24);
-            Add(language, 36);
-            Add(methodLabel, 24);
-            Add(method, 36);
-            Add(userLabel, 24);
-            Add(username, 36);
-            Add(botNameLabel, 24);
-            Add(botName, 36);
-            Add(passwordLabel, 24);
-            Add(password, 36);
-            Add(botHelp, 26);
-            Add(remember, 28);
-            Add(notice, 58);
-            Add(signIn, 40);
-            signIn.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            signIn.Height = 40;
-            DesktopTheme.StyleButton(signIn, primary: true);
-            notice.ForeColor = DesktopTheme.Muted;
-            notice.TextAlign = ContentAlignment.MiddleLeft;
-            password.Margin = username.Margin = botName.Margin = new Padding(0, 2, 0, 0);
-            foreach (var field in new[] { username, password, botName })
-                DesktopTheme.StyleInput(field);
-            botHelp.LinkColor = DesktopTheme.Accent;
 
             method.SelectedIndexChanged += (_, _) => ShowMethod();
             language.SelectedIndexChanged += (_, _) =>
@@ -151,7 +78,6 @@ namespace sweepnet
                 method.SelectedIndex = 1;
             Translate();
             RestoreBotCredentials();
-            Load += (_, _) => FitToContents();
             Shown += async (_, _) =>
             {
                 username.Focus();
@@ -164,24 +90,12 @@ namespace sweepnet
             ResumeLayout(performLayout: true);
         }
 
-        private static ComboBox Choice() => new DialogChoice();
-
-        private void Add(Control control, int height)
-        {
-            int row = layout.RowCount++;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
-            control.Dock = DockStyle.Fill;
-            control.Margin = new Padding(0);
-            layout.Controls.Add(control, 0, row);
-        }
-
         private void ShowMethod()
         {
             bool bot = UsesBotPassword;
             layout.SuspendLayout();
-            ToggleRow(botNameLabel, bot, 24);
-            ToggleRow(botName, bot, 36);
-            ToggleRow(botHelp, bot, 26);
+            botNameField.Visible = bot;
+            botHelp.Visible = bot;
             remember.Text = bot ? "Remember bot password".T() : "Stay signed in".T();
             layout.ResumeLayout(performLayout: true);
             password.Clear();
@@ -190,19 +104,6 @@ namespace sweepnet
             SetNotice(bot
                 ? "Enter the name you chose on the Bot passwords page and the separate password it generated.".T()
                 : "Use your usual wiki username and password. If needed, the wiki will ask for a verification code.".T());
-        }
-
-        private void ToggleRow(Control control, bool visible, int height)
-        {
-            control.Visible = visible;
-            float scale = AutoScaleDimensions.Height / 96f;
-            layout.RowStyles[layout.GetRow(control)].Height = visible ? height * scale : 0;
-        }
-
-        private void FitToContents()
-        {
-            if (layout.Height > 0 && ClientSize.Height != layout.Height)
-                ClientSize = new Size(ClientSize.Width, layout.Height);
         }
 
         private void Translate()
@@ -218,6 +119,13 @@ namespace sweepnet
             signIn.Text = "Sign in".T();
             botHelp.Text = "Create or manage bot passwords".T();
             projects.AccessibleName = "List of projects".T();
+            layoutHints.SetToolTip(projects, projects.AccessibleName);
+            project.AccessibleName = projectLabel.Text;
+            language.AccessibleName = languageLabel.Text;
+            method.AccessibleName = methodLabel.Text;
+            username.AccessibleName = userLabel.Text;
+            botName.AccessibleName = botNameLabel.Text;
+            password.AccessibleName = passwordLabel.Text;
 
             int selected = Math.Max(0, method.SelectedIndex);
             if (!Equals(method.Items[0], "Wiki account".T()) || !Equals(method.Items[1], "Bot password".T()))
@@ -489,80 +397,42 @@ namespace sweepnet
 
         internal static Form CreateCodeDialog(string question, out TextBox code)
         {
-            var dialog = new Form
-            {
-                Text = "Verification code".T(),
-                AutoScaleDimensions = new SizeF(96, 96),
-                AutoScaleMode = AutoScaleMode.Dpi,
-                ClientSize = new Size(400, 160),
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterParent,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = DesktopTheme.Surface
-            };
-            var layout = new TableLayoutPanel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Dock = DockStyle.Top,
-                ColumnCount = 1,
-                Padding = new Padding(20)
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var dialog = new Form { Text = "Verification code".T(), ShowInTaskbar = false };
+            StyleWindow(dialog, new Size(405, 190));
+            dialog.StartPosition = FormStartPosition.CenterParent;
+            dialog.AutoScroll = true;
+            var layout = DialogLayout.Column(DockStyle.Top);
+            layout.Padding = new Padding(24, 21, 24, 20);
 
             var prompt = new Label
             {
                 Text = question,
                 AutoSize = true,
-                MaximumSize = new Size(360, 0),
                 Margin = new Padding(0, 0, 0, 12)
             };
-            code = new TextBox
+            var codeInput = new TextBox
             {
-                Anchor = AnchorStyles.Left | AnchorStyles.Right,
-                Margin = new Padding(0, 0, 0, 14),
                 AccessibleName = "Verification code".T()
             };
-            var confirm = new DialogButton
-            {
-                Text = "Continue".T(),
-                Anchor = AnchorStyles.Right,
-                AutoSize = true,
-                MinimumSize = new Size(124, 36),
-                Padding = new Padding(12, 0, 12, 0),
-                Margin = Padding.Empty,
-                DialogResult = DialogResult.OK
-            };
-            var cancel = new DialogButton
-            {
-                Text = "Cancel".T(), AutoSize = true, MinimumSize = new Size(96, 36),
-                Padding = new Padding(12, 0, 12, 0), Margin = new Padding(0, 0, 8, 0),
-                DialogResult = DialogResult.Cancel
-            };
-            var buttons = new FlowLayoutPanel
-            {
-                Anchor = AnchorStyles.Right, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                WrapContents = false, Margin = Padding.Empty
-            };
-            DesktopTheme.StyleButton(confirm, primary: true);
-            DesktopTheme.StyleButton(cancel);
-            buttons.Controls.AddRange([cancel, confirm]);
+            code = codeInput;
+            var entry = Entry(codeInput);
+            entry.Dock = DockStyle.Top;
+            entry.Margin = new Padding(0, 0, 0, 16);
+            var confirm = DialogLayout.Action("Continue", primary: true);
+            confirm.DialogResult = DialogResult.OK;
+            confirm.Margin = Padding.Empty;
+            var cancel = DialogLayout.Action("Cancel");
+            cancel.DialogResult = DialogResult.Cancel;
+            var buttons = DialogLayout.ActionRow(AnchorStyles.Right, cancel, confirm);
             layout.Controls.Add(prompt, 0, 0);
-            layout.Controls.Add(code, 0, 1);
+            layout.Controls.Add(entry, 0, 1);
             layout.Controls.Add(buttons, 0, 2);
-            layout.SizeChanged += (_, _) =>
-            {
-                if (layout.Height > 0 && dialog.ClientSize.Height != layout.Height)
-                    dialog.ClientSize = new Size(dialog.ClientSize.Width, layout.Height);
-            };
+            layout.Resize += (_, _) => LimitLabelWidth(prompt, layout);
             dialog.Controls.Add(layout);
-            DesktopTheme.ThemeTitleBar(dialog);
-            code.BackColor = DesktopTheme.Surface;
-            code.ForeColor = prompt.ForeColor = DesktopTheme.Text;
+            FitWindow(dialog, layout);
             dialog.AcceptButton = confirm;
             dialog.CancelButton = cancel;
-            dialog.ActiveControl = code;
+            dialog.Shown += (_, _) => codeInput.Focus();
             return dialog;
         }
 
@@ -578,6 +448,8 @@ namespace sweepnet
                     field.ReadOnly = !enabled;
                     field.TabStop = enabled;
                     DesktopTheme.StyleInput(field, readOnly: !enabled);
+                    if (field.Parent is SignInEntry)
+                        field.BorderStyle = BorderStyle.None;
                 }
                 if (!DesktopTheme.IsDark && !SystemInformation.HighContrast)
                     signIn.BackColor = enabled ? DesktopTheme.AccentFill : DesktopTheme.Hover;
@@ -592,7 +464,12 @@ namespace sweepnet
         private void SetNotice(string text, bool error = false)
         {
             notice.Text = text;
-            notice.ForeColor = error ? DesktopTheme.Error : DesktopTheme.Muted;
+            if (!SystemInformation.HighContrast)
+            {
+                notice.ForeColor = error ? DesktopTheme.Error : DesktopTheme.Muted;
+                notice.BackColor = DesktopTheme.Mix(DesktopTheme.Surface,
+                    error ? DesktopTheme.Error : DesktopTheme.Accent, DesktopTheme.IsDark ? .065f : .04f);
+            }
         }
     }
 }
