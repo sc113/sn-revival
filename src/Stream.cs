@@ -73,6 +73,14 @@ namespace sweepnet
             {
                 LoadDefault();
                 Tools.StringsToHashTable(h, Properties.Settings.Default.config_n, Properties.Settings.Default.config_v, "|||||||||");
+                if (GetOption("technical_edit_schema") != "2")
+                {
+                    var rules = TechnicalEditFilter;
+                    var changes = rules.Changes;
+                    if (rules.Includes(TechnicalChange.Wikilinks)) changes |= TechnicalChange.RemoveLink;
+                    if (changes == (TechnicalChange.All & ~TechnicalChange.RemoveTemplate)) changes |= TechnicalChange.RemoveTemplate;
+                    TechnicalEditFilter = rules with { Changes = changes };
+                }
             }
             catch
             {
@@ -265,6 +273,7 @@ namespace sweepnet
             }
             set
             {
+                SetOption("technical_edit_schema", 2);
                 SetOption("technical_edit_criteria", (int)value.Changes);
                 SetOption("technical_edit_symbols", value.MaxSymbols);
                 SetOption("technical_edit_revisions", value.MaxEdits);

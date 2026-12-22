@@ -356,6 +356,19 @@ public sealed class SweepNetFixture : HttpMessageHandler
 
         using var markupSite = new MediaWikiSite("https://test.invalid/wiki/w/api.php", new SweepNetFixture());
         markupSite.Discover();
+        var unlink = new TechnicalEditOptions(TechnicalChange.RemoveLink, 1);
+        var removeTemplate = new TechnicalEditOptions(TechnicalChange.RemoveTemplate, 1);
+        Check(MarkupAddition.IsOnlyChange(markupSite, "A\n{{T|a={{B}}}}\nB", "A\nB", removeTemplate) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A{{X}}{{Y}}", "A", removeTemplate) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A{{T}}", "A", new(TechnicalChange.Template, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A", "A{{T}}", removeTemplate) &&
+            MarkupAddition.IsOnlyChange(markupSite, "[[Москва|столица]] и [[Рим]]", "столица и [[Рим]]", unlink) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[Рим]]", "Рим", new(TechnicalChange.Wikilinks, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[Рим]]", "", unlink) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[Рим]]", "[[Италия|Рим]]", unlink) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "Рим", "[[Рим]]", unlink) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[Category:Rome]]", "Category:Rome", unlink),
+            "Template removal and unlinking are independent and preserve surrounding text.");
         bool Only(string addition) => MarkupAddition.IsOnlyChange(markupSite, "Lead", "Lead\n" + addition);
         Check(MarkupAddition.IsOnlyChange(markupSite, "Lead\n\n[[Category:Example]]", "Lead\n{{предки}}\n[[Category:Example]]") &&
             MarkupAddition.IsOnlyChange(markupSite, "Lead text", "Lead {{template|value={{nested}}}} text") &&
@@ -1846,10 +1859,10 @@ internal static class Program
                     var criteria = technicalBody.Controls.OfType<CheckBox>().ToArray();
                     var symbols = Field<NumericUpDown>(technical, "maxSymbols");
                     var revisions = Field<NumericUpDown>(technical, "revisions");
-                    Require(criteria.Length == 6 && criteria.All(box => box.Checked) && symbols.Value == 1 && revisions.Value == 1 &&
+                    Require(criteria.Length == 8 && criteria.All(box => box.Checked) && symbols.Value == 1 && revisions.Value == 1 &&
                         technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
                             control.Bottom <= technical.ClientSize.Height),
-                        $"All six technical criteria and the one-character default fit in {language}, dark={dark}. " +
+                        $"All eight technical criteria and the one-character default fit in {language}, dark={dark}. " +
                         $"Window {technical.ClientSize}, controls {string.Join(", ", technicalBody.Controls.Cast<Control>().Select(control => control.Bounds))}.");
                     criteria[0].Checked = false;
                     symbols.Value = 3;

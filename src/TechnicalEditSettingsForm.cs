@@ -34,9 +34,11 @@ namespace sweepnet
             criteria =
             [
                 (TechnicalChange.Template, AddCheck("Addition of one template", TechnicalChange.Template)),
+                (TechnicalChange.RemoveTemplate, AddCheck("Removal of one template", TechnicalChange.RemoveTemplate)),
                 (TechnicalChange.Category, AddCheck("Addition of one category", TechnicalChange.Category)),
                 (TechnicalChange.File, AddCheck("Addition of one file", TechnicalChange.File)),
-                (TechnicalChange.Wikilinks, AddCheck("Wikilinks with unchanged visible text", TechnicalChange.Wikilinks)),
+                (TechnicalChange.Wikilinks, AddCheck("Add or change wikilinks without changing text", TechnicalChange.Wikilinks)),
+                (TechnicalChange.RemoveLink, AddCheck("Remove wikilinks without changing text", TechnicalChange.RemoveLink)),
                 (TechnicalChange.Punctuation, AddCheck("Punctuation changes", TechnicalChange.Punctuation)),
                 (TechnicalChange.Symbols, AddCheck("Other symbol changes", TechnicalChange.Symbols))
             ];

@@ -19,7 +19,9 @@ namespace sweepnet
         Wikilinks = 8,
         Punctuation = 16,
         Symbols = 32,
-        All = Template | Category | File | Wikilinks | Punctuation | Symbols
+        RemoveTemplate = 64,
+        RemoveLink = 128,
+        All = Template | Category | File | Wikilinks | Punctuation | Symbols | RemoveTemplate | RemoveLink
     }
 
     internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols, int MaxEdits = 1)
@@ -157,12 +159,26 @@ namespace sweepnet
                 IsSingleInsertion(site, before, after, rules))
                 return true;
 
-            if (rules.Includes(TechnicalChange.Wikilinks))
+            if (rules.Includes(TechnicalChange.RemoveTemplate) &&
+                IsSingleInsertion(site, after, before, rules with { Changes = TechnicalChange.Template }))
+                return true;
+
+            if (rules.Includes(TechnicalChange.Wikilinks | TechnicalChange.RemoveLink))
             {
-                before = WithoutWikilinks(site, before);
-                after = WithoutWikilinks(site, after);
+                var oldLinks = new Dictionary<int, string>();
+                var newLinks = new Dictionary<int, string>();
+                before = WithoutWikilinks(site, before, oldLinks);
+                after = WithoutWikilinks(site, after, newLinks);
                 if (before == after)
-                    return true;
+                {
+                    bool removed = oldLinks.Keys.Any(position => !newLinks.ContainsKey(position));
+                    bool addedOrChanged = newLinks.Any(link => oldLinks.GetValueOrDefault(link.Key) != link.Value);
+                    return (removed || addedOrChanged) && (!removed || rules.Includes(TechnicalChange.RemoveLink)) &&
+                        (!addedOrChanged || rules.Includes(TechnicalChange.Wikilinks));
+                }
+                if (oldLinks.Count > newLinks.Count && !rules.Includes(TechnicalChange.RemoveLink) ||
+                    newLinks.Count > oldLinks.Count && !rules.Includes(TechnicalChange.Wikilinks))
+                    return false;
             }
             return rules.Includes(TechnicalChange.Punctuation | TechnicalChange.Symbols) &&
                 WithinSymbolLimit(before, after, rules);
@@ -195,14 +211,22 @@ namespace sweepnet
         private static string WithoutBlankLines(string text) => string.Join('\n',
             text.ReplaceLineEndings("\n").Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)));
 
-        private static string WithoutWikilinks(MediaWikiSite site, string text) => WikiLink.Replace(text, match =>
+        private static string WithoutWikilinks(MediaWikiSite site, string text, Dictionary<int, string> links)
         {
-            string target = match.Groups[1].Value.Trim();
-            int colon = target.IndexOf(':');
-            if (colon == 0 || (colon > 0 && site.NamespaceId(target[..colon].Trim().Replace('_', ' ')) is "6" or "14"))
-                return match.Value;
-            return match.Groups[2].Success ? match.Groups[2].Value : target.Replace('_', ' ');
-        });
+            int markupLength = 0;
+            return WikiLink.Replace(text, match =>
+            {
+                string target = match.Groups[1].Value.Trim();
+                int colon = target.IndexOf(':');
+                if (target.Length == 0 || colon == 0 ||
+                    (colon > 0 && site.NamespaceId(target[..colon].Trim().Replace('_', ' ')) is "6" or "14"))
+                    return match.Value;
+                string label = match.Groups[2].Success ? match.Groups[2].Value : target.Replace('_', ' ');
+                links[match.Index - markupLength] = match.Value;
+                markupLength += match.Length - label.Length;
+                return label;
+            });
+        }
 
         private static bool WithinSymbolLimit(string before, string after, TechnicalEditOptions rules)
         {

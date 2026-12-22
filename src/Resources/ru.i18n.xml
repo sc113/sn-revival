@@ -614,7 +614,9 @@
   <phrase><orig>Addition of one template</orig><new>Добавление одного шаблона</new></phrase>
   <phrase><orig>Addition of one category</orig><new>Добавление одной категории</new></phrase>
   <phrase><orig>Addition of one file</orig><new>Добавление одного файла</new></phrase>
-  <phrase><orig>Wikilinks with unchanged visible text</orig><new>Вики-ссылки с сохранением видимого текста</new></phrase>
+  <phrase><orig>Removal of one template</orig><new>Удаление одного шаблона</new></phrase>
+  <phrase><orig>Add or change wikilinks without changing text</orig><new>Добавление и изменение вики-ссылок</new></phrase>
+  <phrase><orig>Remove wikilinks without changing text</orig><new>Удаление вики-ссылок с сохранением текста</new></phrase>
   <phrase><orig>Punctuation changes</orig><new>Изменения пунктуации</new></phrase>
   <phrase><orig>Other symbol changes</orig><new>Изменения других символов</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаков на правку</new></phrase>

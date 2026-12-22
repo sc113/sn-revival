@@ -572,7 +572,9 @@
   <phrase><orig>Addition of one template</orig><new>Eine Vorlage hinzugefügt</new></phrase>
   <phrase><orig>Addition of one category</orig><new>Eine Kategorie hinzugefügt</new></phrase>
   <phrase><orig>Addition of one file</orig><new>Eine Datei hinzugefügt</new></phrase>
-  <phrase><orig>Wikilinks with unchanged visible text</orig><new>Wiki-Links mit unverändertem Anzeigetext</new></phrase>
+  <phrase><orig>Removal of one template</orig><new>Eine Vorlage entfernt</new></phrase>
+  <phrase><orig>Add or change wikilinks without changing text</orig><new>Wiki-Links hinzufügen oder ändern</new></phrase>
+  <phrase><orig>Remove wikilinks without changing text</orig><new>Wiki-Links bei gleichem Text entfernen</new></phrase>
   <phrase><orig>Punctuation changes</orig><new>Änderungen der Zeichensetzung</new></phrase>
   <phrase><orig>Other symbol changes</orig><new>Änderungen anderer Zeichen</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Maximale Zahl geänderter Zeichen pro Bearbeitung</new></phrase>
