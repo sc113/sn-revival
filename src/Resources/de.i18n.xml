@@ -570,12 +570,12 @@
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Jede ungesichtete Bearbeitung muss innerhalb des Limits zu mindestens einem der gewählten Kriterien passen.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Kleine technische Änderungen konfigurieren</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Maximale Zahl geänderter Zeichen pro Bearbeitung</new></phrase>
-  <phrase><orig>Maximum pending edits</orig><new>Maximale Zahl ungesichteter Bearbeitungen</new></phrase>
+  <phrase><orig>Maximum pending revisions</orig><new>Maximale Zahl ungesichteter Versionen</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Dieser Stapel: {0:N0} von bis zu {1:N0}</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Gelesen: {0:N0} · {1:0.#} / 24 Std.</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Gelesen: {0:N0} · {1:0.#} / {2} T.</new></phrase>
   <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Die Mindestzahl ungesichteter Versionen übersteigt das Limit für technische Änderungen.</new></phrase>
-  <phrase><orig>One replacement counts as one character.</orig><new>Das Ersetzen eines Zeichens zählt als eine Änderung.</new></phrase>
+  <phrase><orig>Punctuation and special characters share one limit per edit. A replacement counts as one.</orig><new>Gemeinsames Limit für Satz- und Sonderzeichen pro Bearbeitung. Ein Austausch zählt als ein Zeichen.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Wähle mindestens ein technisches Kriterium aus.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Seiten mit Sichtungsschutz</new></phrase>
   <phrase><orig>Show stabilized pages with pending edits in this wiki.</orig><new>Seiten mit Sichtungsschutz und offenen Änderungen in diesem Wiki.</new></phrase>

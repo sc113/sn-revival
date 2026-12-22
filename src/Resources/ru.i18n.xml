@@ -612,12 +612,12 @@
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Каждая непроверенная правка должна соответствовать выбранным критериям. Число правок ограничено настройкой.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Настройки малой технической правки</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаков на правку</new></phrase>
-  <phrase><orig>Maximum pending edits</orig><new>Максимум непроверенных правок</new></phrase>
+  <phrase><orig>Maximum pending revisions</orig><new>Максимум непроверенных версий</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Проверено {0:N0} из {1:N0} за загрузку</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Обработано {0:N0} · {1:0.#} из 24 ч</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Обработано {0:N0} · {1:0.#} из {2} дн.</new></phrase>
   <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Минимум непроверенных версий превышает лимит малых технических правок.</new></phrase>
-  <phrase><orig>One replacement counts as one character.</orig><new>Одна замена считается за один знак.</new></phrase>
+  <phrase><orig>Punctuation and special characters share one limit per edit. A replacement counts as one.</orig><new>У пунктуации и спецсимволов общий лимит на правку. Замена считается за один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Выберите хотя бы один критерий технической правки.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>
   <phrase><orig>Show stabilized pages with pending edits in this wiki.</orig><new>Стабилизированные страницы этого раздела Вики с непроверенными правками.</new></phrase>

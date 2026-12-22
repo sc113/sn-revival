@@ -1875,11 +1875,13 @@ internal static class Program
                     var technicalBody = technical.Controls.OfType<TableLayoutPanel>().Single();
                     var grid = technicalBody.Controls.OfType<TableLayoutPanel>().Single();
                     var criteria = grid.Controls.OfType<CheckBox>().ToArray();
-                    var counts = grid.Controls.OfType<NumericUpDown>().ToArray();
+                    var counts = grid.Controls.OfType<ComboBox>().ToArray();
                     var symbols = Field<NumericUpDown>(technical, "maxSymbols");
                     var revisions = Field<NumericUpDown>(technical, "revisions");
                     Require(criteria.Length == 12 && criteria.All(box => box.Checked) &&
-                        counts.Length == 3 && counts.All(c => c.Minimum == 1 && c.Maximum == 5 && c.Value == 1) &&
+                        counts.Length == 3 && counts.All(c => c.DropDownStyle == ComboBoxStyle.DropDownList &&
+                            c.Items.Cast<int>().SequenceEqual(Enumerable.Range(1, 5)) && c.SelectedIndex == 0) &&
+                        grid.GetRowSpan(symbols) == 2 && grid.Controls.OfType<Label>().Where(label => grid.GetColumnSpan(label) == 1).All(label => label.Width >= label.GetPreferredSize(Size.Empty).Width) &&
                         grid.Controls.Cast<Control>().All(c => c.Right <= grid.ClientSize.Width) && symbols.Value == 1 && revisions.Value == 1 &&
                         technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
                             control.Bottom <= technical.ClientSize.Height),
@@ -1892,7 +1894,7 @@ internal static class Program
                         "A technical criterion can be turned off independently of the character limit.");
                     foreach (var box in criteria.TakeLast(4)) box.Checked = false;
                     criteria[1].Checked = false;
-                    counts[1].Value = 4;
+                    counts[1].SelectedItem = 4;
                     Require(!counts[0].Enabled && technical.Options.MaxCategories == 4, "Independent markup limits.");
                     Require(!symbols.Enabled, "The character limit is disabled when neither character criterion is selected.");
                     var created = DateTimeOffset.Parse("2026-11-23T23:30:00Z");

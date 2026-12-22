@@ -612,12 +612,12 @@
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Кожне неперевірене редагування має відповідати вибраним критеріям. Кількість редагувань обмежена налаштуванням.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Налаштування малого технічного редагування</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаків на редагування</new></phrase>
-  <phrase><orig>Maximum pending edits</orig><new>Максимум неперевірених редагувань</new></phrase>
+  <phrase><orig>Maximum pending revisions</orig><new>Максимум неперевірених версій</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Перевірено {0:N0} з {1:N0} за завантаження</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Опрацьовано {0:N0} · {1:0.#} з 24 год</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Опрацьовано {0:N0} · {1:0.#} з {2} дн.</new></phrase>
   <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Мінімум неперевірених версій перевищує ліміт малих технічних редагувань.</new></phrase>
-  <phrase><orig>One replacement counts as one character.</orig><new>Одна заміна рахується як один знак.</new></phrase>
+  <phrase><orig>Punctuation and special characters share one limit per edit. A replacement counts as one.</orig><new>Пунктуація та спецсимволи мають спільний ліміт на редагування. Заміна рахується як один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Виберіть принаймні один технічний критерій.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабілізовані</new></phrase>
   <phrase><orig>Show stabilized pages with pending edits in this wiki.</orig><new>Стабілізовані сторінки цього розділу вікі з неперевіреними редагуваннями.</new></phrase>

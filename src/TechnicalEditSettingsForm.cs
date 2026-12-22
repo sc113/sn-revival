@@ -7,13 +7,13 @@ namespace sweepnet
     internal sealed class TechnicalEditSettingsForm : Form
     {
         private readonly System.Collections.Generic.Dictionary<TechnicalChange, CheckBox> criteria = new();
-        private readonly NumericUpDown templates, categories, files;
+        private readonly ComboBox templates, categories, files;
         private readonly NumericUpDown maxSymbols;
         private readonly NumericUpDown revisions;
 
         internal TechnicalEditOptions Options => new(
             criteria.Where(item => item.Value.Checked).Aggregate(TechnicalChange.None, (mask, item) => mask | item.Key),
-            (int)maxSymbols.Value, (int)revisions.Value, (int)templates.Value, (int)categories.Value, (int)files.Value);
+            (int)maxSymbols.Value, (int)revisions.Value, (int)templates.SelectedItem, (int)categories.SelectedItem, (int)files.SelectedItem);
 
         internal TechnicalEditSettingsForm(TechnicalEditOptions options)
         {
@@ -21,7 +21,7 @@ namespace sweepnet
             Icon = AppIdentity.Icon;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(484, 460);
+            ClientSize = new Size(650, 460);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
@@ -51,14 +51,18 @@ namespace sweepnet
             AddRow("Wikilinks", TechnicalChange.Wikilinks, TechnicalChange.RemoveLink);
             AddRow("Punctuation", TechnicalChange.Punctuation, TechnicalChange.RemovePunctuation);
             AddRow("Special characters", TechnicalChange.Symbols, TechnicalChange.RemoveSymbols);
-            maxSymbols = AddNumber("Maximum changed characters per edit", options.MaxSymbols);
+            maxSymbols = Number("Maximum changed characters per edit".T(), options.MaxSymbols);
+            maxSymbols.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            maxSymbols.Margin = new Padding(4, 3, 4, 3);
+            grid.Controls.Add(maxSymbols, 3, row - 2);
+            grid.SetRowSpan(maxSymbols, 2);
             var note = new Label
             {
-                Text = "One replacement counts as one character.".T(), ForeColor = DesktopTheme.Muted,
+                Text = "Punctuation and special characters share one limit per edit. A replacement counts as one.".T(), ForeColor = DesktopTheme.Muted,
                 AutoSize = true, Margin = new Padding(0, 5, 0, 0)
             };
             body.Controls.Add(note);
-            revisions = AddNumber("Maximum pending edits", options.MaxEdits);
+            revisions = AddNumber("Maximum pending revisions", options.MaxEdits);
             var cancel = DialogLayout.Action("Cancel");
             var save = DialogLayout.Action("Save", primary: true);
             cancel.DialogResult = DialogResult.Cancel;
@@ -82,7 +86,6 @@ namespace sweepnet
                 string[] titles = [caption, "Addition", "Removal", "Limit"];
                 for (int col = 0; col < titles.Length; col++)
                 {
-                    if (col == 3 && row > 0) continue;
                     grid.Controls.Add(new Label
                     {
                         Text = titles[col].T(), AutoSize = true, ForeColor = DesktopTheme.Muted,
@@ -93,7 +96,7 @@ namespace sweepnet
                 row++;
             }
 
-            NumericUpDown AddRow(string caption, TechnicalChange add, TechnicalChange remove, int limit = 0)
+            ComboBox AddRow(string caption, TechnicalChange add, TechnicalChange remove, int limit = 0)
             {
                 var label = new Label { Text = caption.T(), AutoSize = true, Anchor = AnchorStyles.Left };
                 grid.Controls.Add(label, 0, row);
@@ -108,10 +111,12 @@ namespace sweepnet
                     criteria.Add(change, box);
                     grid.Controls.Add(box, change == add ? 1 : 2, row);
                 }
-                NumericUpDown input = null;
+                ComboBox input = null;
                 if (limit > 0)
                 {
-                    input = Number(limit, 5, label.Text + " · " + "Limit".T());
+                    input = new DialogChoice { AccessibleName = label.Text + " · " + "Limit".T() };
+                    input.Items.AddRange([1, 2, 3, 4, 5]);
+                    input.SelectedItem = limit;
                     input.Dock = DockStyle.Fill;
                     input.Margin = new Padding(4, 3, 4, 3);
                     grid.Controls.Add(input, 3, row);
@@ -124,17 +129,17 @@ namespace sweepnet
                 return input;
             }
 
-            NumericUpDown Number(int value, int maximum, string name) => new()
-            {
-                Minimum = 1, Maximum = maximum, Value = value, Width = 86,
-                AccessibleName = name, Anchor = AnchorStyles.Left, Margin = Padding.Empty,
-                BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
-            };
+            NumericUpDown Number(string text, int value) => new()
+                {
+                    Minimum = 1, Maximum = int.MaxValue, Value = value, Width = 86,
+                    AccessibleName = text, Anchor = AnchorStyles.Left, Margin = Padding.Empty,
+                    BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
+                };
 
             NumericUpDown AddNumber(string caption, int value)
             {
                 string text = caption.T();
-                var input = Number(value, int.MaxValue, text);
+                var input = Number(text, value);
                 var label = new Label
                 {
                     Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0)
