@@ -791,16 +791,17 @@ namespace sweepnet
             ConfigureFeedControls();
             AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter);
             var feedFooter = DialogLayout.Column(DockStyle.Bottom);
+            feedFooter.Font = new Font(Font.FontFamily, 9f);
             feedStatus = new Label
             {
-                Dock = DockStyle.Top, Height = LogicalToDeviceUnits(26), AutoEllipsis = true,
+                Dock = DockStyle.Top, Height = LogicalToDeviceUnits(20), AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Margin = Padding.Empty
             };
             feedOverview = new Label
             {
                 Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter,
-                Padding = new Padding(6, 2, 6, 6), Margin = Padding.Empty, Visible = false
+                Padding = new Padding(3, 0, 3, 3), Margin = Padding.Empty, Visible = false
             };
             feedStatus.SizeChanged += (_, _) => FitFeedStatus(feedStatus);
             feedOverview.SizeChanged += (_, _) => FitFeedStatus(feedOverview);
@@ -1291,10 +1292,16 @@ namespace sweepnet
                     FeedScanStage.Exhausted => T("Search finished · no more matches"),
                     _ => T("Batch loaded · more pages available")
                 };
-                stateText = state + Environment.NewLine + DescribeScanCount(scan);
+                string caption = scan.Stage switch
+                {
+                    FeedScanStage.Found => T("More to scan"),
+                    FeedScanStage.Exhausted => T("Search finished"),
+                    _ => state
+                };
+                stateText = caption + " · " + DescribeScanCount(scan);
                 hint = scan.Stage == FeedScanStage.Paused
                     ? T("There are more pages to check. Continue from the current position or change the filters.")
-                    : stateText;
+                    : state;
             }
             else if (!liveFeed)
                 stateText = T(aw.updating || !feedLoaded ? "Waiting for the wiki to return pages…" : feedEmpty ? "No pages in the feed" : "Feed refreshed");
@@ -1334,15 +1341,14 @@ namespace sweepnet
                 return;
 
             FeedOverview progress = aw.GetFeedOverview();
-            var lines = new List<string>
-            {
-                string.Format(T("Reviewed: {0:N0} of {1:N0}"), progress.Reviewed, progress.Total),
-                string.Format(T("Remaining: {0:N0} · Viewed: {1:N0}"), progress.Remaining, progress.Viewed)
-            };
+            string reviewed = string.Format(T("Reviewed: {0:N0} of {1:N0}"), progress.Reviewed, progress.Total);
+            string remaining = string.Format(T("Remaining: {0:N0}"), progress.Remaining);
+            string viewed = string.Format(T("Viewed: {0:N0}"), progress.Viewed);
+            if (progress.Loading > 0)
+                viewed += " · " + string.Format(T("Queued: {0:N0}"), progress.Loading);
+            var lines = new List<string> { reviewed + " · " + remaining, viewed };
             if (progress.Reverted > 0)
                 lines.Add(string.Format(T("Reverted: {0:N0}"), progress.Reverted));
-            if (progress.Loading > 0)
-                lines.Add(string.Format(T("Awaiting page data: {0:N0}"), progress.Loading));
             if (progress.Errors > 0)
                 lines.Add(string.Format(T("Pages with errors: {0:N0}"), progress.Errors));
             if (reviewInProgress)
@@ -1372,7 +1378,7 @@ namespace sweepnet
                 return;
             Size measured = TextRenderer.MeasureText(label.Text, label.Font,
                 new Size(label.Width - label.Padding.Horizontal, int.MaxValue), TextFormatFlags.WordBreak);
-            int height = Math.Max(LogicalToDeviceUnits(26), measured.Height + label.Padding.Vertical + LogicalToDeviceUnits(4));
+            int height = Math.Max(LogicalToDeviceUnits(20), measured.Height + label.Padding.Vertical + LogicalToDeviceUnits(2));
             if (label.Height != height)
                 label.Height = height;
         }

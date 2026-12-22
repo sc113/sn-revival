@@ -2286,7 +2286,7 @@ internal static class Program
             var status = Field<Label>(form, "feedStatus");
             var continueLink = Field<LinkLabel>(form, "feedContinue");
             var overview = Field<Label>(form, "feedOverview");
-            Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("Поиск · обработано 0") &&
+            Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("обработано 0") &&
                 overview.Text.Contains("Проверено 0 из 0") && !continueLink.Visible,
                 "The empty sidebar shows a batch being checked before any results arrive.");
 
@@ -2312,9 +2312,18 @@ internal static class Program
             core.list.list.AddRange([new Element { title = "Проверенная", reviewed = true, showed = true, loaded = true },
                 new Element { title = "Непроверенная", loaded = true }]);
             form.DoListTick();
-            Require(overview.Text.Contains("Проверено 1 из 2") && overview.Text.Contains("Осталось 1 · Просмотрено 1") &&
+            Require(overview.Text.Contains("Проверено 1 из 2") && overview.Text.Contains("Осталось 1") && overview.Text.Contains("Просмотрено 1") &&
                 overview.Bottom == status.Parent.ClientSize.Height && sidebar.Bottom == status.Parent.Top,
                 "The footer shows current feed totals beneath the scan status without overlap.");
+            core.list.list.Clear();
+            core.list.list.AddRange(Enumerable.Range(0, 20).Select(i =>
+                new Element { title = $"Page {i}", loaded = i < 6, showed = i == 0 }));
+            typeof(CoreOperations).GetField("feedScan", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(core, new FeedScanProgress(FeedScanStage.Found, 400));
+            form.DoListTick();
+            Require(status.Text.Contains("обработано 400") && overview.Text.Contains("Ждут загрузки 14") &&
+                status.Height <= status.Font.Height + 6 && overview.Height <= overview.Font.Height * 2 + 10,
+                $"Compact footer at {form.DeviceDpi} DPI, width {status.Width}: {status.Height} {status.Text}, {overview.Height} {overview.Text}");
             Console.WriteLine("Technical feed progress passed: candidate counts, pause, cursor continuation and exhaustion.");
         }
         finally
