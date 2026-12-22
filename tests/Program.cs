@@ -2897,7 +2897,14 @@ internal static class Program
         }
 
         var split = Field<SplitContainer>(form, "splitContainer2");
-        CheckLiveDivider((LiveSplitContainer)split);
+        int availableWidth = split.ClientSize.Width - split.SplitterWidth;
+        Require(split.Panel2.Width == Math.Max(split.Panel2MinSize, (int)Math.Round(availableWidth * .15)),
+            $"Default feed width follows 15% or the button minimum: {split.Panel2.Width}, {availableWidth}, {split.Panel2MinSize}.");
+        using (var redraw = new FeedDrawProbe((FeedListBox)sidebar))
+        {
+            CheckLiveDivider((LiveSplitContainer)split);
+            Require(redraw.Count > 0, "Releasing the feed divider repaints the visible list rows.");
+        }
         var revisionsSplit = (LiveSplitContainer)Field<SplitContainer>(form, "splitContainer1");
         revisionsSplit.Panel1Collapsed = false;
         try { CheckLiveDivider(revisionsSplit); }

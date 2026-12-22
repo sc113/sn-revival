@@ -47,6 +47,7 @@ namespace sweepnet
         bool activated = false;
 
         bool list_visible = true;
+        private bool customFeedWidth;
         bool started = false;
         private volatile bool closing;
         private readonly GlobalMouseHandler mouseHandler = new();
@@ -793,6 +794,19 @@ namespace sweepnet
             listbox.BorderStyle = revbox.BorderStyle = BorderStyle.None;
             revbox.ItemHeight = 23;
             ConfigureFeedControls();
+            splitContainer2.SplitterMoved += (_, _) =>
+            {
+                if (!splitContainer2.Capture)
+                    return;
+                customFeedWidth = true;
+                panel6.Invalidate(invalidateChildren: true);
+            };
+            splitContainer2.MouseCaptureChanged += (_, _) =>
+            {
+                if (!splitContainer2.Capture && !closing && panel6.Visible)
+                    panel6.Refresh();
+            };
+            splitContainer2.SizeChanged += (_, _) => ApplyDefaultFeedWidth();
             AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter);
             var feedFooter = DialogLayout.Column(DockStyle.Bottom);
             feedFooter.Font = new Font(Font.FontFamily, 9f);
@@ -920,8 +934,11 @@ namespace sweepnet
                 if (button.Size != size)
                     button.Size = size;
             }
-            Control[] controls = [feedSettings, feedRestart, reload, pause, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
-            int feedWidth = feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal);
+            Control[] controls = liveFeed
+                ? [feedSettings, feedRestart, reload, pause, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
+                : [feedSettings, feedRestart, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
+            int feedWidth = Math.Max(LogicalToDeviceUnits(230),
+                feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal));
             int diffWidth = LogicalToDeviceUnits(192);
             MinimumSize = LogicalToDeviceUnits(new Size(720, 430));
             splitContainer1.Panel1MinSize = LogicalToDeviceUnits(170);
@@ -932,6 +949,18 @@ namespace sweepnet
             if (!splitContainer2.Panel2Collapsed && feedLimit >= diffWidth && splitContainer2.SplitterDistance > feedLimit)
                 splitContainer2.SplitterDistance = feedLimit;
             splitContainer2.Panel2MinSize = feedWidth;
+            ApplyDefaultFeedWidth();
+        }
+
+        private void ApplyDefaultFeedWidth()
+        {
+            if (customFeedWidth || splitContainer2.Panel2Collapsed || !IsHandleCreated || IsDisposed)
+                return;
+            int available = splitContainer2.ClientSize.Width - splitContainer2.SplitterWidth;
+            int width = Math.Max(splitContainer2.Panel2MinSize, (int)Math.Round(available * 0.15));
+            int distance = available - width;
+            if (distance >= splitContainer2.Panel1MinSize && distance != splitContainer2.SplitterDistance)
+                splitContainer2.SplitterDistance = distance;
         }
 
         private CheckBox CreateFeedOption(FeedIcon icon, string option)
@@ -1457,6 +1486,7 @@ namespace sweepnet
         {
             liveFeed = live;
             timer2.Enabled = live;
+            UpdateFeedMinimumWidth();
             UpdateFeedButtons();
         }
 
