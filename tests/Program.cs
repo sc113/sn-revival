@@ -4236,10 +4236,23 @@ internal static class Program
                     grip.ondblclick();
                     if (list.clientHeight !== before) return 'comment reset failed';
                     const summary = list.closest('.sweep-summary');
-                    grip.onpointerdown({ button: 0, clientY: 300 });
+                    const centered = () => {
+                        const handle = grip.getBoundingClientRect();
+                        const card = summary.getBoundingClientRect();
+                        return Math.abs(handle.left + handle.width / 2 - card.left - card.width / 2) < 1;
+                    };
+                    list.firstElementChild.style.height = '22px';
+                    const start = grip.getBoundingClientRect().top;
+                    const distance = summary.querySelector('.sweep-summary-body').getBoundingClientRect().height;
+                    grip.onpointerdown({ button: 0, clientY: distance });
+                    for (let y = distance; y > 0; y -= 3) {
+                        grip.onpointermove({ clientY: y });
+                        if (!centered() || Math.abs(grip.getBoundingClientRect().top - start + distance - y) > 1)
+                            return 'summary grip drift';
+                    }
                     grip.onpointermove({ clientY: 0 });
                     grip.onlostpointercapture();
-                    if (summary.open || !grip.offsetHeight) return 'summary collapse failed';
+                    if (summary.open || !grip.offsetHeight || !centered()) return 'summary collapse failed';
                     grip.onpointerdown({ button: 0, clientY: 0 });
                     grip.onpointermove({ clientY: 40 });
                     grip.onlostpointercapture();

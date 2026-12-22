@@ -21,7 +21,8 @@
         .sweep-start { max-width: 38em; padding: 20px 0; }
         .sweep-start h1 { font-size: 1.4em; margin: 0 0 12px; }
         .sweep-start p { margin: 0 0 8px; }
-        .sweep-summary { display: block; margin: 0 0 20px; padding: 14px 18px; color: #243851;
+        .sweep-summary-frame { position: relative; float: none; margin-bottom: 20px; }
+        .sweep-summary { display: block; margin: 0; padding: 14px 18px; color: #243851;
             background: #eff5ff; border: 1px solid #cfdef1; border-left: 4px solid #245bae; border-radius: 6px; }
         .sweep-fold { display: flex; align-items: center; gap: 10px; list-style: none; padding: 3px 5px;
             cursor: pointer; color: #183b76; font-weight: 700; border-radius: 4px; }
@@ -31,7 +32,8 @@
         details[open] > .sweep-fold::before { transform: translateY(-.1em) rotate(45deg); }
         .sweep-fold:hover { background: #e3edfc; }
         .sweep-fold:focus-visible { outline: 2px solid #245bae; outline-offset: 1px; }
-        .sweep-summary[open] > .sweep-page-heading { margin-bottom: 7px; }
+        .sweep-summary-body { display: flow-root; overflow: clip; }
+        .sweep-summary-body::before { content: ""; display: block; height: 7px; }
         .sweep-page-heading h1 { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between;
             gap: 5px 12px; flex: 1; min-width: 0; margin: 0; color: #183b76;
             font-size: 1.3em; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
@@ -48,7 +50,7 @@
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
         .sweep-comments-grip { cursor: ns-resize; touch-action: none; user-select: none;
-            width: 60px; height: 10px; margin: -33px auto 23px; position: relative; }
+            width: 60px; height: 10px; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); }
         .sweep-comments-grip::before { content: ""; display: block; position: relative; top: 4px;
             width: 30px; height: 2px; border-radius: 2px; margin: auto; background: currentColor; opacity: .28; }
         .sweep-comments-grip:hover::before, .sweep-comments-grip:active::before { opacity: .85; }
@@ -264,35 +266,51 @@
     });
     const post = message => window.chrome.webview.postMessage(message);
     document.addEventListener('pointerdown', () => post({ type: 'pointer' }), true);
-    const comments = document.querySelector('.sweep-comments > ul');
     const summary = document.querySelector('.sweep-summary');
-    if (comments || summary) {
+    if (summary) {
+        const frame = document.createElement('div');
+        frame.className = 'sweep-summary-frame';
+        summary.before(frame);
         const grip = document.createElement('div');
         grip.className = 'sweep-comments-grip';
-        (summary || comments).after(grip);
+        frame.append(summary, grip);
+
+        const heading = summary.querySelector('summary');
+        const body = document.createElement('div');
+        body.className = 'sweep-summary-body';
+        while (heading.nextSibling) body.append(heading.nextSibling);
+        summary.append(body);
+        const comments = body.querySelector('.sweep-comments > ul');
         let drag;
+        const reset = () => {
+            body.style.removeProperty('max-height');
+            comments?.style.removeProperty('max-height');
+        };
+        heading.addEventListener('click', reset);
+        comments?.parentElement.addEventListener('toggle', reset);
         grip.onpointerdown = event => {
             if (event.button !== 0) return;
             grip.setPointerCapture(event.pointerId);
-            drag = { y: event.clientY, height: comments?.clientHeight || 0, closed: summary && !summary.open };
+            drag = { y: event.clientY, height: summary.open ? body.getBoundingClientRect().height : 0 };
         };
         grip.onpointermove = event => {
             if (!drag) return;
-            const delta = event.clientY - drag.y;
-            const height = drag.height + delta;
-            if (summary) {
-                const fold = drag.closed ? delta < 8 : delta < -8 && (height < 32 || !comments?.parentElement.open);
-                if (summary.open === fold) summary.open = !fold;
-                if (fold) return;
+            const height = Math.max(0, drag.height + event.clientY - drag.y);
+            if (summary.open !== (height > 0)) summary.open = height > 0;
+            if (!summary.open) return;
+
+            // Shrink the comment list first, then clip the rest up to the title.
+            if (comments?.parentElement.open) {
+                const fixed = body.scrollHeight - comments.clientHeight;
+                comments.style.maxHeight = Math.max(0, Math.min(comments.scrollHeight, height - fixed)) + 'px';
             }
-            if (comments && !drag.closed)
-                comments.style.maxHeight = Math.max(32, Math.min(comments.scrollHeight, height)) + 'px';
+            body.style.maxHeight = height + 'px';
         };
         grip.onlostpointercapture = () => { drag = null; };
         grip.ondblclick = () => {
             drag = null;
-            if (summary) summary.open = true;
-            comments?.style.removeProperty('max-height');
+            summary.open = true;
+            reset();
         };
     }
     const authors = () => document.getElementById('authors');
