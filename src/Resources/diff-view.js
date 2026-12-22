@@ -6,17 +6,19 @@
         ::-webkit-scrollbar-button:single-button:vertical {
             height: 15px; background: var(--sweep-scroll-track) center / 9px 5px no-repeat;
         }
-        ::-webkit-scrollbar-button:single-button:vertical:decrement {
+        .sweep-scroll-hover::-webkit-scrollbar-button:single-button:vertical:decrement,
+        ::-webkit-scrollbar-button:single-button:vertical:decrement:hover {
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath fill='%23858d99' d='M0 5 4.5 0 9 5Z'/%3E%3C/svg%3E");
         }
-        ::-webkit-scrollbar-button:single-button:vertical:increment {
+        .sweep-scroll-hover::-webkit-scrollbar-button:single-button:vertical:increment,
+        ::-webkit-scrollbar-button:single-button:vertical:increment:hover {
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath fill='%23858d99' d='M0 0 4.5 5 9 0Z'/%3E%3C/svg%3E");
         }
         ::-webkit-scrollbar-thumb { background-color: var(--sweep-scroll-thumb); border-radius: 8px;
             border: 6px solid var(--sweep-scroll-track); }
         ::-webkit-scrollbar-thumb:hover { border-width: 5px; }
         ::-webkit-scrollbar-corner { background-color: var(--sweep-scroll-track); }
-        body { margin: 0; padding: 2px 24px 24px; color: #182333; background: #fff;
+        body { --page-inset: 24px; margin: 0; padding: 2px var(--page-inset) 24px; color: #182333; background: #fff;
                font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
         .sweep-start { max-width: 38em; padding: 20px 0; }
         .sweep-start h1 { font-size: 1.4em; margin: 0 0 12px; }
@@ -50,7 +52,7 @@
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
         .sweep-comments-grip { cursor: ns-resize; touch-action: none; user-select: none;
-            width: 60px; height: 10px; position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); }
+            width: 60px; height: 10px; position: absolute; bottom: 3px; left: calc(50vw - var(--page-inset)); transform: translateX(-50%); }
         .sweep-comments-grip::before { content: ""; display: block; position: relative; top: 4px;
             width: 30px; height: 2px; border-radius: 2px; margin: auto; background: currentColor; opacity: .28; }
         .sweep-comments-grip:hover::before, .sweep-comments-grip:active::before { opacity: .85; }
@@ -264,6 +266,21 @@
         button.textContent = link.classList.contains('mw-diff-movedpara-left') ? '↪' : '↩';
         link.replaceWith(button);
     });
+    let scrollHover;
+    function setScrollHover(element) {
+        if (element === scrollHover) return;
+        scrollHover?.classList.remove('sweep-scroll-hover');
+        scrollHover = element;
+        scrollHover?.classList.add('sweep-scroll-hover');
+    }
+    document.addEventListener('pointermove', event => {
+        const list = event.target.closest('.sweep-comments ul');
+        if (list && event.clientX >= list.getBoundingClientRect().right - 22)
+            setScrollHover(list);
+        else
+            setScrollHover(event.clientX >= innerWidth - 22 ? document.documentElement : null);
+    }, { passive: true });
+    document.addEventListener('pointerleave', () => setScrollHover(null));
     const post = message => window.chrome.webview.postMessage(message);
     document.addEventListener('pointerdown', () => post({ type: 'pointer' }), true);
     const summary = document.querySelector('.sweep-summary');

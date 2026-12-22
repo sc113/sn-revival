@@ -2231,7 +2231,18 @@ internal static class Program
                 Require(reviewPosition == review.Bounds.Location, "Editor details never move the actions");
                 int summaryGap = surface.PointToScreen(Point.Empty).Y - toolbar.PointToScreen(new Point(0, toolbar.Height - 2)).Y +
                     surface.LogicalToDeviceUnits(2);
-                int gripHeight = toolbar.Parent.Parent.Controls["actionGrip"].Height;
+                var actionGrip = toolbar.Parent.Parent.Controls["actionGrip"];
+                int gripHeight = actionGrip.Height;
+                int actionCenter = actionGrip.PointToScreen(new Point(actionGrip.Width / 2, 0)).X;
+                string offset = await (Task<string>)evaluate.Invoke(viewer, ["""
+                    (() => {
+                        const rect = document.querySelector('.sweep-comments-grip').getBoundingClientRect();
+                        return Math.round((rect.left + rect.width / 2) * devicePixelRatio);
+                    })()
+                    """]);
+                Require(Math.Abs(surface.PointToScreen(Point.Empty).X + int.Parse(offset) - actionCenter) <= 2,
+                    $"Both grips share the same axis: action {actionCenter}, summary offset {offset}.");
+
                 Require(summaryGap - gripHeight >= 3 && summaryGap - gripHeight <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
                 await CheckThemeAsync(form, sidebar, viewer, evaluate);
                 await CheckDiffViewButtonsAsync(form, viewer, evaluate);
@@ -2998,7 +3009,7 @@ internal static class Program
             SendMessage(form.Handle, 0x7f, 1, 0) != 0 &&
             card.Controls.Count == 1 && card.Contains(panel) && reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
-        RequireFeedRow(reload, settings, restart, countToggle, pendingAge, age, size);
+        RequireFeedRow(settings, reload, restart, countToggle, pendingAge, age, size);
         var sort = Field<Button>(form, "feedSort");
         Require(sort.Parent == heading && heading.ClientRectangle.Contains(sort.Bounds) &&
             sort.Right >= heading.Width - 2, $"Feed sort fits the heading: {sort.Bounds} in {heading.ClientRectangle}");
@@ -3070,8 +3081,7 @@ internal static class Program
             $"Default feed width follows 15% or the button minimum: {split.Panel2.Width}, {availableWidth}, {split.Panel2MinSize}.");
         using (var redraw = new FeedDrawProbe((FeedListBox)sidebar))
         {
-            CheckLiveDivider((LiveSplitContainer)split);
-            Require(redraw.Count > 0, "Releasing the feed divider repaints the visible list rows.");
+            CheckLiveDivider((LiveSplitContainer)split, redraw);
         }
         var revisionsSplit = (LiveSplitContainer)Field<SplitContainer>(form, "splitContainer1");
         revisionsSplit.Panel1Collapsed = false;
@@ -3089,12 +3099,12 @@ internal static class Program
             Require(status.Text == refresh && status.TextAlign == ContentAlignment.MiddleCenter &&
                 TextRenderer.MeasureText(status.Text, status.Font).Width <= status.ClientSize.Width,
                 $"The live feed centers its refresh interval at the minimum sidebar width, got '{status.Text}'.");
-            RequireFeedRow(reload, settings, restart, pause, countToggle, pendingAge, age, size);
+            RequireFeedRow(settings, reload, restart, pause, countToggle, pendingAge, age, size);
             Point[] pausePixels = CheckCenteredFeedIcon(pause);
             form.DoNewPause();
             Require(!pause.Visible, "Pause and resume occupy the same control slot");
             Require(status.Text == "Автообновление на паузе", "Pausing the live feed updates its status.");
-            RequireFeedRow(reload, settings, restart, start, countToggle, pendingAge, age, size);
+            RequireFeedRow(settings, reload, restart, start, countToggle, pendingAge, age, size);
             Require(reload.Enabled, "Live refresh is available when idle.");
             Point[] refreshPixels = CheckCenteredFeedIcon(reload);
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
@@ -3146,7 +3156,7 @@ internal static class Program
         return pixels;
     }
 
-    private static void CheckLiveDivider(LiveSplitContainer split)
+    private static void CheckLiveDivider(LiveSplitContainer split, FeedDrawProbe redraw = null)
     {
         int initial = split.SplitterDistance;
         var handle = split.SplitterRectangle;
@@ -3156,7 +3166,17 @@ internal static class Program
         try
         {
             Send("OnMouseDown", start);
-            Send("OnMouseMove", moved);
+            if (redraw != null)
+            {
+                for (int step = 1; step <= 4; step++)
+                {
+                    int previous = redraw.Count;
+                    Send("OnMouseMove", new Point(start.X + delta * step / 4, start.Y));
+                    Require(redraw.Count > previous, "Feed rows repaint at each drag step before mouse-up.");
+                }
+            }
+            else
+                Send("OnMouseMove", moved);
             Require(split.SplitterDistance == initial + delta && split.Panel1.Width == initial + delta,
                 "Both pane contents resize during the drag, before mouse-up.");
             Send("OnMouseUp", moved);
@@ -4286,8 +4306,7 @@ internal static class Program
                     const summary = list.closest('.sweep-summary');
                     const centered = () => {
                         const handle = grip.getBoundingClientRect();
-                        const card = summary.getBoundingClientRect();
-                        return Math.abs(handle.left + handle.width / 2 - card.left - card.width / 2) < 1;
+                        return Math.abs(handle.left + handle.width / 2 - innerWidth / 2) < 1;
                     };
                     list.firstElementChild.style.height = '22px';
                     const start = grip.getBoundingClientRect().top;

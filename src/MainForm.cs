@@ -61,7 +61,31 @@ namespace sweepnet
         private Label feedStatus;
         private Label feedOverview;
         private string feedProgressHint = "";
-        private readonly Panel feedHeader = new();
+        // Paint native list rows and the surrounding controls in one pass during resizing.
+        private sealed class FeedPanel : Panel
+        {
+            private bool resizing;
+
+            internal void SetResizing(bool value)
+            {
+                if (resizing == value) return;
+                resizing = value;
+                UpdateStyles();
+            }
+
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    const int WS_EX_COMPOSITED = 0x02000000;
+                    var parameters = base.CreateParams;
+                    if (resizing) parameters.ExStyle |= WS_EX_COMPOSITED;
+                    return parameters;
+                }
+            }
+        }
+
+        private readonly FeedPanel feedHeader = new();
         private FeedScanProgress shownFeedScan;
         private bool shownFeedUpdating;
         private ToolStripLabel articleCaption;
@@ -780,7 +804,8 @@ namespace sweepnet
                         FitReviewActions(actions.Width);
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
                     int gripWidth = row.LogicalToDeviceUnits(60);
-                    grip.Bounds = new Rectangle(left + (actions.Width - gripWidth) / 2, height, gripWidth, gripHeight);
+                    int center = left + diff_browser.Left + diff_browser.ClientSize.Width / 2;
+                    grip.Bounds = new Rectangle(center - gripWidth / 2, height, gripWidth, gripHeight);
                     foreach (var button in diffViewButtons.Items.OfType<ToolStripButton>())
                         button.Size = row.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
                     int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
@@ -797,6 +822,7 @@ namespace sweepnet
 
             row.SizeChanged += (_, _) => Arrange();
             row.DpiChangedAfterParent += (_, _) => Arrange();
+            diff_browser.SizeChanged += (_, _) => Arrange();
             panel5.SizeChanged += (_, _) => Arrange();
             panel6.SizeChanged += (_, _) => Arrange();
             feedHeader.VisibleChanged += (_, _) => Arrange();
@@ -859,12 +885,18 @@ namespace sweepnet
                 if (!splitContainer2.Capture)
                     return;
                 customFeedWidth = true;
-                panel6.Invalidate(invalidateChildren: true);
+                panel6.SetResizing(true);
+                feedHeader.SetResizing(true);
+                listbox.Invalidate();
+                listbox.Update();
+                feedHeader.Update();
             };
             splitContainer2.MouseCaptureChanged += (_, _) =>
             {
-                if (!splitContainer2.Capture && !closing && panel6.Visible)
-                    panel6.Refresh();
+                if (splitContainer2.Capture || closing) return;
+                panel6.SetResizing(false);
+                feedHeader.SetResizing(false);
+                if (panel6.Visible) panel6.Refresh();
             };
             splitContainer2.SizeChanged += (_, _) => ApplyDefaultFeedWidth();
             ConfigureFeedSort(AddSidebarHeading(feedHeader, "Pages in the feed", ContentAlignment.MiddleCenter));
@@ -945,7 +977,7 @@ namespace sweepnet
             control_box.Controls.Add(feedRestart);
             control_box.Controls.SetChildIndex(feedSettings, 0);
             control_box.Controls.SetChildIndex(feedRestart, 1);
-            control_box.Controls.SetChildIndex(reload, 0);
+            control_box.Controls.SetChildIndex(reload, 1);
 
             control_box.Visible = true;
             control_box.Anchor = AnchorStyles.None;
@@ -990,8 +1022,8 @@ namespace sweepnet
                     button.Size = size;
             }
             Control[] controls = liveFeed
-                ? [reload, feedSettings, feedRestart, pause, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
-                : [reload, feedSettings, feedRestart, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
+                ? [feedSettings, reload, feedRestart, pause, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
+                : [feedSettings, reload, feedRestart, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
             int feedWidth = Math.Max(LogicalToDeviceUnits(230),
                 feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal));
             int diffWidth = LogicalToDeviceUnits(192);

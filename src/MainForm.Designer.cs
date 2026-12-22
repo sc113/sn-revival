@@ -46,7 +46,7 @@
             this.splitContainer2 = new sweepnet.LiveSplitContainer();
             this.panel5 = new System.Windows.Forms.Panel();
             this.diff_browser = new DiffSurface();
-            this.panel6 = new System.Windows.Forms.Panel();
+            this.panel6 = new FeedPanel();
             this.listbox = new sweepnet.FeedListBox();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.timer2 = new System.Windows.Forms.Timer(this.components);
@@ -736,7 +736,7 @@
         private System.Windows.Forms.SplitContainer splitContainer2;
         private System.Windows.Forms.Panel panel5;
         private DiffSurface diff_browser;
-        private System.Windows.Forms.Panel panel6;
+        private FeedPanel panel6;
         private FeedListBox listbox;
         private System.Windows.Forms.ToolStripButton pro_mode;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator5;
