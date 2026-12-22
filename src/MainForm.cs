@@ -62,8 +62,8 @@ namespace sweepnet
         private Label feedOverview;
         private string feedProgressHint = "";
         private readonly Panel feedHeader = new();
-        private LinkLabel feedContinue;
         private FeedScanProgress shownFeedScan;
+        private bool shownFeedUpdating;
         private ToolStripLabel articleCaption;
         private ToolStripLabel infoCaption;
         private ToolStripLabel browserCaption;
@@ -395,8 +395,7 @@ namespace sweepnet
                 feedStatus.ForeColor = DesktopTheme.Muted;
                 feedOverview.BackColor = DesktopTheme.Background;
                 feedOverview.ForeColor = DesktopTheme.Muted;
-                feedContinue.Parent.BackColor = DesktopTheme.Background;
-                feedContinue.LinkColor = feedContinue.ActiveLinkColor = DesktopTheme.Accent;
+                feedStatus.Parent.BackColor = DesktopTheme.Background;
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
                 splitContainer2.BackColor = DesktopTheme.Background;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
@@ -885,15 +884,8 @@ namespace sweepnet
             };
             feedStatus.SizeChanged += (_, _) => FitFeedStatus(feedStatus);
             feedOverview.SizeChanged += (_, _) => FitFeedStatus(feedOverview);
-            feedContinue = new LinkLabel
-            {
-                Text = T("Continue searching"), AutoSize = true, Anchor = AnchorStyles.None,
-                Visible = false, Margin = new Padding(0, 0, 0, 7)
-            };
-            feedContinue.LinkClicked += (_, _) => RetryFeed();
             feedFooter.Controls.Add(feedStatus);
             feedFooter.Controls.Add(feedOverview);
-            feedFooter.Controls.Add(feedContinue);
             panel6.Controls.Add(feedFooter);
             feedFooter.SendToBack();
             revisionHelp = new Label
@@ -953,7 +945,7 @@ namespace sweepnet
             control_box.Controls.Add(feedRestart);
             control_box.Controls.SetChildIndex(feedSettings, 0);
             control_box.Controls.SetChildIndex(feedRestart, 1);
-            control_box.Controls.SetChildIndex(reload, 2);
+            control_box.Controls.SetChildIndex(reload, 0);
 
             control_box.Visible = true;
             control_box.Anchor = AnchorStyles.None;
@@ -969,10 +961,10 @@ namespace sweepnet
             }
             PaintFeedSymbol(feedSettings, FeedIcon.Settings, () => list_visible && ShowStartHint && !running);
             PaintFeedSymbol(feedRestart, FeedIcon.Restart);
-            PaintFeedSymbol(reload, FeedIcon.Refresh);
+            PaintFeedSymbol(reload, FeedIcon.LoadMore);
             PaintFeedSymbol(start, FeedIcon.Play);
             PaintFeedSymbol(pause, FeedIcon.Pause);
-            reload.Visible = start.Visible = pause.Visible = false;
+            start.Visible = pause.Visible = false;
             feedCountVisibility = CreateFeedOption(FeedIcon.PendingCount, Options.ShowPendingCounts);
             feedPendingVisibility = CreateFeedOption(FeedIcon.PendingAge, Options.ShowPendingAges);
             feedAgeVisibility = CreateFeedOption(FeedIcon.LatestAge, Options.ShowEditAges);
@@ -998,8 +990,8 @@ namespace sweepnet
                     button.Size = size;
             }
             Control[] controls = liveFeed
-                ? [feedSettings, feedRestart, reload, pause, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
-                : [feedSettings, feedRestart, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
+                ? [reload, feedSettings, feedRestart, pause, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
+                : [reload, feedSettings, feedRestart, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
             int feedWidth = Math.Max(LogicalToDeviceUnits(230),
                 feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal));
             int diffWidth = LogicalToDeviceUnits(192);
@@ -1156,8 +1148,8 @@ namespace sweepnet
                 statusExpires = 0;
             }
             if (running && !feedFailed)
-                aw.RefillProjectFeed();
-            if (shownFeedScan != aw.FeedScan)
+                aw.RefillFeed();
+            if (shownFeedScan != aw.FeedScan || shownFeedUpdating != aw.updating)
                 UpdateFeedStatus();
             String ev = aw.GetEvent();
             if (ev == null) { return; }
@@ -1377,7 +1369,7 @@ namespace sweepnet
             back_article_button.Enabled = value;
             d_diff.Enabled = value;
             d_view.Enabled = value;
-            reload.Enabled = feedRestart.Enabled = value || running;
+            feedRestart.Enabled = value || running;
             show_user_info_button.Enabled = value;
             open_page_button.Enabled = !openingPage;
             UpdateThanksButton();
@@ -1410,11 +1402,15 @@ namespace sweepnet
 
         private void UpdateFeedStatus()
         {
+            shownFeedUpdating = aw.updating;
             shownFeedScan = aw.FeedScan;
             bool showScan = running && !liveFeed && !feedFailed && shownFeedScan != null;
-            bool canContinue = showScan && shownFeedScan.Stage == FeedScanStage.Paused;
+            bool technicalBatch = showScan && shownFeedScan.Stage == FeedScanStage.Found && aw.IsTechnicalFeed;
+            bool canContinue = showScan && !shownFeedUpdating && (shownFeedScan.Stage == FeedScanStage.Paused || technicalBatch);
             string hint = null;
-            feedContinue.Visible = canContinue;
+            bool listMode = !liveFeed && StreamConfig.GetWMode() == WorkMode.List;
+            reload.Enabled = running && !shownFeedUpdating && !listMode &&
+                (liveFeed || feedFailed || shownFeedScan?.Stage != FeedScanStage.Exhausted);
             string stateText;
             if (!running)
                 stateText = "";
@@ -1432,18 +1428,21 @@ namespace sweepnet
                 {
                     FeedScanStage.Requesting => T("Waiting for the wiki to return pages…"),
                     FeedScanStage.Checking => string.Format(T("Checking this batch: {0:N0} pages…"), scan.BatchSize),
-                    FeedScanStage.Paused => T("No matches in this part"),
+                    FeedScanStage.Paused => T("Paused: no new matches"),
                     FeedScanStage.Exhausted => T("Search finished · no more matches"),
                     _ => T("Batch loaded · more pages available")
                 };
                 string caption = scan.Stage switch
                 {
-                    FeedScanStage.Found => T("More to scan"),
+                    FeedScanStage.Found when technicalBatch => T(shownFeedUpdating ? "Loading edit details" : "Queue ready"),
+                    FeedScanStage.Found => T("Batch ready"),
                     FeedScanStage.Exhausted => T("Search finished"),
                     _ => state
                 };
                 stateText = caption + " · " + DescribeScanCount(scan);
-                hint = scan.Stage == FeedScanStage.Paused
+                if (scan.Stage == FeedScanStage.Paused)
+                    stateText += Environment.NewLine + "▶+ " + T("Continue searching");
+                hint = canContinue
                     ? T("There are more pages to check. Continue from the current position or change the filters.")
                     : state;
             }
@@ -1462,13 +1461,84 @@ namespace sweepnet
             DoUpdateTraffic();
             if (feedHints != null)
             {
-                SetFeedHint(feedStatus, hint);
                 string restartHint = T(feedFailed ? "Retry loading the feed" :
-                    canContinue ? "Continue searching" : "Start the feed from the beginning");
+                    shownFeedScan?.Stage == FeedScanStage.Paused ? "Continue searching" : "Start the feed from the beginning");
                 feedRestart.AccessibleName = restartHint;
                 SetFeedHint(feedRestart, restartHint);
-                SetFeedHint(feedContinue, canContinue ? hint : null);
+                reload.AccessibleName = T(feedFailed ? "Retry loading the feed" : liveFeed ? "Refresh feed" : "Load more pages");
+                string rules = running ? DescribeFeedBatch() : null;
+                SetFeedHint(reload, reload.AccessibleName + Environment.NewLine + rules);
+                SetFeedHint(feedStatus, string.Join(Environment.NewLine, new[] { hint, rules }.Where(t => !string.IsNullOrEmpty(t))));
             }
+        }
+
+        private string DescribeFeedBatch()
+        {
+            var mode = StreamConfig.GetWMode();
+            if (liveFeed) return string.Format(T("Refresh the latest edits (up to {0} per request)."), Options.GetOption("recent_count"));
+
+            if (mode == WorkMode.List) return T("The entire list is already loaded.");
+            int size = mode == WorkMode.Contribution ? Math.Min(aw.count_p, 50) : aw.count_p;
+            string source = mode switch
+            {
+                WorkMode.Contribution => T("Contributions") + " · " + StreamConfig.GetUser(),
+                WorkMode.UnreviewedArticles => T("Unreviewed pages"),
+                _ => StreamConfig.GetSubmode_1() switch
+                {
+                    StreamConfig.PendingMarkupAddition => T("Minor technical edit"),
+                    StreamConfig.PendingWikiProject => T("WikiProject") + " · " + StreamConfig.GetOption("wiki_project"),
+                    StreamConfig.PendingStabilized => T("Stabilized pages"),
+                    StreamConfig.PendingDisambiguation => T("Disambiguation pages"),
+                    0 => T("Newest first"),
+                    1 => T("Oldest first"),
+                    2 => T("From a date") + " · " + StreamConfig.GetStart_1(),
+                    3 => T("From your watchlist"),
+                    4 => T("Random position"),
+                    5 => T("From a category") + " · " + StreamConfig.GetParamCategory(),
+                    _ => T("Re-review")
+                }
+            };
+            var lines = new List<string> { source };
+            if (aw.IsProjectFeed)
+                lines.Add(string.Format(T("Category: up to {0} entries per request. Check up to {1} pages at a time."),
+                    WikiProjectFeed.CategoryBatchSize, WikiProjectFeed.SubjectBatchSize));
+            else if (mode == WorkMode.DatedArticles && StreamConfig.GetSubmode_1() == StreamConfig.PendingStabilized &&
+                StreamConfig.GetDirection() != "auto")
+                size = 50;
+            if (!aw.IsProjectFeed)
+                lines.Add(string.Format(T("Up to {0} entries per request before filtering."), size));
+            if (aw.IsTechnicalFeed || mode == WorkMode.Contribution)
+                lines.Add(string.Format(T("Without matches, pause after {0} batches or {1} s."),
+                    CoreOperations.TechnicalSearchBatchLimit, CoreOperations.TechnicalSearchTimeSlice.TotalSeconds));
+            if (aw.IsTechnicalFeed)
+            {
+                var rules = StreamConfig.TechnicalEditFilter;
+                lines.Add(T(StreamConfig.GetDirection() == "older" ? "Oldest first" : "Newest first"));
+                lines.Add(T("Maximum pending revisions") + ": " + rules.MaxEdits);
+                AddRule("Templates", TechnicalChange.Template, TechnicalChange.RemoveTemplate, rules.MaxTemplates);
+                AddRule("Categories", TechnicalChange.Category, TechnicalChange.RemoveCategory, rules.MaxCategories);
+                AddRule("Files", TechnicalChange.File, TechnicalChange.RemoveFile, rules.MaxFiles);
+                AddRule("Wikilinks", TechnicalChange.Wikilinks, TechnicalChange.RemoveLink);
+                AddRule("Punctuation", TechnicalChange.Punctuation, TechnicalChange.RemovePunctuation);
+                AddRule("Special characters", TechnicalChange.Symbols, TechnicalChange.RemoveSymbols);
+                if (rules.Includes(TechnicalChange.Marks))
+                    lines.Add(T("Punctuation and special characters per edit") + ": " + rules.MaxSymbols);
+
+                void AddRule(string name, TechnicalChange add, TechnicalChange remove, int? limit = null)
+                {
+                    if (!rules.Includes(add | remove)) return;
+                    string signs = (rules.Includes(add) ? "+" : "") + (rules.Includes(remove) ? "−" : "");
+                    lines.Add($"{T(name)}  {signs} {limit}".TrimEnd());
+                }
+            }
+            int maxDiff = StreamConfig.GetOptionInt("max_diff");
+            if (maxDiff > 0) lines.Add(T("Maximum diff size (bytes)") + ": " + maxDiff);
+            var range = StreamConfig.PendingRevisions;
+            if (range.Min > 0 || range.Max > 0)
+                lines.Add(T("Pending revisions") + $": {range.Min}–" + (range.Max > 0 ? range.Max.ToString() : "∞"));
+            if (shownFeedScan?.Stage != FeedScanStage.Exhausted)
+                lines.Add(T("Append matches from the current position."));
+            return string.Join(Environment.NewLine, lines);
         }
 
         private string DescribeScanCount(FeedScanProgress scan)
@@ -1605,7 +1675,6 @@ namespace sweepnet
 
         private void UpdateFeedButtons()
         {
-            reload.Visible = liveFeed;
             start.Visible = liveFeed && !timer2.Enabled;
             pause.Visible = liveFeed && timer2.Enabled;
             UpdateFeedStatus();
@@ -1750,10 +1819,10 @@ namespace sweepnet
             p_gmc.Text = T("Group consecutive edits by author");
             p_review.Text = T("Review the selected changes");
             p_review.ToolTipText = aw.mysite.HasReviewRight ? p_review.Text : PatrolUnavailableHint;
-            feedHints = new ToolTip(components);
+            feedHints = new ToolTip(components) { AutoPopDelay = 15000 };
             AddHint(feedHints, feedSort, "Sort loaded pages");
             AddHint(feedHints, feedSettings, "Stream configuration");
-            AddHint(feedHints, reload, "Refresh feed");
+            AddHint(feedHints, reload, "Load more pages");
             AddHint(feedHints, start, "Resume feed");
             AddHint(feedHints, pause, "Pause feed");
             AddHint(feedHints, feedCountVisibility, "Pending revisions");
@@ -2250,7 +2319,15 @@ namespace sweepnet
             DoNewPause();
         }
 
-        private void reload_Click(object sender, EventArgs e) => DoNewModeTick();
+        private void reload_Click(object sender, EventArgs e)
+        {
+            if (!reload.Enabled) return;
+            if (liveFeed || feedFailed)
+                DoNewModeTick();
+            else
+                aw.ResumeFeed(append: true);
+            UpdateFeedStatus();
+        }
 
         private void listbox_SelectedIndexChanged(object sender, EventArgs e)
         {

@@ -293,7 +293,16 @@
   <phrase><orig>Waiting for the wiki to return pages…</orig><new>Warte auf Seiten vom Wiki …</new></phrase>
   <phrase><orig>Checking this batch: {0:N0} pages…</orig><new>Dieser Stapel wird geprüft: {0:N0} Seiten …</new></phrase>
   <phrase><orig>Pages checked: {0:N0}</orig><new>Geprüfte Seiten: {0:N0}</new></phrase>
-  <phrase><orig>No matches in this part</orig><new>Keine Treffer in diesem Abschnitt</new></phrase>
+  <phrase><orig>Load more pages</orig><new>Weitere Seiten laden</new></phrase>
+  <phrase><orig>The entire list is already loaded.</orig><new>Die gesamte Liste wurde bereits hinzugefügt.</new></phrase>
+  <phrase><orig>Refresh the latest edits (up to {0} per request).</orig><new>Letzte Änderungen aktualisieren (bis zu {0} pro Anfrage).</new></phrase>
+  <phrase><orig>Category: up to {0} entries per request. Check up to {1} pages at a time.</orig><new>Kategorie — bis zu {0} Einträge pro Anfrage. Prüfung in Gruppen von {1} Seiten.</new></phrase>
+  <phrase><orig>Up to {0} entries per request before filtering.</orig><new>Bis zu {0} Einträge pro Anfrage vor der Filterung.</new></phrase>
+  <phrase><orig>Without matches, pause after {0} batches or {1} s.</orig><new>Ohne Treffer Pause nach {0} Durchläufen oder {1} s.</new></phrase>
+  <phrase><orig>Append matches from the current position.</orig><new>Ab der aktuellen Position weitersuchen und Treffer hinzufügen.</new></phrase>
+  <phrase><orig>Loading edit details</orig><new>Lade Details</new></phrase>
+  <phrase><orig>Queue ready</orig><new>Vorrat aufgefüllt</new></phrase>
+  <phrase><orig>Paused: no new matches</orig><new>Pause · keine neuen Treffer</new></phrase>
   <phrase><orig>Search finished · no more matches</orig><new>Suche abgeschlossen · keine weiteren Treffer</new></phrase>
   <phrase><orig>Continue searching</orig><new>Suche fortsetzen</new></phrase>
   <phrase><orig>There are more pages to check. Continue from the current position or change the filters.</orig><new>Es gibt weitere Seiten zu prüfen. Setze die Suche fort oder ändere die Filter.</new></phrase>
@@ -613,7 +622,7 @@
   <phrase><orig>Scanned: {0:N0} of {1:N0}</orig><new>{0:N0} von {1:N0} gesichtet</new></phrase>
   <phrase><orig>Scanned: {0:N0}</orig><new>{0:N0} gesichtet</new></phrase>
   <phrase><orig>Batch loaded · more pages available</orig><new>Stapel geladen · Suche wird fortgesetzt</new></phrase>
-  <phrase><orig>More to scan</orig><new>Suche geht weiter</new></phrase>
+  <phrase><orig>Batch ready</orig><new>Abschnitt geladen</new></phrase>
   <phrase><orig>Search finished</orig><new>Suche beendet</new></phrase>
   <phrase><orig>Loaded: {0:N0} of {1:N0}</orig><new>Geladen {0:N0} von {1:N0}</new></phrase>
   <phrase><orig>Reviewed: {0:N0}</orig><new>Geprüft {0:N0}</new></phrase>

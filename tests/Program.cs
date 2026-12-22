@@ -2420,10 +2420,10 @@ internal static class Program
             WaitUntil(() => fixture.Entered.Task.IsCompleted);
             form.CheckEvents();
             var status = Field<Label>(form, "feedStatus");
-            var continueLink = Field<LinkLabel>(form, "feedContinue");
+            var more = Field<Button>(form, "reload");
             var overview = Field<Label>(form, "feedOverview");
             Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("обработано 0") &&
-                overview.Text.Contains("Загружено 0 из 0") && !continueLink.Visible,
+                overview.Text.Contains("Загружено 0 из 0") && !more.Enabled,
                 "The empty sidebar shows a batch being checked before any results arrive.");
 
             fixture.Release.TrySetResult();
@@ -2432,17 +2432,34 @@ internal static class Program
             int limit = CoreOperations.TechnicalSearchBatchLimit;
             var sidebar = Field<FeedListBox>(form, "listbox");
             Require(core.FeedScan is { Stage: FeedScanStage.Paused } scan && scan.Examined == limit &&
-                status.Text.Contains("Совпадений пока нет") && continueLink.Visible && !core.Update() &&
+                status.Text.Contains("новых совпадений нет") && more.Enabled && !core.Update() &&
                 sidebar.Items.Count == 0 && sidebar.Bottom == status.Parent.Top &&
-                overview.Top >= status.Bottom && continueLink.Top >= overview.Bottom && continueLink.Bottom <= status.Parent.ClientSize.Height,
+                overview.Top >= status.Bottom && Field<ToolTip>(form, "feedHints").GetToolTip(more).Contains("35"),
                 "The empty search pauses after a bounded scan and offers to continue.");
 
-            var click = typeof(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.Instance | BindingFlags.NonPublic);
-            click.Invoke(continueLink, [new LinkLabelLinkClickedEventArgs(continueLink.Links[0])]);
+            var progress = typeof(CoreOperations).GetField("feedScan", BindingFlags.Instance | BindingFlags.NonPublic);
+            progress.SetValue(core, core.FeedScan with { Stage = FeedScanStage.Found });
+            core.list.list.AddRange(Enumerable.Range(0, 8).Select(i => new Element { title = $"Ready {i}", loaded = true }));
+            form.CheckEvents();
+            Require(!core.updating && more.Enabled && status.Text.Contains("Запас пополнен"),
+                "A full technical queue allows manual continuation.");
+            core.list.list.RemoveRange(3, 5);
+            form.CheckEvents();
+            WaitUntil(() => !core.updating);
+            form.CheckEvents();
+            Require(core.FeedScan.Stage == FeedScanStage.Exhausted && fixture.Cursors.Count == limit + 1,
+                "Three remaining results trigger automatic continuation without navigation.");
+            core.list.list.Clear();
+            form.Stop_Work();
+            fixture.Cursors.Clear();
+            form.Start_Work();
+            WaitUntil(() => !core.updating);
+            form.CheckEvents();
+            more.PerformClick();
             WaitUntil(() => !core.updating);
             form.CheckEvents();
             Require(core.FeedScan is { Stage: FeedScanStage.Exhausted } end && end.Examined == limit + 1 &&
-                status.Text.Contains("Поиск завершён") && status.Text.Contains($"{limit + 1} из {limit + 1}") && !continueLink.Visible &&
+                status.Text.Contains("Поиск завершён") && status.Text.Contains($"{limit + 1} из {limit + 1}") && !more.Enabled &&
                 fixture.Cursors.SequenceEqual(Enumerable.Range(0, limit + 1)),
                 "Continuing preserves the cursor and count, then distinguishes a fully exhausted source.");
             core.list.list.AddRange([new Element { title = "Проверенная", reviewed = true, showed = true, loaded = true },
@@ -2979,9 +2996,9 @@ internal static class Program
             Math.Abs(card.Parent.RectangleToScreen(card.Bounds).Bottom - sidebar.PointToScreen(Point.Empty).Y) <= 2 &&
             Math.Abs(card.PointToScreen(Point.Empty).X - sidebar.PointToScreen(Point.Empty).X) <= 2 &&
             SendMessage(form.Handle, 0x7f, 1, 0) != 0 &&
-            card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
+            card.Controls.Count == 1 && card.Contains(panel) && reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
-        RequireFeedRow(settings, restart, countToggle, pendingAge, age, size);
+        RequireFeedRow(reload, settings, restart, countToggle, pendingAge, age, size);
         var sort = Field<Button>(form, "feedSort");
         Require(sort.Parent == heading && heading.ClientRectangle.Contains(sort.Bounds) &&
             sort.Right >= heading.Width - 2, $"Feed sort fits the heading: {sort.Bounds} in {heading.ClientRectangle}");
@@ -3072,12 +3089,13 @@ internal static class Program
             Require(status.Text == refresh && status.TextAlign == ContentAlignment.MiddleCenter &&
                 TextRenderer.MeasureText(status.Text, status.Font).Width <= status.ClientSize.Width,
                 $"The live feed centers its refresh interval at the minimum sidebar width, got '{status.Text}'.");
-            RequireFeedRow(settings, restart, reload, pause, countToggle, pendingAge, age, size);
+            RequireFeedRow(reload, settings, restart, pause, countToggle, pendingAge, age, size);
             Point[] pausePixels = CheckCenteredFeedIcon(pause);
             form.DoNewPause();
             Require(!pause.Visible, "Pause and resume occupy the same control slot");
             Require(status.Text == "Автообновление на паузе", "Pausing the live feed updates its status.");
-            RequireFeedRow(settings, restart, reload, start, countToggle, pendingAge, age, size);
+            RequireFeedRow(reload, settings, restart, start, countToggle, pendingAge, age, size);
+            Require(reload.Enabled, "Live refresh is available when idle.");
             Point[] refreshPixels = CheckCenteredFeedIcon(reload);
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
             Require(!refreshPixels.SequenceEqual(restartPixels), "Refresh and restart have distinct symbols");

@@ -335,7 +335,16 @@
   <phrase><orig>Waiting for the wiki to return pages…</orig><new>Чекаємо на список від вікі…</new></phrase>
   <phrase><orig>Checking this batch: {0:N0} pages…</orig><new>Перевіряємо сторінки · {0:N0} у порції</new></phrase>
   <phrase><orig>Pages checked: {0:N0}</orig><new>Перевірено сторінок · {0:N0}</new></phrase>
-  <phrase><orig>No matches in this part</orig><new>Збігів поки немає</new></phrase>
+  <phrase><orig>Load more pages</orig><new>Довантажити сторінки</new></phrase>
+  <phrase><orig>The entire list is already loaded.</orig><new>Увесь список уже додано.</new></phrase>
+  <phrase><orig>Refresh the latest edits (up to {0} per request).</orig><new>Оновити свіжі редагування (до {0} за запит).</new></phrase>
+  <phrase><orig>Category: up to {0} entries per request. Check up to {1} pages at a time.</orig><new>Категорія — до {0} записів за запит. Перевірка по {1} сторінок.</new></phrase>
+  <phrase><orig>Up to {0} entries per request before filtering.</orig><new>До {0} записів за запит до фільтрування.</new></phrase>
+  <phrase><orig>Without matches, pause after {0} batches or {1} s.</orig><new>Якщо збігів немає, пауза після {0} порцій або {1} с.</new></phrase>
+  <phrase><orig>Append matches from the current position.</orig><new>Продовжити з поточного місця й додати знайдені сторінки.</new></phrase>
+  <phrase><orig>Loading edit details</orig><new>Завантаження даних</new></phrase>
+  <phrase><orig>Queue ready</orig><new>Чергу поповнено</new></phrase>
+  <phrase><orig>Paused: no new matches</orig><new>Пауза · нових збігів немає</new></phrase>
   <phrase><orig>Search finished · no more matches</orig><new>Пошук завершено · більше збігів немає</new></phrase>
   <phrase><orig>Continue searching</orig><new>Продовжити пошук</new></phrase>
   <phrase><orig>There are more pages to check. Continue from the current position or change the filters.</orig><new>У джерелі ще є сторінки. Можна продовжити з цього місця або змінити фільтри.</new></phrase>
@@ -655,7 +664,7 @@
   <phrase><orig>Scanned: {0:N0} of {1:N0}</orig><new>оброблено {0:N0} з {1:N0}</new></phrase>
   <phrase><orig>Scanned: {0:N0}</orig><new>оброблено {0:N0}</new></phrase>
   <phrase><orig>Batch loaded · more pages available</orig><new>Порцію завантажено · пошук триватиме</new></phrase>
-  <phrase><orig>More to scan</orig><new>Пошук триватиме</new></phrase>
+  <phrase><orig>Batch ready</orig><new>Порцію завантажено</new></phrase>
   <phrase><orig>Search finished</orig><new>Пошук завершено</new></phrase>
   <phrase><orig>Loaded: {0:N0} of {1:N0}</orig><new>Завантажено {0:N0} з {1:N0}</new></phrase>
   <phrase><orig>Reviewed: {0:N0}</orig><new>Відпатрульовано {0:N0}</new></phrase>

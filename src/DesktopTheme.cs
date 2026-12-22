@@ -10,7 +10,7 @@ namespace sweepnet
 {
     internal enum FeedIcon
     {
-        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, SortMenu, Gear, Age, Size, Participants, BrowserEdit, BrowserDiff,
+        Settings, Restart, Refresh, LoadMore, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, SortMenu, Gear, Age, Size, Participants, BrowserEdit, BrowserDiff,
         Visited, Back, Check, Next, Undo, Cross, Minus, Heart, PageLookup
     }
 
@@ -258,6 +258,11 @@ namespace sweepnet
                     graphics.DrawArc(pen, 3, 3, 10, 10, 10, 140);
                     graphics.DrawLines(pen, new PointF[] { new(12.5f, 2.5f), new(12.5f, 5.5f), new(9.5f, 5.5f) });
                     graphics.DrawLines(pen, new PointF[] { new(3.5f, 13.5f), new(3.5f, 10.5f), new(6.5f, 10.5f) });
+                    break;
+                case FeedIcon.LoadMore:
+                    graphics.FillPolygon(brush, new PointF[] { new(1, 3), new(8, 8), new(1, 13) });
+                    graphics.DrawLine(pen, 9, 8, 15, 8);
+                    graphics.DrawLine(pen, 12, 5, 12, 11);
                     break;
                 case FeedIcon.Play:
                     graphics.FillPolygon(brush, new PointF[] { new(3.75f, 2.5f), new(12.25f, 8), new(3.75f, 13.5f) });

@@ -54,7 +54,7 @@ namespace sweepnet
             return date != 0 ? date : string.CompareOrdinal(left.title, right.title);
         }
         internal const int TechnicalSearchBatchLimit = 8;
-        private static readonly TimeSpan TechnicalSearchTimeSlice = TimeSpan.FromSeconds(20);
+        internal static readonly TimeSpan TechnicalSearchTimeSlice = TimeSpan.FromSeconds(20);
         public volatile bool updating;
         public DiffCache dc;
         public RevCache rrc;
@@ -341,34 +341,44 @@ namespace sweepnet
             return true;
         }
 
-        internal bool ResumeFeed()
+        internal bool ResumeFeed(bool append = false)
         {
             if (updating)
                 return false;
             feedPausedByError = false;
             if (feedScan is { Stage: FeedScanStage.Paused } paused)
                 feedScan = paused with { Stage = FeedScanStage.Requesting };
-            return Update();
+            return Update(backgr: append, append: append);
         }
 
-        internal void RefillProjectFeed()
+        internal bool IsTechnicalFeed => StreamConfig.GetWMode() == WorkMode.DatedArticles &&
+            StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
+
+        internal void RefillFeed()
         {
-            if (updating || feedFinished || !mysite.IsRussianWikipedia ||
-                StreamConfig.GetWMode() != WorkMode.DatedArticles ||
-                StreamConfig.GetSubmode_1() != StreamConfig.PendingWikiProject)
+            if (updating || feedFinished || feedPausedByError || StreamConfig.GetWMode() != WorkMode.DatedArticles)
                 return;
 
-            if (ProjectSlots() > 0)
+            if (IsTechnicalFeed)
+            {
+                if (feedScan?.Stage == FeedScanStage.Found && PendingQueueCount() < Math.Max(1, count_p / 4))
+                    Update(backgr: true);
+                return;
+            }
+
+            if (mysite.IsRussianWikipedia && StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject && ProjectSlots() > 0)
                 Update(backgr: true);
         }
 
-        private int ProjectSlots()
+        private int ProjectSlots() => count_p - PendingQueueCount();
+
+        private int PendingQueueCount()
         {
             lock (list.list)
-                return count_p - list.list.Count(item => !item.delete_me && !item.skip_me && !item.reviewed && !item.rejected);
+                return list.list.Count(item => !item.delete_me && !item.skip_me && !item.reviewed && !item.rejected);
         }
 
-        public bool Update(bool backgr = false, bool fin = false, bool thr = true)
+        public bool Update(bool backgr = false, bool fin = false, bool thr = true, bool append = false)
         {
             if (updating || feedPausedByError || feedScan is { Stage: FeedScanStage.Paused })
                 return false;
@@ -409,7 +419,7 @@ namespace sweepnet
                         UpdateFeed(token =>
                         {
                             ReportScan(FeedScanStage.Requesting, project.Examined, token, project.Total);
-                            var batch = project.FillQueue(mysite, ProjectSlots(), token,
+                            var batch = project.FillQueue(mysite, append ? count_p : ProjectSlots(), token,
                                 examined => ReportScan(FeedScanStage.Requesting, examined, token, project.Total));
                             ReportScan(batch.Finished ? FeedScanStage.Exhausted :
                                 batch.Items.Length > 0 ? FeedScanStage.Found : FeedScanStage.Requesting,
