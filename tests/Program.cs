@@ -1275,6 +1275,12 @@ internal static class Program
                 var other = Field<CheckBox>(stream, "otherProjectNamespaces");
                 Require(picker.Visible && picker.Enabled && (string)picker.SelectedItem == "Пример" && other.Visible && other.Checked,
                     "Selecting the WikiProject source loads its projects and includes other namespaces.");
+                picker.Items.AddRange(["Канада", "Коми", "Компьютерные игры", "Москва", "Омск", "Париж"]);
+                foreach (char key in "комп")
+                    typeof(Control).GetMethod("OnKeyPress", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .Invoke(picker, [new KeyPressEventArgs(key)]);
+                Require(picker.Text == "Компьютерные игры", "Search projects by the entire typed prefix.");
+                picker.SelectedIndex = 0;
                 typeof(StreamConf).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(stream, null);
             }
             catch (Exception error) { failure = error; stream.Close(); }
@@ -2348,7 +2354,8 @@ internal static class Program
             core.list.list.AddRange([new Element { title = "Проверенная", reviewed = true, showed = true, loaded = true },
                 new Element { title = "Непроверенная", loaded = true }]);
             form.DoListTick();
-            Require(overview.Text.Contains("Загружено 2 из 2") && overview.Text.Contains("Отпатрулировано 1") && overview.Text.Contains("Просмотрено 1") &&
+            Require(overview.Text.Contains("Загружено 2 из 2") && !overview.Text.Contains("Отпатрулировано") &&
+                Field<ToolStripLabel>(form, "reviewedCount").ToolTipText.Contains("Просмотрено 1 · Отпатрулировано 1") &&
                 overview.Bottom == status.Parent.ClientSize.Height && sidebar.Bottom == status.Parent.Top,
                 "The footer shows current feed totals beneath the scan status without overlap.");
             core.list.list.Clear();
@@ -2363,7 +2370,7 @@ internal static class Program
             core.list.list[6].loaded = true;
             form.DoListTick();
             Require(overview.Text.Contains("Загружено 7 из 20 · В очереди 13") &&
-                overview.Text.Contains("Просмотрено 1 · Отпатрулировано 0"),
+                Field<ToolStripLabel>(form, "viewedCount").ToolTipText.Contains("Просмотрено 1 · Отпатрулировано 0"),
                 "Loading advances independently of viewing and reviewing.");
             Console.WriteLine("Technical feed progress passed: candidate counts, pause, cursor continuation and exhaustion.");
         }
@@ -2731,7 +2738,8 @@ internal static class Program
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
             status.Parent.Parent == sidebar.Parent && status.Parent.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
-            Field<Label>(form, "feedOverview").Text.Contains("Отпатрулировано 0") &&
+            !Field<Label>(form, "feedOverview").Text.Contains("Отпатрулировано") &&
+            reviewed.ToolTipText.Contains("Отпатрулировано 0") &&
             !form.Controls.OfType<StatusStrip>().Any() &&
             reviewed.ToolTipText.Contains("Трафик"), "The counters have traffic hints and refresh status is under the page list.");
         CheckProgressBadges(form);
@@ -2865,7 +2873,7 @@ internal static class Program
         var pendingAge = Field<CheckBox>(form, "feedPendingVisibility");
         var age = Field<CheckBox>(form, "feedAgeVisibility");
         var size = Field<CheckBox>(form, "feedSizeVisibility");
-        var heading = sidebar.Parent.Controls.OfType<Label>().Single(label => label.Dock == DockStyle.Top);
+        var heading = card.Parent.Controls.OfType<Label>().Single(label => label.Dock == DockStyle.Top);
         var lookup = Field<ToolStripButton>(form, "open_page_button");
         var comparison = Field<ToolStripButton>(form, "d_diff");
         var versions = Field<ToolStripButton>(form, "pro_mode");
@@ -2873,7 +2881,10 @@ internal static class Program
         Require(lookupCaption.Text == "Открыть страницу" && lookup.ToolTipText == "Открыть страницу для патрулирования" &&
             lookup.Size.Width == lookup.Size.Height && lookupCaption.Bounds.Right <= lookup.Bounds.Left,
             "The square open-page button has a separate label on the left and a localized hint.");
-        Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
+        Require(card.Parent.Parent == toolbar.Parent.Parent && card.Top == heading.Bottom && sidebar.Top == 0 &&
+            card.Parent.RectangleToScreen(card.Bounds).Bottom <= sidebar.PointToScreen(Point.Empty).Y &&
+            Math.Abs(card.PointToScreen(Point.Empty).X - sidebar.PointToScreen(Point.Empty).X) <= 2 &&
+            SendMessage(form.Handle, 0x7f, 1, 0) != 0 &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
         RequireFeedRow(settings, restart, countToggle, pendingAge, age, size);

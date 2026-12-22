@@ -140,6 +140,23 @@ namespace sweepnet
             wikiProjectStatus.Visible = false;
             wikiProjectField.Controls.Add(wikiProjectStatus);
             wikiProject.Enabled = false;
+            string prefix = "";
+            long lastKey = 0;
+            wikiProject.DropDown += (_, _) => prefix = "";
+            wikiProject.LostFocus += (_, _) => prefix = "";
+            wikiProject.KeyPress += (_, e) =>
+            {
+                if (char.IsControl(e.KeyChar)) return;
+                e.Handled = true;
+                long now = Environment.TickCount64;
+                if (now - lastKey > 1500) prefix = "";
+                lastKey = now;
+                string candidate = prefix + e.KeyChar;
+                int match = wikiProject.FindString(candidate, -1);
+                if (match < 0) return;
+                prefix = candidate;
+                wikiProject.SelectedIndex = match;
+            };
             pagesGroup.Controls.Add(wikiProjectField);
 
             var change = PendingGroup("Pending edit criteria", (StreamConfig.PendingMarkupAddition, "Minor technical edit",

@@ -60,6 +60,8 @@ namespace sweepnet
         private ToolStripLabel actionStatus;
         private Label feedStatus;
         private Label feedOverview;
+        private string feedProgressHint = "";
+        private readonly Panel feedHeader = new();
         private LinkLabel feedContinue;
         private FeedScanProgress shownFeedScan;
         private ToolStripLabel articleCaption;
@@ -336,6 +338,8 @@ namespace sweepnet
         {
             InitializeComponent();
             Icon = AppIdentity.Icon;
+            HandleCreated += (_, _) => AppIdentity.SetTaskbarIcon(Handle);
+            Shown += (_, _) => AppIdentity.SetTaskbarIcon(Handle);
             ConfigureToolbar();
             ConfigureWorkspace();
             DesktopTheme.Apply(this, borderlessStrips: [pages_tool_panel, revs_tool_panel, diffViewButtons]);
@@ -746,6 +750,7 @@ namespace sweepnet
                 Arrange();
             };
             grip.MouseUp += (_, _) => grip.Capture = false;
+            row.Controls.Add(feedHeader);
             row.Controls.Add(grip);
             row.Controls.Add(actions);
             row.Controls.Add(diffViewButtons);
@@ -768,6 +773,12 @@ namespace sweepnet
                     for (Control pane = panel5; pane != main_panel; pane = pane.Parent)
                         left += pane.Left;
 
+                    int headerHeight = list_visible ? feedSort.Parent.Height + feedCard.PreferredSize.Height : 0;
+                    height = Math.Max(height, headerHeight - gripHeight);
+                    feedHeader.Bounds = new Rectangle(row.Width - panel6.Width, 0, panel6.Width, height + gripHeight);
+                    // A tall feed header can keep the host size fixed during a short drag.
+                    if (actions.Height == height && actions.Width == panel5.ClientSize.Width)
+                        FitReviewActions(actions.Width);
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
                     int gripWidth = row.LogicalToDeviceUnits(60);
                     grip.Bounds = new Rectangle(left + (actions.Width - gripWidth) / 2, height, gripWidth, gripHeight);
@@ -786,6 +797,8 @@ namespace sweepnet
             row.SizeChanged += (_, _) => Arrange();
             row.DpiChangedAfterParent += (_, _) => Arrange();
             panel5.SizeChanged += (_, _) => Arrange();
+            panel6.SizeChanged += (_, _) => Arrange();
+            feedHeader.VisibleChanged += (_, _) => Arrange();
             splitContainer1.SplitterMoved += (_, _) => Arrange();
             splitContainer2.SplitterMoved += (_, _) => Arrange();
             pages_tool_panel.LayoutCompleted += (_, _) => Arrange();
@@ -835,7 +848,6 @@ namespace sweepnet
             splitContainer2.FixedPanel = FixedPanel.Panel2;
             panel3.Dock = panel5.Dock = panel6.Dock = DockStyle.Fill;
             main_panel.Controls.Add(viewTools);
-            ConfigureActionRow();
             panel5.BackColor = DesktopTheme.Surface;
             revbox.IntegralHeight = false;
             listbox.BorderStyle = revbox.BorderStyle = BorderStyle.None;
@@ -854,7 +866,8 @@ namespace sweepnet
                     panel6.Refresh();
             };
             splitContainer2.SizeChanged += (_, _) => ApplyDefaultFeedWidth();
-            ConfigureFeedSort(AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter));
+            ConfigureFeedSort(AddSidebarHeading(feedHeader, "Pages in the feed", ContentAlignment.MiddleCenter));
+            ConfigureActionRow();
             var feedFooter = DialogLayout.Column(DockStyle.Bottom);
             feedFooter.Font = new Font(Font.FontFamily, 9f);
             feedStatus = new Label
@@ -909,7 +922,7 @@ namespace sweepnet
                 ColumnCount = 1,
                 RowCount = 1,
                 Dock = DockStyle.Top,
-                Padding = new Padding(7, 6, 7, 6),
+                Padding = new Padding(7, 2, 7, 2),
                 Margin = Padding.Empty
             };
             feedCard.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -967,7 +980,7 @@ namespace sweepnet
             listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked, feedCountVisibility.Checked);
             feedCard.Controls.Add(control_box, 0, 0);
 
-            panel6.Controls.Add(feedCard);
+            feedHeader.Controls.Add(feedCard);
             feedCard.SendToBack();
             UpdateFeedMinimumWidth();
         }
@@ -1059,6 +1072,7 @@ namespace sweepnet
             feedSort = new Button();
             feedSort.Paint += (_, e) => DesktopTheme.DrawFeedIcon(e.Graphics, feedSort.ClientRectangle,
                 FeedIcon.SortMenu, feedSort.ForeColor);
+            heading.Height = 24;
             heading.AutoEllipsis = true;
             heading.Controls.Add(feedSort);
             heading.Padding = new Padding(0, 0, 32, 0);
@@ -1139,7 +1153,6 @@ namespace sweepnet
                 actionStatus.Text = "";
                 statusExpires = 0;
             }
-            DoUpdateTraffic();
             if (running && !feedFailed)
                 aw.RefillProjectFeed();
             if (shownFeedScan != aw.FeedScan)
@@ -1444,6 +1457,7 @@ namespace sweepnet
                 stateText = T("Connecting to the feed…");
             SetFeedLabel(feedStatus, stateText);
             UpdateFeedOverview();
+            DoUpdateTraffic();
             if (feedHints != null)
             {
                 SetFeedHint(feedStatus, hint);
@@ -1475,7 +1489,9 @@ namespace sweepnet
                 loaded += " · " + string.Format(T("Queued: {0:N0}"), progress.Loading);
             string viewed = string.Format(T("Viewed: {0:N0}"), progress.Viewed);
             string reviewed = string.Format(T("Reviewed: {0:N0}"), progress.Reviewed);
-            var lines = new List<string> { loaded, viewed + " · " + reviewed };
+            feedProgressHint = viewed + " · " + reviewed + Environment.NewLine +
+                T("Counts refer to pages currently in the feed. More may be found while searching.");
+            var lines = new List<string> { loaded };
             if (progress.Reverted > 0)
                 lines.Add(string.Format(T("Reverted: {0:N0}"), progress.Reverted));
             if (progress.Errors > 0)
@@ -1669,6 +1685,7 @@ namespace sweepnet
         public void SwitchListbox(bool s)
         {
             list_visible = s;
+            feedHeader.Visible = s;
             splitContainer2.Panel2Collapsed = !s;
             UpdateFeedMinimumWidth();
             listbox.Visible = s;
@@ -2161,7 +2178,8 @@ namespace sweepnet
             if (aw == null || aw.mysite == null) { return; }
             string traffic = string.Format(T("Traffic: sent {0}, received {1}"),
                 Tools.BytesCountToString(aw.mysite.BytesSent), Tools.BytesCountToString(aw.mysite.BytesReceived));
-            reviewedCount.ToolTipText = T("Reviewed / viewed pages") + Environment.NewLine + traffic;
+            reviewedCount.ToolTipText = (running && feedProgressHint.Length > 0 ? feedProgressHint :
+                T("Reviewed / viewed pages")) + Environment.NewLine + traffic;
             viewedCount.ToolTipText = reviewedCount.ToolTipText;
             actionStatus.ToolTipText = traffic;
         }

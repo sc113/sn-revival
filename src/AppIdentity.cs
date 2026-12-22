@@ -12,6 +12,17 @@ namespace sweepnet
             SetCurrentProcessExplicitAppUserModelID("SweepNet.Desktop");
 
         public static readonly Icon Icon = LoadIcon();
+        private static readonly Icon TaskbarIcon = new(Icon, 48, 48);
+
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        private static extern nint SendMessage(nint window, uint message, nint wParam, nint lParam);
+
+        internal static void SetTaskbarIcon(nint window)
+        {
+            const uint wmSetIcon = 0x80;
+            const int iconBig = 1;
+            SendMessage(window, wmSetIcon, iconBig, TaskbarIcon.Handle);
+        }
 
         private static Icon LoadIcon()
         {

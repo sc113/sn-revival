@@ -304,8 +304,8 @@ namespace sweepnet
                 TextRenderer.MeasureText(graphics, text, dateFont, Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap;
             countFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .85f, FontStyle.Bold);
             int countWidth = !showCounts || item.CountLabel.Length == 0 ? 0 :
-                Math.Max(LogicalToDeviceUnits(22), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
-                    Size.Empty, TextFormatFlags.NoPadding).Width + 4 * gap);
+                Math.Max(LogicalToDeviceUnits(20), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
+                    Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap);
             int pendingWidth = showPendingAges ? WidthOf(item.PendingAge) : 0;
             int ageWidth = showEditAges ? WidthOf(item.Age) : 0;
             int sizeWidth = showEditSizes ? WidthOf(item.SizeLabel) : 0;
@@ -321,7 +321,7 @@ namespace sweepnet
                 void Badge(string text, int space, Color ink, Color fill, Font font, bool outlined = false)
                 {
                     if (space == 0) return;
-                    int height = Math.Min(bounds.Height, font.Height + LogicalToDeviceUnits(outlined ? 3 : 2));
+                    int height = Math.Min(bounds.Height, font.Height + LogicalToDeviceUnits(2));
                     var box = new Rectangle(x + gap, (bounds.Height - height) / 2, space - gap, height);
                     if (!contrast)
                     {
