@@ -2916,7 +2916,16 @@ internal static class Program
         Require(reject.Height > normal.Height && heart.Height > toolbar.LogicalToDeviceUnits(30) &&
             Math.Abs(reject.Width - reject.Height * 43.0 / 38) < 2, "Dragging scales the action buttons proportionally.");
         RequireSeparateActionRows(form, toolbar);
+        Drag("OnMouseDown", 2);
+        Drag("OnMouseMove", 120);
+        Drag("OnMouseUp", 2);
+        Require(Field<int>(form, "actionHeight") == 96, "The action grip supports larger buttons.");
+        Drag("OnMouseDown", 2);
+        Drag("OnMouseUp", 2);
+        grip.Capture = true;
         Drag("OnMouseDown", 2, 2);
+        Drag("OnMouseMove", 3);
+        Drag("OnMouseUp", 3);
         Require(reject.Size == normal, "Double-click restores the default action size.");
         Require(toolbar.Items.Count == 6 && heart.Owner == toolbar && heart.Margin.Left > toolbar.Items[4].Margin.Left &&
             comparison.Owner != toolbar &&
@@ -3233,13 +3242,13 @@ internal static class Program
         using var image = new Bitmap(toggle.Width, toggle.Height);
         Send("OnMouseLeave");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
-        Color fill = image.GetPixel(6, toggle.Height / 2);
+        Color fill = image.GetPixel(4, toggle.Height / 2);
         Require(fill.B > fill.G && fill.G > fill.R && image.GetPixel(0, 0) == DesktopTheme.FeedControls,
             $"The enabled {toggle.AccessibleName} toggle has slate-blue fill and rounded corners.");
         Send("OnMouseEnter");
         toggle.DrawToBitmap(image, toggle.ClientRectangle);
         Send("OnMouseLeave");
-        Require(image.GetPixel(6, toggle.Height / 2).GetBrightness() < fill.GetBrightness(),
+        Require(image.GetPixel(4, toggle.Height / 2).GetBrightness() < fill.GetBrightness(),
             $"The enabled {toggle.AccessibleName} toggle darkens on hover.");
     }
 

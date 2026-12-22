@@ -10,7 +10,7 @@ namespace sweepnet
 {
     internal enum FeedIcon
     {
-        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, Age, Size, Participants, BrowserEdit, BrowserDiff,
+        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, SortMenu, Age, Size, Participants, BrowserEdit, BrowserDiff,
         Visited, Back, Check, Next, Undo, Cross, Minus, Heart, PageLookup
     }
 
@@ -194,11 +194,17 @@ namespace sweepnet
 
         internal static void ThemeTitleBar(Form form) => form.HandleCreated += (_, _) => ApplyTitleBar(form);
 
+        internal static (Color Text, Color Background) FirstAgeColors =>
+            (Tone(0x75582f, 0xe1c9a2), Tone(0xf6f0e6, 0x41392f));
+
+        internal static (Color Text, Color Background) LatestAgeColors =>
+            (Tone(0x41454c, 0xe2e4e9), Tone(0xe8eaed, 0x404550));
+
         internal static (Color Text, Color Background) SizeColors(int delta) => delta switch
         {
             > 0 => (Tone(0x17603e, 0x9be3bd), Tone(0xdef2e8, 0x253e36)),
             < 0 => (Tone(0x8f2d43, 0xffb2c0), Tone(0xf7e3e8, 0x462c3a)),
-            _ => (Tone(0x424c5a, 0xdee4ec), Tone(0xe8ebf0, 0x374252))
+            _ => (Tone(0x245185, 0xbad5f8), Tone(0xe1ebf9, 0x2b3d56))
         };
 
         private static readonly Dictionary<string, string> Symbols = new()
@@ -264,6 +270,9 @@ namespace sweepnet
                     graphics.DrawRectangle(pen, 2, 3, 12, 10);
                     graphics.DrawLine(pen, 9, 3, 9, 13);
                     break;
+                case FeedIcon.SortMenu:
+                    graphics.DrawLines(pen, [new PointF(4, 6), new(8, 10), new(12, 6)]);
+                    break;
                 case FeedIcon.PendingCount:
                     graphics.DrawLine(pen, 6.5f, 2, 4.5f, 14);
                     graphics.DrawLine(pen, 11.5f, 2, 9.5f, 14);
@@ -272,6 +281,8 @@ namespace sweepnet
                     break;
                 case FeedIcon.PendingAge:
                 case FeedIcon.LatestAge:
+                    if (icon == FeedIcon.LatestAge)
+                        graphics.TranslateTransform(-1, 0);
                     graphics.DrawEllipse(pen, .5f, 3.5f, 9, 9);
                     graphics.DrawLines(pen, [new PointF(5, 5.3f), new(5, 8), new(6.8f, 9.2f)]);
                     if (icon == FeedIcon.PendingAge)
@@ -281,8 +292,8 @@ namespace sweepnet
                     }
                     else
                     {
-                        graphics.DrawLines(pen, [new PointF(13, 5.6f), new(15.4f, 8), new(13, 10.4f)]);
-                        graphics.DrawLine(pen, 11, 8, 15, 8);
+                        graphics.DrawLines(pen, [new PointF(13.8f, 4.4f), new(17.4f, 8), new(13.8f, 11.6f)]);
+                        graphics.DrawLine(pen, 12, 8, 17, 8);
                     }
                     break;
                 case FeedIcon.Age:

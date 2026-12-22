@@ -304,8 +304,8 @@ namespace sweepnet
                 TextRenderer.MeasureText(graphics, text, dateFont, Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap;
             countFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .85f, FontStyle.Bold);
             int countWidth = !showCounts || item.CountLabel.Length == 0 ? 0 :
-                Math.Max(LogicalToDeviceUnits(24), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
-                    Size.Empty, TextFormatFlags.NoPadding).Width + 5 * gap);
+                Math.Max(LogicalToDeviceUnits(22), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
+                    Size.Empty, TextFormatFlags.NoPadding).Width + 4 * gap);
             int pendingWidth = showPendingAges ? WidthOf(item.PendingAge) : 0;
             int ageWidth = showEditAges ? WidthOf(item.Age) : 0;
             int sizeWidth = showEditSizes ? WidthOf(item.SizeLabel) : 0;
@@ -321,7 +321,7 @@ namespace sweepnet
                 void Badge(string text, int space, Color ink, Color fill, Font font, bool outlined = false)
                 {
                     if (space == 0) return;
-                    int height = Math.Min(bounds.Height, font.Height + LogicalToDeviceUnits(outlined ? 4 : 2));
+                    int height = Math.Min(bounds.Height, font.Height + LogicalToDeviceUnits(outlined ? 3 : 2));
                     var box = new Rectangle(x + gap, (bounds.Height - height) / 2, space - gap, height);
                     if (!contrast)
                     {
@@ -341,15 +341,15 @@ namespace sweepnet
                         textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
                     x += space;
                 }
-                Color amber = DesktopTheme.IsDark ? Color.FromArgb(255, 208, 135) : Color.FromArgb(139, 76, 5);
-                Color teal = DesktopTheme.IsDark ? Color.FromArgb(105, 226, 232) : Color.FromArgb(0, 93, 102);
+                var (firstInk, firstFill) = DesktopTheme.FirstAgeColors;
+                var (ageInk, ageFill) = DesktopTheme.LatestAgeColors;
                 if (countWidth > 0)
                 {
                     var (ink, fill) = PendingColors;
                     Badge(item.CountLabel, countWidth, ink, fill, countFont, outlined: true);
                 }
-                Badge(item.PendingAge, pendingWidth, amber, DesktopTheme.Mix(background, amber, .14f), dateFont);
-                Badge(item.Age, ageWidth, teal, DesktopTheme.Mix(background, teal, .16f), dateFont);
+                Badge(item.PendingAge, pendingWidth, firstInk, firstFill, dateFont);
+                Badge(item.Age, ageWidth, ageInk, ageFill, dateFont);
                 if (sizeWidth > 0)
                     DrawSize(graphics, item, new Rectangle(x + gap, 0, sizeWidth - gap, bounds.Height),
                         foreground, textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);

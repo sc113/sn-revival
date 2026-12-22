@@ -385,6 +385,8 @@ namespace sweepnet
             if (!SystemInformation.HighContrast)
             {
                 BackColor = main_panel.BackColor = panel6.BackColor = DesktopTheme.Surface;
+                feedSort.FlatAppearance.BorderSize = 0;
+                feedSort.BackColor = DesktopTheme.Surface;
                 feedStatus.BackColor = DesktopTheme.Background;
                 feedStatus.ForeColor = DesktopTheme.Muted;
                 feedOverview.BackColor = DesktopTheme.Background;
@@ -727,6 +729,7 @@ namespace sweepnet
                 if (e.Button != MouseButtons.Left) return;
                 if (e.Clicks == 2)
                 {
+                    grip.Capture = false;
                     actionHeight = DefaultActionHeight;
                     Arrange();
                     return;
@@ -739,7 +742,7 @@ namespace sweepnet
             {
                 if (!grip.Capture || e.Button != MouseButtons.Left) return;
                 int delta = grip.PointToScreen(e.Location).Y - origin;
-                actionHeight = Math.Clamp(initial + (int)Math.Round(delta * 96.0 / grip.DeviceDpi), 30, 60);
+                actionHeight = Math.Clamp(initial + (int)Math.Round(delta * 96.0 / grip.DeviceDpi), 30, 96);
                 Arrange();
             };
             grip.MouseUp += (_, _) => grip.Capture = false;
@@ -1053,12 +1056,9 @@ namespace sweepnet
 
         private void ConfigureFeedSort(Label heading)
         {
-            feedSort = new Button
-            {
-                Text = "⇅", FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI Symbol", 12), TabStop = true
-            };
-            feedSort.FlatAppearance.BorderSize = 0;
+            feedSort = new Button();
+            feedSort.Paint += (_, e) => DesktopTheme.DrawFeedIcon(e.Graphics, feedSort.ClientRectangle,
+                FeedIcon.SortMenu, feedSort.ForeColor);
             heading.AutoEllipsis = true;
             heading.Controls.Add(feedSort);
             heading.Padding = new Padding(0, 0, 32, 0);
