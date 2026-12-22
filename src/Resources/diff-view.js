@@ -452,6 +452,58 @@
         lineActions.scrollIntoView({ block: 'nearest' });
     };
 
+    const preview = document.querySelector('main.sweep-preview');
+    function followPreviewLink(link, open) {
+        const url = new URL(link.href);
+        if (!['https:', 'http:'].includes(url.protocol)) return;
+        if (!open && url.origin === new URL(document.baseURI).origin) {
+            let title;
+            if (url.pathname.startsWith('/wiki/')) {
+                try { title = decodeURIComponent(url.pathname.slice(6)); } catch { return; }
+            } else if (url.pathname.endsWith('/index.php') && !url.searchParams.has('diff') && !url.searchParams.has('oldid')) {
+                title = url.searchParams.get('title');
+            }
+            if (title) {
+                link.id ||= 'preview-' + crypto.randomUUID();
+                post({ type: 'link', id: link.id, title: title.replaceAll('_', ' '), open: false });
+                return;
+            }
+        }
+        post({ type: 'external', url: url.href });
+    }
+
+    if (preview) {
+        const bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;right:18px;top:8px;z-index:2147483647;background:Canvas;color:CanvasText;padding:6px;border:1px solid GrayText;border-radius:6px;box-shadow:0 2px 8px #0003';
+        bar.hidden = true;
+        const input = document.createElement('input');
+        input.type = 'search';
+        input.placeholder = 'Ctrl+F';
+        const close = () => { bar.hidden = true; input.blur(); };
+        function find(backwards) {
+            const found = !input.value || window.find(input.value, false, backwards, true);
+            input.style.outline = found ? '' : '2px solid #e05260';
+            input.focus({ preventScroll: true });
+        }
+        bar.append(input);
+        for (const [icon, shortcut, action] of [['↑', 'Shift+Enter', () => find(true)], ['↓', 'Enter', () => find(false)], ['×', 'Esc', close]]) {
+            const button = document.createElement('button');
+            button.textContent = icon;
+            button.title = shortcut;
+            button.onclick = action;
+            bar.append(button);
+        }
+        bar.onkeydown = event => {
+            if (event.key === 'Escape' || event.key === 'Enter') {
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.key === 'Escape') close(); else find(event.shiftKey);
+            }
+        };
+        document.body.append(bar);
+        window.sweepFind = () => { bar.hidden = false; input.focus(); input.select(); };
+    }
+
     document.addEventListener('click', event => {
         const link = event.target.closest('a, button[data-sweep-edit], button[data-sweep-move]');
         if (!link) return;
@@ -464,7 +516,9 @@
             if (!link.closest('.sweep-line-editing')) openLineEditor(link);
         } else {
             const hash = link.dataset.sweepMove || link.getAttribute('href');
-            if (hash?.startsWith('#') && hash.length > 1) {
+            if (hash && !hash.startsWith('#') && preview?.contains(link)) {
+                followPreviewLink(link, event.ctrlKey || event.metaKey);
+            } else if (hash?.startsWith('#') && hash.length > 1) {
                 let name = hash.slice(1);
                 try { name = decodeURIComponent(name); } catch {}
                 const destination = document.getElementById(name) || document.getElementsByName(name)[0];
@@ -486,6 +540,11 @@
     document.addEventListener('focusin', event => post({ type: 'focus', editing: editing(event.target) }));
     document.addEventListener('focusout', () => post({ type: 'focus', editing: false }));
     document.addEventListener('keydown', event => {
+        if (preview && event.ctrlKey && event.code === 'KeyF') {
+            event.preventDefault();
+            window.sweepFind();
+            return;
+        }
         if (editing(event.target) || event.target.closest('summary, button[data-sweep-edit], button[data-sweep-move]')) return;
         const key = event.keyCode | (event.shiftKey ? 0x10000 : 0) |
             (event.ctrlKey ? 0x20000 : 0) | (event.altKey ? 0x40000 : 0);

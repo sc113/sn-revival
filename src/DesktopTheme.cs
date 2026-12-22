@@ -337,10 +337,10 @@ namespace sweepnet
                     }
                     break;
                 case FeedIcon.PageLookup:
-                    graphics.DrawLines(pen, [new PointF(10, 3.5f), new(8, 1.5f), new(2.5f, 1.5f),
-                        new(2.5f, 14), new(7, 14)]);
-                    graphics.DrawEllipse(pen, 7, 5.5f, 6, 6);
-                    graphics.DrawLine(pen, 12, 10.5f, 14.5f, 13);
+                    graphics.DrawLines(pen, [new PointF(11, 5), new(11, 4), new(8, 1.5f), new(2, 1.5f),
+                        new(2, 14.5f), new(11, 14.5f), new(11, 13)]);
+                    graphics.DrawLine(pen, 6, 9, 14, 9);
+                    graphics.DrawLines(pen, [new PointF(11.5f, 6.5f), new(14, 9), new(11.5f, 11.5f)]);
                     break;
             }
             graphics.Restore(state);

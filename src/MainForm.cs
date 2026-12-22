@@ -145,6 +145,8 @@ namespace sweepnet
 
         private bool HandleShortcut(Keys keyData)
         {
+            if (keyData == (Keys.Control | Keys.F) && diff_browser.FindInPreview())
+                return true;
             if (diff_browser.IsEditing)
                 return false;
 
@@ -355,6 +357,7 @@ namespace sweepnet
             diff_browser.DocumentReady += BrowserReady;
             diff_browser.EditRequested += de.Apply;
             diff_browser.DraftChanged += de.ReloadSavedDiff;
+            diff_browser.ExternalLink += OpenUrl;
             diff_browser.ShortcutPressed += key => HandleShortcut(key);
             diff_browser.PointerPressed += CloseMainMenu;
             diff_browser.UserClicked += name =>
@@ -1581,7 +1584,7 @@ namespace sweepnet
             d_diff.Text = T("Show diffs");
             d_view.Text = T("Preview page");
             TranslateControls(cancel_button, edit_page_button);
-            open_page_button.Text = SystemInformation.HighContrast ? "⌕" : T("Open a page for review");
+            open_page_button.Text = SystemInformation.HighContrast ? "↪" : T("Open a page for review");
             open_page_button.AccessibleName = T("Open a page");
             open_page_button.ToolTipText = T("Open a page for review");
             UpdateThanksButton();

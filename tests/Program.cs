@@ -3968,6 +3968,8 @@ internal static class Program
                     <div class="ambox ambox-delete" id="notice"><a href="#toc">Deletion notice</a></div>
                     <div id="toc" class="toc"><div class="toctitle"><h2>Contents</h2></div></div>
                     <h2 id="section">Section</h2>
+                    <a id="internal" href="/wiki/Blue_Moon">Moon</a>
+                    <a id="outside" href="https://example.org/">Outside</a>
                 </div></main></body></html>
                 """;
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -3982,6 +3984,27 @@ internal static class Program
                 """;
             Require(await (Task<string>)evaluate.Invoke(viewer, [script]) == "true",
                 "A dark preview overrides legacy white TOC/notice surfaces and black heading text.");
+            Require(surface.FindInPreview(), "Ctrl+F is available on a preview.");
+            const string check = """
+                (() => {
+                    const input = document.querySelector('input[type=search]');
+                    input.value = 'Contents';
+                    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                    const found = getSelection().toString() === 'Contents';
+                    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                    const messages = [];
+                    const original = chrome.webview.postMessage;
+                    chrome.webview.postMessage = data => messages.push(data);
+                    try {
+                        document.querySelector('#internal').click();
+                        document.querySelector('#outside').click();
+                    } finally { chrome.webview.postMessage = original; }
+                    return [found, input.parentNode.hidden, messages];
+                })()
+                """;
+            string actual = await (Task<string>)evaluate.Invoke(viewer, [check]);
+            Require(actual.StartsWith("[true,true,") && actual.Contains("Blue Moon") && actual.Contains("https://example.org/"),
+                "Preview find, close and link targets: " + actual);
         }
         finally
         {

@@ -35,6 +35,7 @@ namespace sweepnet
 
         public event EventHandler DocumentReady;
         public event Action<string, string, bool> LinkCheck;
+        public event Action<string> ExternalLink;
         public event Action<string> UserClicked;
         public event Action<JsonElement> EditRequested;
         public event Action DraftChanged;
@@ -155,6 +156,9 @@ namespace sweepnet
                     LinkCheck?.Invoke(data.GetProperty("id").GetString(), data.GetProperty("title").GetString(),
                         data.TryGetProperty("open", out JsonElement open) && open.GetBoolean());
                     break;
+                case "external":
+                    ExternalLink?.Invoke(data.GetProperty("url").GetString());
+                    break;
                 case "user":
                     if (data.TryGetProperty("name", out JsonElement name) && name.ValueKind == JsonValueKind.String)
                         UserClicked?.Invoke(name.GetString());
@@ -271,6 +275,15 @@ namespace sweepnet
         {
             view.Focus();
             Run("sweepNetFocusDraft()");
+        }
+
+        internal bool FindInPreview()
+        {
+            if (ready.Length == 0 || !document.Contains("class=\"sweep-preview\""))
+                return false;
+            view.Focus();
+            Run("window.sweepFind?.()");
+            return true;
         }
 
         public void SetLinkStatus(string id, bool exists) =>
