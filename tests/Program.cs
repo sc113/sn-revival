@@ -507,6 +507,7 @@ internal static class Program
         SweepNetFixture.Run();
         TestReleaseVersion();
         TestUnreviewedFeed();
+        TestPendingContributions();
         TestWikiProjects();
         TestStabilizedFeed();
         TestFeedOverview();
@@ -653,6 +654,35 @@ internal static class Program
 
         if (verifyUi)
             TestUi(site);
+    }
+
+    private static void TestPendingContributions()
+    {
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", new ContributionPagesFixture());
+        site.Discover();
+        XElement Edit(int page, int revision) => new("item", new XAttribute("pageid", page), new XAttribute("revid", revision));
+        XElement[] edits = [Edit(1, 10), Edit(2, 20), Edit(3, 30), Edit(4, 41), Edit(4, 42), Edit(5, 50)];
+        long[] Read(bool fresh, bool pending) => CoreOperations.PendingContributions(site, edits, fresh, pending, CancellationToken.None)
+            .Select(p => (long)p.Attribute("revid")).ToArray();
+        Require(Read(true, true).SequenceEqual([31L, 43L]) && Read(true, false).SequenceEqual([31L]) &&
+            Read(false, true).SequenceEqual([43L]), "Exclude reviewed contributions, unrelated pending edits and missing pages before queueing.");
+    }
+
+    private sealed class ContributionPagesFixture : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (query["meta"] != "siteinfo")
+                Require(query["prop"] == "info|flagged" && query["pageids"] == "1|2|3|4|5", "Batch unique page IDs without fetching content.");
+            string data = query["meta"] == "siteinfo" ? "<general/>" :
+                "<pages><page pageid='1' lastrevid='10'><flagged stable_revid='10'/></page>" +
+                "<page pageid='2' lastrevid='22'><flagged stable_revid='21'/></page>" +
+                "<page pageid='3' lastrevid='31'/><page pageid='4' lastrevid='43'><flagged stable_revid='40'/></page>" +
+                "<page pageid='5' missing=''/></pages>";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("<api><query>" + data + "</query></api>") });
+        }
     }
 
     private static void TestUnreviewedFeed()

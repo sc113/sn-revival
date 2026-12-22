@@ -438,9 +438,10 @@ namespace sweepnet
                 case WorkMode.Contribution:
                     UpdateFeed("usercontribs", "item", _ => "&ucuser=" + MediaWikiSite.Encode(StreamConfig.GetUser()) +
                         "&ucnamespace=" + ns + "&ucdir=" + (direction == "auto" ? "older" : direction) +
-                        "&ucprop=ids|title&uclimit=" + count_p + (StreamConfig.GetSubmode_4() == 1
+                        "&ucprop=ids|title&maxlag=5&uclimit=" + Math.Min(count_p, 50) + (StreamConfig.GetSubmode_4() == 1
                         ? "&ucstart=" + FormatDate(StreamConfig.GetDateFromMode4()) : ""),
-                        backgr, fin, thr);
+                        backgr, fin, thr, (items, token) => PendingContributions(mysite, items,
+                            StreamConfig.IsArticlesEnabled(), StreamConfig.IsDiffsEnabled(), token));
                     return true;
                 default:
                     return false;
@@ -512,6 +513,39 @@ namespace sweepnet
                 ? (DateTime?)value : null;
         }
 
+        internal static XElement[] PendingContributions(MediaWikiSite site, XElement[] edits,
+            bool includeNew, bool includeChanges, CancellationToken token)
+        {
+            var ids = edits.Select(edit => (long?)edit.Attribute("pageid") ?? 0).Where(id => id > 0).Distinct().ToArray();
+            if (ids.Length == 0) return [];
+
+            var response = site.Query("action=query&prop=info|flagged&maxlag=5&pageids=" +
+                string.Join("|", ids.Select(MediaWikiSite.Number)), token);
+            var pages = response.Element("query")?.Element("pages") ??
+                throw new InvalidOperationException("MediaWiki did not return the requested list.".T());
+            var byId = pages.Elements("page").Where(p => p.Attribute("lastrevid") != null && p.Attribute("pageid") != null)
+                .ToDictionary(p => (long)p.Attribute("pageid"));
+            var result = new List<XElement>();
+            foreach (var edit in edits)
+            {
+                long id = (long?)edit.Attribute("pageid") ?? 0;
+                if (!byId.TryGetValue(id, out var page)) continue;
+                var flagged = page.Element("flagged");
+                long stable = (long?)flagged?.Attribute("stable_revid") ?? 0;
+                long current = (long)page.Attribute("lastrevid");
+                long revision = (long?)edit.Attribute("revid") ?? 0;
+                if (revision <= stable || revision > current || !(stable > 0 ? includeChanges : includeNew))
+                    continue;
+
+                byId.Remove(id);
+                page.SetAttributeValue("revid", current);
+                page.SetAttributeValue("stable_revid", stable > 0 ? stable : null);
+                page.SetAttributeValue("pending_since", (string)flagged?.Attribute("pending_since"));
+                result.Add(page);
+            }
+            return result.ToArray();
+        }
+
         private static string FormatDate(DateTime value)
         {
             return value.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
@@ -559,11 +593,11 @@ namespace sweepnet
                     continuation = next;
                     return (matches, finished);
                 }
-            }, background, finish, threaded, reportTechnicalSearch: filter != null);
+            }, background, finish, threaded, boundedSearch: filter != null, technical: filter != null && module == "oldreviewedpages");
         }
 
         private void UpdateFeed(Func<CancellationToken, (XElement[] Items, bool Finished)> read,
-            bool background, bool finish, bool threaded, bool reportTechnicalSearch = false)
+            bool background, bool finish, bool threaded, bool boundedSearch = false, bool technical = false)
         {
             bool unreviewedOnly = StreamConfig.GetWMode() == WorkMode.UnreviewedArticles;
             updating = true;
@@ -607,7 +641,7 @@ namespace sweepnet
                                     diff_size = (int?)item.Attribute("diff_size") ?? -1,
                                     check = true
                                 };
-                                if (reportTechnicalSearch)
+                                if (technical)
                                     element.TechnicalMatch = (element.stable_id, element.curr_id);
                                 element.FinishStart(mysite);
                                 element.NextCountAttempt = Environment.TickCount64 + MetadataHeadStartMs;
@@ -618,7 +652,7 @@ namespace sweepnet
                             if (ChronologicalProjectFeed && added.Count > 0)
                                 list.list.Sort(CompareProjectArticles);
                         }
-                        if (reportTechnicalSearch && added.Count == 0 && !finished &&
+                        if (boundedSearch && added.Count == 0 && !finished &&
                             (++batchesRead >= TechnicalSearchBatchLimit || searchTime.Elapsed >= TechnicalSearchTimeSlice))
                         {
                             SetFeedScanStage(FeedScanStage.Paused);
