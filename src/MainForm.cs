@@ -556,8 +556,8 @@ namespace sweepnet
                 string message = comparison switch
                 {
                     > 0 => string.Format(T("Sweep-Net {0} is available."), published),
-                    < 0 => string.Format(T("Wikipedia lists Sweep-Net {0}. Your version {1} is newer."), published, Version.Release),
-                    _ => string.Format(T("You have the latest version of Sweep-Net ({0})."), Version.Release)
+                    < 0 => string.Format(T("Wikipedia lists Sweep-Net {0}. Your version {1} is newer."), published, Version.GetVersion()),
+                    _ => string.Format(T("You have the latest version of Sweep-Net ({0})."), Version.GetVersion())
                 };
                 MessageBox.Show(this, message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 if (comparison > 0 && !closing)

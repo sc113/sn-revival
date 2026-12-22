@@ -17,7 +17,8 @@ namespace sweepnet
         }
         public static String GetVersion()
         {
-            return Release;
+            string number = Release.Split('-', 2)[0];
+            return number.EndsWith(".0", StringComparison.Ordinal) ? number[..^2] : number;
         }
 
         public static bool IsSingleInstance()
