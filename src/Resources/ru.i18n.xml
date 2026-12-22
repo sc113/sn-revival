@@ -670,4 +670,9 @@
   <phrase><orig>Pages with errors: {0:N0}</orig><new>Страниц с ошибками · {0:N0}</new></phrase>
   <phrase><orig>Updating the review mark…</orig><new>Обновляем отметку проверки…</new></phrase>
   <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Счётчики относятся к страницам в текущем потоке. Поиск может найти ещё страницы.</new></phrase>
+  <phrase><orig>Sort loaded pages</orig><new>Сортировка загруженных страниц</new></phrase>
+  <phrase><orig>Feed order</orig><new>Порядок потока</new></phrase>
+  <phrase><orig>By title</orig><new>По названию</new></phrase>
+  <phrase><orig>Most pending revisions first</orig><new>Сначала больше непроверенных версий</new></phrase>
+  <phrase><orig>Fewest pending revisions first</orig><new>Сначала меньше непроверенных версий</new></phrase>
 </dictionary>

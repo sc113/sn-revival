@@ -105,7 +105,8 @@ namespace sweepnet
                 return history != null && count > 0 && count <= history.Count ? history[^count].timestamp : Pending?.FirstTimestamp ?? PendingSince;
             }
         }
-        internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
+        internal string QueryEditTimestamp;
+        internal string LatestEditTimestamp => page?.curr?.timestamp ?? QueryEditTimestamp ?? FeedEdit?.Timestamp;
 
         internal int? LatestEditSizeChange
         {

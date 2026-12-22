@@ -2877,6 +2877,16 @@ internal static class Program
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
         RequireFeedRow(settings, restart, countToggle, pendingAge, age, size);
+        var sort = Field<Button>(form, "feedSort");
+        Require(sort.Parent == heading && heading.ClientRectangle.Contains(sort.Bounds) &&
+            sort.Right >= heading.Width - 2, $"Feed sort fits the heading: {sort.Bounds} in {heading.ClientRectangle}");
+        sort.PerformClick();
+        var choices = sort.ContextMenuStrip.Items.OfType<ToolStripMenuItem>().ToArray();
+        Require(sort.ContextMenuStrip.Visible && choices.Length == 8, "Open feed sorting menu.");
+        choices[1].PerformClick();
+        Require(form.wl.Sort == FeedSort.Title && choices.Single(c => c.Checked) == choices[1], "Sort by title.");
+        choices[0].PerformClick();
+        sort.ContextMenuStrip.Close();
         bool firstVisible = pendingAge.Checked;
         bool latestVisible = age.Checked;
         pendingAge.Checked = age.Checked = false;
@@ -3643,6 +3653,7 @@ internal static class Program
         stale.FinishStart(core.mysite);
         var available = new Element { title = vanished.title };
         available.FinishStart(core.mysite);
+        available.PendingSince = "2026-11-22T06:11:45Z";
         available.FeedEdit = new FeedEditDetails(1, "2026-11-23T07:12:00Z", 138);
         var rows = Enumerable.Range(0, sidebar.ClientSize.Height / sidebar.ItemHeight + 18)
             .Select(index =>
@@ -3731,6 +3742,8 @@ internal static class Program
         var hoverPoint = new Point(sidebar.ClientSize.Width - 8, rowY + sidebar.ItemHeight / 2);
         SendListMouse(sidebar, "OnMouseMove", hoverPoint);
         Require(sidebar.HoverHint().Contains(available.title) && sidebar.HoverHint().Contains("Последняя правка") &&
+            sidebar.HoverHint().Contains(sidebar.Rows[availableIndex].FirstPending.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz")) &&
+            sidebar.HoverHint().Contains(sidebar.Rows[availableIndex].LastEdit.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz")) &&
             sidebar.HoverHint().Contains("+138 Б"), "Hovering on the trailing edge exposes the full row hint");
         using (var image = new Bitmap(sidebar.Width, sidebar.Height))
         {
@@ -3928,9 +3941,14 @@ internal static class Program
         site.Discover();
         var articles = Enumerable.Range(1, 12).Select(i => new Element { title = "Page " + i }).ToArray();
         PendingCountLoader.Load(site, articles, CancellationToken.None);
+        var rows = articles.Append(new Element()).Select(a => new FeedRow(a, new FeedState(a), DateTimeOffset.UtcNow)).ToArray();
+        Require(WorkList.Ordered(rows, FeedSort.MostPending).First() == rows[11] &&
+            WorkList.Ordered(rows, FeedSort.FirstOldest).First() == rows[11] &&
+            WorkList.Ordered(rows, FeedSort.LatestOldest).Last() == rows[12] &&
+            WorkList.Ordered(rows, FeedSort.FewestPending).Last() == rows[12], "Sort loaded metadata before unknown values.");
         Require(articles.Take(11).All(a => a.PendingCount == 1 && !a.loaded) &&
             articles[11].PendingCount == 2 && articles[11].FirstPendingTimestamp == "2026-03-01T00:00:00Z" &&
-            handler.Requests == 2, "The count reaches beyond the seven cached diffs without fetching page text.");
+            articles[11].LatestEditTimestamp == "2026-04-01T00:00:00Z" && handler.Requests == 2, "The count reaches beyond the seven cached diffs without fetching page text.");
     }
 
     private sealed class PendingCountFixture : HttpMessageHandler

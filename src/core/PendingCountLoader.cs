@@ -59,10 +59,13 @@ namespace sweepnet
                 long stable = (long?)page.Element("flagged")?.Attribute("stable_revid") ?? 0;
                 foreach (var name in normalized[title].Append(title))
                     foreach (var article in titles[name])
+                    {
+                        article.QueryEditTimestamp = (string)revision.Attribute("timestamp");
                         if ((long?)revision.Attribute("revid") == stable)
                             article.Pending = new PendingDetails(0, null);
                         else
                             Advance(article, stable, revision, 1);
+                    }
             }
 
             // Resolve short histories together by following parent IDs, one request per level.

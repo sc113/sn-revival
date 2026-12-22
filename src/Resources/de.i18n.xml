@@ -628,4 +628,9 @@
   <phrase><orig>Pages with errors: {0:N0}</orig><new>Seiten mit Fehlern · {0:N0}</new></phrase>
   <phrase><orig>Updating the review mark…</orig><new>Sichtungsstatus wird aktualisiert …</new></phrase>
   <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Die Zähler beziehen sich auf Seiten im aktuellen Feed. Die Suche kann weitere Seiten finden.</new></phrase>
+  <phrase><orig>Sort loaded pages</orig><new>Geladene Seiten sortieren</new></phrase>
+  <phrase><orig>Feed order</orig><new>Reihenfolge im Feed</new></phrase>
+  <phrase><orig>By title</orig><new>Nach Titel</new></phrase>
+  <phrase><orig>Most pending revisions first</orig><new>Meiste ungesichtete Versionen zuerst</new></phrase>
+  <phrase><orig>Fewest pending revisions first</orig><new>Wenigste ungesichtete Versionen zuerst</new></phrase>
 </dictionary>

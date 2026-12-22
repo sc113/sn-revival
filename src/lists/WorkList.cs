@@ -209,9 +209,9 @@ namespace sweepnet
             if (item.State.PendingCount is > 0)
                 hint += Environment.NewLine + "Pending revisions".T() + " · " + item.State.PendingCount;
             if (item.FirstPending is { } pending)
-                hint += Environment.NewLine + string.Format("Pending since: {0}".T(), pending.ToLocalTime().ToString("g"));
+                hint += Environment.NewLine + string.Format("Pending since: {0}".T(), pending.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz"));
             if (item.LastEdit is { } lastEdit)
-                hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("g"));
+                hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss zzz"));
             if (item.State.SizeChange != null)
                 hint += Environment.NewLine + "Latest edit size change".T() + " " + item.SizeLabel;
             if (!item.State.Loaded)
@@ -302,7 +302,7 @@ namespace sweepnet
             int gap = LogicalToDeviceUnits(3);
             int WidthOf(string text) => text.Length == 0 ? 0 :
                 TextRenderer.MeasureText(graphics, text, dateFont, Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap;
-            countFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .85f);
+            countFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .85f, FontStyle.Bold);
             int countWidth = !showCounts || item.CountLabel.Length == 0 ? 0 :
                 Math.Max(LogicalToDeviceUnits(24), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
                     Size.Empty, TextFormatFlags.NoPadding).Width + 5 * gap);
@@ -361,8 +361,8 @@ namespace sweepnet
         }
 
         internal static (Color Ink, Color Fill) PendingColors => DesktopTheme.IsDark
-            ? (Color.FromArgb(232, 215, 255), Color.FromArgb(65, 49, 91))
-            : (Color.FromArgb(83, 34, 142), Color.FromArgb(239, 230, 252));
+            ? (Color.FromArgb(232, 215, 255), Color.FromArgb(53, 38, 80))
+            : (Color.FromArgb(63, 20, 115), Color.FromArgb(227, 213, 248));
 
         private void PaintRowHighlight(Graphics graphics, Rectangle row, bool selected, bool keyboardFocus)
         {
@@ -467,9 +467,13 @@ namespace sweepnet
         }
     }
 
+    internal enum FeedSort { Stream, FirstNewest, FirstOldest, LatestNewest, LatestOldest, MostPending, FewestPending, Title }
+
     public class WorkList
     {
         private readonly FeedListBox control;
+        internal FeedSort Sort { get; set; }
+        private FeedSort appliedSort;
         private bool updating;
         private Element currentArticle;
         private bool firstVisitToCurrent;
@@ -496,12 +500,14 @@ namespace sweepnet
                 .Where(article => !core.IsProjectFeed || article == current || (!article.reviewed && !article.rejected))
                 .ToDictionary(article => article, article => new FeedState(article));
 
+            bool sortChanged = Sort != appliedSort;
+            var source = sortChanged && Sort == FeedSort.Stream ? candidates.Keys.ToArray() : null;
             var oldRows = control.Rows;
             int oldTop = control.TopIndex;
             int visibleRows = Math.Max(1, control.ClientSize.Height / control.ItemHeight);
             bool switched = current != null && current != currentArticle;
             bool revisiting = switched && oldRows.Any(row => row.Article == current && row.State.Visited);
-            bool movePrevious = !core.IsProjectFeed && switched && firstVisitToCurrent && !revisiting;
+            bool movePrevious = Sort == FeedSort.Stream && !core.IsProjectFeed && switched && firstVisitToCurrent && !revisiting;
             int clickedIndex = -1;
             var next = new List<FeedRow>(candidates.Count);
             var changed = new HashSet<int>();
@@ -530,7 +536,14 @@ namespace sweepnet
                 next.Add(new FeedRow(article, state, now));
             if (previous != null)
                 next.Add(previous);
-            if (core.ChronologicalProjectFeed && candidates.Count > 0)
+            if (source != null)
+            {
+                var byArticle = next.ToDictionary(row => row.Article);
+                next = source.Select(article => byArticle[article]).ToList();
+            }
+            if (Sort != FeedSort.Stream)
+                next = Ordered(next, Sort).ToList();
+            else if (core.ChronologicalProjectFeed && (sortChanged || candidates.Count > 0))
                 next.Sort((left, right) => core.CompareProjectArticles(left.Article, right.Article));
 
             bool orderChanged = next.Count != oldRows.Count;
@@ -543,7 +556,8 @@ namespace sweepnet
 
             // Preserve the first surviving visible row when entries before it disappear.
             FeedRow anchor = oldRows.Skip(oldTop).FirstOrDefault(row => row != previous && next.Contains(row));
-            int top = anchor != null ? next.IndexOf(anchor) : oldTop;
+            int top = sortChanged ? 0 : anchor != null ? next.IndexOf(anchor) : oldTop;
+            appliedSort = Sort;
             int selected = next.FindIndex(row => row.Article == current);
             if (selected >= 0)
             {
@@ -586,6 +600,18 @@ namespace sweepnet
                 updating = false;
             }
         }
+
+        internal static IEnumerable<FeedRow> Ordered(IEnumerable<FeedRow> rows, FeedSort sort) => sort switch
+        {
+            FeedSort.FirstNewest => rows.OrderByDescending(r => r.FirstPending),
+            FeedSort.FirstOldest => rows.OrderBy(r => r.FirstPending ?? DateTimeOffset.MaxValue),
+            FeedSort.LatestNewest => rows.OrderByDescending(r => r.LastEdit),
+            FeedSort.LatestOldest => rows.OrderBy(r => r.LastEdit ?? DateTimeOffset.MaxValue),
+            FeedSort.MostPending => rows.OrderByDescending(r => r.State.PendingCount),
+            FeedSort.FewestPending => rows.OrderBy(r => r.State.PendingCount ?? int.MaxValue),
+            FeedSort.Title => rows.OrderBy(r => r.Article.title, StringComparer.CurrentCultureIgnoreCase),
+            _ => rows
+        };
 
         public void Clear()
         {

@@ -276,13 +276,13 @@ namespace sweepnet
                     graphics.DrawLines(pen, [new PointF(5, 5.3f), new(5, 8), new(6.8f, 9.2f)]);
                     if (icon == FeedIcon.PendingAge)
                     {
-                        graphics.DrawLines(pen, [new PointF(11.5f, 6), new(13.6f, 4), new(13.6f, 12)]);
-                        graphics.DrawLine(pen, 12, 12, 15.2f, 12);
+                        graphics.DrawLines(pen, [new PointF(12.2f, 6), new(14, 4), new(14, 12)]);
+                        graphics.DrawLine(pen, 12.5f, 12, 15.5f, 12);
                     }
                     else
                     {
-                        graphics.DrawLines(pen, [new PointF(11, 5.6f), new(13.2f, 8), new(11, 10.4f)]);
-                        graphics.DrawLine(pen, 15.5f, 4, 15.5f, 12);
+                        graphics.DrawLines(pen, [new PointF(13, 5.6f), new(15.4f, 8), new(13, 10.4f)]);
+                        graphics.DrawLine(pen, 11, 8, 15, 8);
                     }
                     break;
                 case FeedIcon.Age:

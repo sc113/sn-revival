@@ -80,6 +80,7 @@ namespace sweepnet
         private bool sendingThanks;
         private ToolTip feedHints;
         private ToolStripButton feedVisibility;
+        private Button feedSort;
         private CheckBox feedCountVisibility;
         private CheckBox feedPendingVisibility;
         private CheckBox feedAgeVisibility;
@@ -850,7 +851,7 @@ namespace sweepnet
                     panel6.Refresh();
             };
             splitContainer2.SizeChanged += (_, _) => ApplyDefaultFeedWidth();
-            AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter);
+            ConfigureFeedSort(AddSidebarHeading(panel6, "Pages in the feed", ContentAlignment.MiddleCenter));
             var feedFooter = DialogLayout.Column(DockStyle.Bottom);
             feedFooter.Font = new Font(Font.FontFamily, 9f);
             feedStatus = new Label
@@ -1007,6 +1008,9 @@ namespace sweepnet
                 splitContainer2.SplitterDistance = distance;
         }
 
+        private bool NeedsFeedMetadata => feedCountVisibility.Checked || feedPendingVisibility.Checked ||
+            feedAgeVisibility.Checked || wl.Sort is not (FeedSort.Stream or FeedSort.Title);
+
         private CheckBox CreateFeedOption(FeedIcon icon, string option)
         {
             var toggle = new FeedOptionButton(icon)
@@ -1017,7 +1021,7 @@ namespace sweepnet
             toggle.CheckedChanged += (_, _) =>
             {
                 listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked, feedCountVisibility.Checked);
-                if (option == Options.ShowPendingCounts && !toggle.Checked)
+                if (!NeedsFeedMetadata)
                     aw.CancelPendingCounts();
                 Options.SetOption(option, toggle.Checked ? 1 : 0);
                 Options.SaveOptions();
@@ -1047,7 +1051,51 @@ namespace sweepnet
             };
         }
 
-        private void AddSidebarHeading(Panel pane, string title, ContentAlignment alignment = ContentAlignment.MiddleLeft)
+        private void ConfigureFeedSort(Label heading)
+        {
+            feedSort = new Button
+            {
+                Text = "⇅", FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI Symbol", 12), TabStop = true
+            };
+            feedSort.FlatAppearance.BorderSize = 0;
+            heading.AutoEllipsis = true;
+            heading.Controls.Add(feedSort);
+            heading.Padding = new Padding(0, 0, 32, 0);
+            feedSort.Anchor = AnchorStyles.Right | AnchorStyles.Top;
+            feedSort.Bounds = new Rectangle(heading.Width - 32, 0, 32, heading.Height);
+            var menu = new ContextMenuStrip(components);
+            feedSort.ContextMenuStrip = menu;
+            menu.Opening += (_, _) => DesktopTheme.Apply(menu, recolor: true);
+            void Add(FeedSort order, string label)
+            {
+                var item = new ToolStripMenuItem(label) { Checked = order == FeedSort.Stream };
+                item.Click += (_, _) =>
+                {
+                    foreach (var choice in menu.Items.OfType<ToolStripMenuItem>())
+                        choice.Checked = choice == item;
+                    wl.Sort = order;
+                    wl.UpdateItems(aw, current_revision);
+                    feedSort.AccessibleName = T("Sort loaded pages") + " · " + label;
+                    feedHints.SetToolTip(feedSort, feedSort.AccessibleName);
+                };
+                menu.Items.Add(item);
+            }
+            Add(FeedSort.Stream, T("Feed order"));
+            Add(FeedSort.Title, T("By title"));
+            menu.Items.Add(new ToolStripSeparator());
+            Add(FeedSort.FirstNewest, T("First pending edit") + " · " + T("Newest first"));
+            Add(FeedSort.FirstOldest, T("First pending edit") + " · " + T("Oldest first"));
+            Add(FeedSort.LatestNewest, T("Latest edit") + " · " + T("Newest first"));
+            Add(FeedSort.LatestOldest, T("Latest edit") + " · " + T("Oldest first"));
+            menu.Items.Add(new ToolStripSeparator());
+            Add(FeedSort.MostPending, T("Most pending revisions first"));
+            Add(FeedSort.FewestPending, T("Fewest pending revisions first"));
+            feedSort.Click += (_, _) => menu.Show(feedSort, new Point(feedSort.Width, feedSort.Height),
+                ToolStripDropDownDirection.BelowLeft);
+        }
+
+        private Label AddSidebarHeading(Panel pane, string title, ContentAlignment alignment = ContentAlignment.MiddleLeft)
         {
             var heading = new Label { Text = T(title), Font = new Font("Segoe UI", 10, FontStyle.Bold),
                 Dock = DockStyle.Top, Height = 32,
@@ -1055,6 +1103,7 @@ namespace sweepnet
                 TextAlign = alignment };
             pane.Controls.Add(heading);
             heading.SendToBack();
+            return heading;
         }
 
         private void UpdateListRowHeights()
@@ -1683,6 +1732,7 @@ namespace sweepnet
             p_review.Text = T("Review the selected changes");
             p_review.ToolTipText = aw.mysite.HasReviewRight ? p_review.Text : PatrolUnavailableHint;
             feedHints = new ToolTip(components);
+            AddHint(feedHints, feedSort, "Sort loaded pages");
             AddHint(feedHints, feedSettings, "Stream configuration");
             AddHint(feedHints, reload, "Refresh feed");
             AddHint(feedHints, start, "Resume feed");
@@ -1845,7 +1895,7 @@ namespace sweepnet
                 return;
             }
             wl.UpdateItems(aw, current_revision);
-            if (running && !closing && feedCountVisibility.Checked)
+            if (running && !closing && NeedsFeedMetadata)
                 aw.UpdatePendingCounts();
             UpdateFeedStatus();
         }
