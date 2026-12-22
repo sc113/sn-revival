@@ -343,7 +343,15 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Правки проверенных страниц</new></phrase>
   <phrase><orig>Older</orig><new>К старейшим</new></phrase>
   <phrase><orig>Newer</orig><new>К новейшим</new></phrase>
-  <phrase><orig>Auto</orig><new>Авто</new></phrase>
+  <phrase><orig>Default order</orig><new>По умолчанию</new></phrase>
+  <phrase><orig>Source order</orig><new>В порядке источника</new></phrase>
+  <phrase><orig>Longer time span</orig><new>Больший интервал</new></phrase>
+  <phrase><orig>Older starts with recent changes. Newer starts with old changes.</orig><new>К старейшим — от свежих правок к старым. К новейшим — от старых к свежим.</new></phrase>
+  <phrase><orig>By default, recent changes come first.</orig><new>По умолчанию сначала идут свежие правки.</new></phrase>
+  <phrase><orig>Source order skips sorting by date.</orig><new>В порядке источника — без сортировки по дате.</new></phrase>
+  <phrase><orig>From the selected date, go back or forward.</orig><new>К старейшим — назад от выбранной даты. К новейшим — вперёд.</new></phrase>
+  <phrase><orig>Longer time span goes toward the more distant end of the range.</orig><new>Больший интервал — туда, где до края периода больше дней.</new></phrase>
+  <phrase><orig>Order is based on the first pending edit.</orig><new>Порядок зависит от даты первой непроверенной правки.</new></phrase>
   <phrase><orig>Start feed</orig><new>Запустить поток</new></phrase>
   <phrase><orig>Resume feed</orig><new>Продолжить поток</new></phrase>
   <phrase><orig>Pause feed</orig><new>Приостановить поток</new></phrase>

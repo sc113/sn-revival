@@ -301,7 +301,15 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Änderungen an gesichteten Seiten</new></phrase>
   <phrase><orig>Older</orig><new>Zu älteren</new></phrase>
   <phrase><orig>Newer</orig><new>Zu neueren</new></phrase>
-  <phrase><orig>Auto</orig><new>Automatisch</new></phrase>
+  <phrase><orig>Default order</orig><new>Standardreihenfolge</new></phrase>
+  <phrase><orig>Source order</orig><new>Quellreihenfolge</new></phrase>
+  <phrase><orig>Longer time span</orig><new>Längerer Zeitraum</new></phrase>
+  <phrase><orig>Older starts with recent changes. Newer starts with old changes.</orig><new>Zu älteren beginnt mit neuen Änderungen. Zu neueren beginnt mit alten.</new></phrase>
+  <phrase><orig>By default, recent changes come first.</orig><new>Standardmäßig zuerst die neuesten Änderungen.</new></phrase>
+  <phrase><orig>Source order skips sorting by date.</orig><new>Quellreihenfolge sortiert nicht nach Datum.</new></phrase>
+  <phrase><orig>From the selected date, go back or forward.</orig><new>Ab dem gewählten Datum rückwärts oder vorwärts.</new></phrase>
+  <phrase><orig>Longer time span goes toward the more distant end of the range.</orig><new>Längerer Zeitraum führt zum weiter entfernten Ende des Zeitraums.</new></phrase>
+  <phrase><orig>Order is based on the first pending edit.</orig><new>Maßgeblich ist die erste ungeprüfte Änderung.</new></phrase>
   <phrase><orig>Start feed</orig><new>Feed starten</new></phrase>
   <phrase><orig>Resume feed</orig><new>Feed fortsetzen</new></phrase>
   <phrase><orig>Pause feed</orig><new>Feed pausieren</new></phrase>

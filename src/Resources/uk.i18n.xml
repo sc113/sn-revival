@@ -343,7 +343,15 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Зміни перевірених сторінок</new></phrase>
   <phrase><orig>Older</orig><new>До найдавніших</new></phrase>
   <phrase><orig>Newer</orig><new>До найновіших</new></phrase>
-  <phrase><orig>Auto</orig><new>Авто</new></phrase>
+  <phrase><orig>Default order</orig><new>За замовчуванням</new></phrase>
+  <phrase><orig>Source order</orig><new>У порядку джерела</new></phrase>
+  <phrase><orig>Longer time span</orig><new>Довший період</new></phrase>
+  <phrase><orig>Older starts with recent changes. Newer starts with old changes.</orig><new>До найстаріших — від нових редагувань до старих. До найновіших — навпаки.</new></phrase>
+  <phrase><orig>By default, recent changes come first.</orig><new>За замовчуванням спочатку йдуть нові редагування.</new></phrase>
+  <phrase><orig>Source order skips sorting by date.</orig><new>У порядку джерела — без сортування за датою.</new></phrase>
+  <phrase><orig>From the selected date, go back or forward.</orig><new>Від вибраної дати до старіших або новіших редагувань.</new></phrase>
+  <phrase><orig>Longer time span goes toward the more distant end of the range.</orig><new>Довший період — у бік віддаленішої межі діапазону дат.</new></phrase>
+  <phrase><orig>Order is based on the first pending edit.</orig><new>Порядок залежить від дати першого неперевіреного редагування.</new></phrase>
   <phrase><orig>Start feed</orig><new>Запустити потік</new></phrase>
   <phrase><orig>Resume feed</orig><new>Продовжити потік</new></phrase>
   <phrase><orig>Pause feed</orig><new>Призупинити потік</new></phrase>

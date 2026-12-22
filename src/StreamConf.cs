@@ -18,7 +18,7 @@ namespace sweepnet
         private readonly Dictionary<int, RadioButton> unreviewedChoices = new();
         private int pendingSource;
         private int unreviewedSource;
-        private bool technicalDirectionLabels;
+        private readonly DialogInfoButton directionInfo;
         private TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
         private readonly Button technicalSettings;
         private readonly ComboBox contribution = Choice();
@@ -270,8 +270,9 @@ namespace sweepnet
             filters.Controls.Add(pendingFilter);
             reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
             filters.Controls.Add(reviewTypes);
-            AddChoices(direction, "Older", "Newer", "Auto");
+            AddChoices(direction, "Older", "Newer", "Default order");
             sortDirection = Field("Direction", direction);
+            directionInfo = AddInfoHint(sortDirection, "By default, recent changes come first.");
             filters.Controls.Add(sortDirection);
 
             error.Margin = new Padding(0, 8, 0, 0);
@@ -427,7 +428,32 @@ namespace sweepnet
             return label;
         }
 
-        private void AddInfoHint(TableLayoutPanel group, string text)
+        private void UpdateDirectionHint()
+        {
+            int source = Mode == WorkMode.DatedArticles ? pendingSource : -1;
+            bool technical = source == StreamConfig.PendingMarkupAddition;
+            bool bySource = source is StreamConfig.PendingWikiProject or StreamConfig.PendingStabilized;
+            string title = (technical ? "Order" : "Direction").T();
+            directionInfo.Parent.Controls.OfType<Label>().Single().Text = title;
+            directionInfo.AccessibleName = title;
+            direction.Items[0] = (technical ? "Oldest first" : "Older").T();
+            direction.Items[1] = (technical ? "Newest first" : "Newer").T();
+            direction.Items[2] = (bySource ? "Source order" : source == 2 ? "Longer time span" : "Default order").T();
+
+            string order = technical ? "Order is based on the first pending edit." :
+                source == 2 || Mode == WorkMode.Contribution && contribution.SelectedIndex == 1
+                    ? "From the selected date, go back or forward."
+                    : "Older starts with recent changes. Newer starts with old changes.";
+            string automatic = bySource ? "Source order skips sorting by date." :
+                source == 2 ? "Longer time span goes toward the more distant end of the range." :
+                "By default, recent changes come first.";
+            string hint = order.T() + Environment.NewLine + automatic.T();
+            directionInfo.AccessibleDescription = direction.AccessibleDescription = hint;
+            sourceHints.SetToolTip(directionInfo, hint);
+            sourceHints.SetToolTip(direction, hint);
+        }
+
+        private DialogInfoButton AddInfoHint(TableLayoutPanel group, string text)
         {
             var heading = (Label)group.GetControlFromPosition(0, 0);
             group.Controls.Remove(heading);
@@ -440,11 +466,12 @@ namespace sweepnet
                 AccessibleDescription = hint
             };
             sourceHints.SetToolTip(info, hint);
-            info.Click += (_, _) => sourceHints.Show(hint, info, 0, info.Height, 5000);
+            info.Click += (_, _) => sourceHints.Show(info.AccessibleDescription, info, 0, info.Height, 10000);
             info.LostFocus += (_, _) => sourceHints.Hide(info);
             var row = DialogLayout.ActionRow(AnchorStyles.Left, heading, info);
             row.Margin = new Padding(0, 0, 0, 4);
             group.Controls.Add(row, 0, 0);
+            return info;
         }
 
         private static TableLayoutPanel Field(string title, Control input, string hint = null)
@@ -529,19 +556,7 @@ namespace sweepnet
                 (Mode == WorkMode.DatedArticles && pendingSource is
                     2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation or
                     StreamConfig.PendingWikiProject or StreamConfig.PendingStabilized);
-            bool showStartingOrder = Mode == WorkMode.DatedArticles && pendingSource == StreamConfig.PendingMarkupAddition;
-            if (technicalDirectionLabels != showStartingOrder)
-            {
-                technicalDirectionLabels = showStartingOrder;
-                int selected = Math.Max(0, direction.SelectedIndex);
-                direction.Items.Clear();
-                if (showStartingOrder)
-                    AddChoices(direction, "Oldest first", "Newest first", "Auto");
-                else
-                    AddChoices(direction, "Older", "Newer", "Auto");
-                direction.SelectedIndex = selected;
-                sortDirection.Controls[0].Text = (showStartingOrder ? "Order" : "Direction").T();
-            }
+            UpdateDirectionHint();
             error.Visible = false;
             LoadWikiProjects();
         }

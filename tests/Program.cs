@@ -1727,13 +1727,14 @@ internal static class Program
                         StreamConfig.PendingStabilized })
                     {
                         pendingChoices[source].PerformClick();
+                        CheckLimitHint(Field<TableLayoutPanel>(stream, "sortDirection"), direction.AccessibleDescription);
                         Require(direction.Visible && direction.Items.Cast<string>().SequenceEqual(
-                            new[] { "Older".T(), "Newer".T(), "Auto".T() }),
+                            new[] { "Older".T(), "Newer".T(), (source == StreamConfig.PendingDisambiguation ? "Default order" : "Source order").T() }),
                             "All three page selections offer the same chronological directions.");
                     }
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
                     Require(Field<ComboBox>(stream, "direction").Items.Cast<string>().SequenceEqual(
-                        new[] { "Oldest first".T(), "Newest first".T(), "Auto".T() }),
+                        new[] { "Oldest first".T(), "Newest first".T(), "Default order".T() }),
                         "The technical feed labels the direction by the age of the first results.");
                     Require(pendingChoices.Values.Single(button => button.Checked) == pendingChoices[StreamConfig.PendingMarkupAddition] &&
                         !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
