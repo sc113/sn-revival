@@ -390,7 +390,7 @@ namespace sweepnet
             {
                 BackColor = main_panel.BackColor = panel6.BackColor = DesktopTheme.Surface;
                 feedSort.FlatAppearance.BorderSize = 0;
-                feedSort.BackColor = DesktopTheme.Surface;
+                feedHeader.BackColor = feedSort.Parent.BackColor = feedSort.BackColor = DesktopTheme.Surface;
                 feedStatus.BackColor = DesktopTheme.Background;
                 feedStatus.ForeColor = DesktopTheme.Muted;
                 feedOverview.BackColor = DesktopTheme.Background;
@@ -398,6 +398,7 @@ namespace sweepnet
                 feedContinue.Parent.BackColor = DesktopTheme.Background;
                 feedContinue.LinkColor = feedContinue.ActiveLinkColor = DesktopTheme.Accent;
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
+                splitContainer2.BackColor = DesktopTheme.Background;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
                 diffViewButtons.Parent.BackColor = DesktopTheme.Surface;
                 diffViewButtons.Parent.Controls["actionGrip"].BackColor = DesktopTheme.Surface;
@@ -775,7 +776,6 @@ namespace sweepnet
 
                     int headerHeight = list_visible ? feedSort.Parent.Height + feedCard.PreferredSize.Height : 0;
                     height = Math.Max(height, headerHeight - gripHeight);
-                    feedHeader.Bounds = new Rectangle(row.Width - panel6.Width, 0, panel6.Width, height + gripHeight);
                     // A tall feed header can keep the host size fixed during a short drag.
                     if (actions.Height == height && actions.Width == panel5.ClientSize.Width)
                         FitReviewActions(actions.Width);
@@ -790,6 +790,8 @@ namespace sweepnet
                     bool secondRow = diffViewButtons.Visible && available < modeWidth;
                     diffViewButtons.Bounds = new Rectangle(0, secondRow ? height + gripHeight : 0, modeWidth, secondRow ? row.LogicalToDeviceUnits(37) : height);
                     row.Height = height + gripHeight + (secondRow ? diffViewButtons.Height : 0);
+                    feedHeader.Bounds = new Rectangle(row.Width - panel6.Width, row.Height - headerHeight,
+                        panel6.Width, headerHeight);
                 }
                 finally { arranging = false; }
             }

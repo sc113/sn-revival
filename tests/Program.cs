@@ -2903,7 +2903,7 @@ internal static class Program
             lookup.Size.Width == lookup.Size.Height && lookupCaption.Bounds.Right <= lookup.Bounds.Left,
             "The square open-page button has a separate label on the left and a localized hint.");
         Require(card.Parent.Parent == toolbar.Parent.Parent && card.Top == heading.Bottom && sidebar.Top == 0 &&
-            card.Parent.RectangleToScreen(card.Bounds).Bottom <= sidebar.PointToScreen(Point.Empty).Y &&
+            Math.Abs(card.Parent.RectangleToScreen(card.Bounds).Bottom - sidebar.PointToScreen(Point.Empty).Y) <= 2 &&
             Math.Abs(card.PointToScreen(Point.Empty).X - sidebar.PointToScreen(Point.Empty).X) <= 2 &&
             SendMessage(form.Handle, 0x7f, 1, 0) != 0 &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
@@ -4160,7 +4160,8 @@ internal static class Program
                     <style>.mw-parser-output .ambox-delete { background: #f6f7f8; }</style>
                     <div class="ambox ambox-delete" id="notice"><a href="#toc">Deletion notice</a></div>
                     <div id="toc" class="toc"><div class="toctitle"><h2>Contents</h2></div></div>
-                    <details class="sweep-comments" open><summary>Notes</summary><ul><li style="height:500px">Long list</li></ul></details>
+                    <details class="sweep-summary" open><summary>Title</summary><div>Authors</div>
+                    <details class="sweep-comments" open><summary>Notes</summary><ul><li style="height:500px">Long list</li></ul></details></details>
                     <h2 id="section">Section</h2>
                     <a id="internal" href="/wiki/Blue_Moon">Moon</a>
                     <a id="outside" href="https://example.org/">Outside</a>
@@ -4191,6 +4192,16 @@ internal static class Program
                     if (list.clientHeight !== before + 50) return 'comment drag failed';
                     grip.ondblclick();
                     if (list.clientHeight !== before) return 'comment reset failed';
+                    const summary = list.closest('.sweep-summary');
+                    grip.onpointerdown({ button: 0, clientY: 300 });
+                    grip.onpointermove({ clientY: 0 });
+                    grip.onlostpointercapture();
+                    if (summary.open || !grip.offsetHeight) return 'summary collapse failed';
+                    grip.onpointerdown({ button: 0, clientY: 0 });
+                    grip.onpointermove({ clientY: 40 });
+                    grip.onlostpointercapture();
+                    if (!summary.open) return 'summary reopen failed';
+                    grip.ondblclick();
                     const input = document.querySelector('input[type=search]');
                     input.value = 'Contents';
                     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

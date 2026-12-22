@@ -3,6 +3,15 @@
     theme.textContent = `
         :root { color-scheme: light; }
         ::-webkit-scrollbar { width: 15px; height: 15px; background-color: var(--sweep-scroll-track); }
+        ::-webkit-scrollbar-button:single-button:vertical {
+            height: 15px; background: var(--sweep-scroll-track) center / 9px 5px no-repeat;
+        }
+        ::-webkit-scrollbar-button:single-button:vertical:decrement {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath fill='%23858d99' d='M0 5 4.5 0 9 5Z'/%3E%3C/svg%3E");
+        }
+        ::-webkit-scrollbar-button:single-button:vertical:increment {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath fill='%23858d99' d='M0 0 4.5 5 9 0Z'/%3E%3C/svg%3E");
+        }
         ::-webkit-scrollbar-thumb { background-color: var(--sweep-scroll-thumb); border-radius: 8px;
             border: 6px solid var(--sweep-scroll-track); }
         ::-webkit-scrollbar-thumb:hover { border-width: 5px; }
@@ -39,7 +48,7 @@
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
         .sweep-comments-grip { cursor: ns-resize; touch-action: none; user-select: none;
-            width: 60px; height: 10px; margin: 3px auto -7px; }
+            width: 60px; height: 10px; margin: -33px auto 23px; position: relative; }
         .sweep-comments-grip::before { content: ""; display: block; position: relative; top: 4px;
             width: 30px; height: 2px; border-radius: 2px; margin: auto; background: currentColor; opacity: .28; }
         .sweep-comments-grip:hover::before, .sweep-comments-grip:active::before { opacity: .85; }
@@ -256,28 +265,35 @@
     const post = message => window.chrome.webview.postMessage(message);
     document.addEventListener('pointerdown', () => post({ type: 'pointer' }), true);
     const comments = document.querySelector('.sweep-comments > ul');
-    if (comments) {
+    const summary = document.querySelector('.sweep-summary');
+    if (comments || summary) {
         const grip = document.createElement('div');
         grip.className = 'sweep-comments-grip';
-        comments.after(grip);
+        (summary || comments).after(grip);
         let drag;
-        const refresh = () => {
-            if (!drag) grip.hidden = !comments.style.maxHeight && comments.scrollHeight <= comments.clientHeight;
-        };
-        new ResizeObserver(refresh).observe(comments);
-        refresh();
         grip.onpointerdown = event => {
             if (event.button !== 0) return;
             grip.setPointerCapture(event.pointerId);
-            drag = { y: event.clientY, height: comments.clientHeight };
+            drag = { y: event.clientY, height: comments?.clientHeight || 0, closed: summary && !summary.open };
         };
         grip.onpointermove = event => {
             if (!drag) return;
-            const height = Math.max(48, Math.min(comments.scrollHeight, drag.height + event.clientY - drag.y));
-            comments.style.maxHeight = height + 'px';
+            const delta = event.clientY - drag.y;
+            const height = drag.height + delta;
+            if (summary) {
+                const fold = drag.closed ? delta < 8 : delta < -8 && (height < 32 || !comments?.parentElement.open);
+                if (summary.open === fold) summary.open = !fold;
+                if (fold) return;
+            }
+            if (comments && !drag.closed)
+                comments.style.maxHeight = Math.max(32, Math.min(comments.scrollHeight, height)) + 'px';
         };
-        grip.onlostpointercapture = () => { drag = null; refresh(); };
-        grip.ondblclick = () => { comments.style.removeProperty('max-height'); refresh(); };
+        grip.onlostpointercapture = () => { drag = null; };
+        grip.ondblclick = () => {
+            drag = null;
+            if (summary) summary.open = true;
+            comments?.style.removeProperty('max-height');
+        };
     }
     const authors = () => document.getElementById('authors');
     let editOptions = null;
