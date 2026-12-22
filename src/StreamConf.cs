@@ -17,6 +17,7 @@ namespace sweepnet
         private readonly Dictionary<int, RadioButton> pendingChoices = new();
         private readonly Dictionary<int, RadioButton> unreviewedChoices = new();
         private int pendingSource;
+        private int preferredDirection;
         private int unreviewedSource;
         private readonly DialogInfoButton directionInfo;
         private TechnicalEditOptions technicalRules = StreamConfig.TechnicalEditFilter;
@@ -270,9 +271,9 @@ namespace sweepnet
             filters.Controls.Add(pendingFilter);
             reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
             filters.Controls.Add(reviewTypes);
-            AddChoices(direction, "Older", "Newer", "Default order");
+            direction.SelectedIndexChanged += DirectionChanged;
             sortDirection = Field("Direction", direction);
-            directionInfo = AddInfoHint(sortDirection, "By default, recent changes come first.");
+            directionInfo = AddInfoHint(sortDirection, "Older starts with recent changes. Newer starts with old changes.");
             filters.Controls.Add(sortDirection);
 
             error.Margin = new Padding(0, 8, 0, 0);
@@ -428,6 +429,13 @@ namespace sweepnet
             return label;
         }
 
+        private void DirectionChanged(object sender, EventArgs e)
+        {
+            preferredDirection = direction.SelectedIndex;
+            if (Mode == WorkMode.DatedArticles && pendingSource is 0 or 1)
+                SelectPendingSource(preferredDirection);
+        }
+
         private void UpdateDirectionHint()
         {
             int source = Mode == WorkMode.DatedArticles ? pendingSource : -1;
@@ -436,18 +444,29 @@ namespace sweepnet
             string title = (technical ? "Order" : "Direction").T();
             directionInfo.Parent.Controls.OfType<Label>().Single().Text = title;
             directionInfo.AccessibleName = title;
-            direction.Items[0] = (technical ? "Oldest first" : "Older").T();
-            direction.Items[1] = (technical ? "Newest first" : "Newer").T();
-            direction.Items[2] = (bySource ? "Source order" : source == 2 ? "Longer time span" : "Default order").T();
+            direction.SelectedIndexChanged -= DirectionChanged;
+            direction.Items.Clear();
+            if (technical)
+                AddChoices(direction, "Oldest first", "Newest first");
+            else
+                AddChoices(direction, "Older", "Newer");
+            if (bySource || source == 2)
+                AddChoices(direction, bySource ? "No date sorting" : "Longer time span");
+            direction.SelectedIndex = source is 0 or 1 ? source :
+                preferredDirection < direction.Items.Count ? preferredDirection : technical ? 1 : 0;
+            direction.SelectedIndexChanged += DirectionChanged;
 
             string order = technical ? "Order is based on the first pending edit." :
                 source == 2 || Mode == WorkMode.Contribution && contribution.SelectedIndex == 1
                     ? "From the selected date, go back or forward."
                     : "Older starts with recent changes. Newer starts with old changes.";
-            string automatic = bySource ? "Source order skips sorting by date." :
-                source == 2 ? "Longer time span goes toward the more distant end of the range." :
-                "By default, recent changes come first.";
-            string hint = order.T() + Environment.NewLine + automatic.T();
+            string hint = order.T();
+            if (bySource)
+                hint += Environment.NewLine + (source == StreamConfig.PendingWikiProject
+                    ? "Without date sorting, pages follow the project category."
+                    : "Without date sorting, pages follow the stabilization list.").T();
+            else if (source == 2)
+                hint += Environment.NewLine + "Longer time span goes toward the more distant end of the range.".T();
             directionInfo.AccessibleDescription = direction.AccessibleDescription = hint;
             sourceHints.SetToolTip(directionInfo, hint);
             sourceHints.SetToolTip(direction, hint);
@@ -524,7 +543,7 @@ namespace sweepnet
             maxDiff.Text = StreamConfig.GetOption("max_diff");
             minPending.Text = StreamConfig.PendingRevisions.Min.ToString(CultureInfo.InvariantCulture);
             maxPending.Text = StreamConfig.PendingRevisions.Max.ToString(CultureInfo.InvariantCulture);
-            direction.SelectedIndex = StreamConfig.GetDirection() switch { "newer" => 1, "auto" when StreamConfig.GetOption("dir") != "" => 2, _ => 0 };
+            preferredDirection = StreamConfig.GetDirection() switch { "newer" => 1, "auto" when StreamConfig.GetOption("dir") != "" => 2, _ => 0 };
             bool fixedReviewMode = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             unreviewedPages.Checked = fixedReviewMode || StreamConfig.IsArticlesEnabled();
             pendingDiffs.Checked = fixedReviewMode || StreamConfig.IsDiffsEnabled();
@@ -553,9 +572,7 @@ namespace sweepnet
             pageTypes.Visible = Mode is WorkMode.DatedArticles or WorkMode.UnreviewedArticles;
             reviewTypes.Visible = Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles);
             sortDirection.Visible = Mode == WorkMode.Contribution ||
-                (Mode == WorkMode.DatedArticles && pendingSource is
-                    2 or 3 or 5 or StreamConfig.PendingMarkupAddition or StreamConfig.PendingDisambiguation or
-                    StreamConfig.PendingWikiProject or StreamConfig.PendingStabilized);
+                Mode == WorkMode.DatedArticles && pendingSource != 4;
             UpdateDirectionHint();
             error.Visible = false;
             LoadWikiProjects();
@@ -665,7 +682,7 @@ namespace sweepnet
             StreamConfig.SetOption("art", articles.Checked ? 1 : 0);
             StreamConfig.SetOption("redir", redirects.Checked ? 1 : 0);
             StreamConfig.SetOption("max_diff", diffLimit);
-            StreamConfig.SetOption("dir", direction.SelectedIndex);
+            StreamConfig.SetOption("dir", preferredDirection);
             StreamConfig.PendingRevisions = new(pendingMin, pendingMax);
             StreamConfig.TechnicalEditFilter = technicalRules;
             StreamConfig.SetOption("show_articles", Mode == WorkMode.UnreviewedArticles ||

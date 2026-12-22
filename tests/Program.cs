@@ -1723,18 +1723,26 @@ internal static class Program
                     Require(pendingChoices[5].Checked && !Field<TableLayoutPanel>(stream, "pendingDateField").Visible &&
                         Field<TableLayoutPanel>(stream, "categoryField").Visible, "Category selection opens its input only.");
                     var direction = Field<ComboBox>(stream, "direction");
+                    pendingChoices[0].PerformClick();
+                    Require(direction.Visible && direction.SelectedIndex == 0 && direction.Items.Count == 2,
+                        "Newest first shows the direction toward older changes.");
+                    direction.SelectedIndex = 1;
+                    Require(pendingChoices[1].Checked, "Changing direction updates the order button.");
+                    pendingChoices[2].PerformClick();
+                    Require(direction.Items[2].Equals("Longer time span".T()), "Date searches explain the automatic direction.");
                     foreach (int source in new[] { StreamConfig.PendingDisambiguation, StreamConfig.PendingWikiProject,
                         StreamConfig.PendingStabilized })
                     {
                         pendingChoices[source].PerformClick();
                         CheckLimitHint(Field<TableLayoutPanel>(stream, "sortDirection"), direction.AccessibleDescription);
                         Require(direction.Visible && direction.Items.Cast<string>().SequenceEqual(
-                            new[] { "Older".T(), "Newer".T(), (source == StreamConfig.PendingDisambiguation ? "Default order" : "Source order").T() }),
+                            source == StreamConfig.PendingDisambiguation ? new[] { "Older".T(), "Newer".T() } :
+                            new[] { "Older".T(), "Newer".T(), "No date sorting".T() }),
                             "All three page selections offer the same chronological directions.");
                     }
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
                     Require(Field<ComboBox>(stream, "direction").Items.Cast<string>().SequenceEqual(
-                        new[] { "Oldest first".T(), "Newest first".T(), "Default order".T() }),
+                        new[] { "Oldest first".T(), "Newest first".T() }),
                         "The technical feed labels the direction by the age of the first results.");
                     Require(pendingChoices.Values.Single(button => button.Checked) == pendingChoices[StreamConfig.PendingMarkupAddition] &&
                         !Field<TableLayoutPanel>(stream, "categoryField").Visible, "Only one source is selected across the three groups.");
