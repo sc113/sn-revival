@@ -7,6 +7,7 @@ namespace sweepnet
     {
 
         public static string SAVE_PASS = "save_pass";
+        internal const string ShowPendingAges = "show_pending_ages";
         internal const string ShowEditAges = "show_edit_ages";
         internal const string ShowEditSizes = "show_edit_sizes";
         internal const string DarkTheme = "dark_theme";
@@ -28,6 +29,7 @@ namespace sweepnet
             option_values["diff_style"] = "";//стиль диффа
             option_values[DiffView] = "0";
             option_values["scroll_diff"] = "1";//прокручивать дифф
+            option_values[ShowPendingAges] = "1";
             option_values[ShowEditAges] = "1";
             option_values[ShowEditSizes] = "0";
             option_values[DarkTheme] = DesktopTheme.IsDark ? "1" : "0";

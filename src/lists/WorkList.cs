@@ -23,6 +23,7 @@ namespace sweepnet
 
         private FeedRow[] rows = [];
         private Element pressedArticle;
+        private bool showPendingAges = true;
         private bool showEditAges = true;
         private bool showEditSizes;
 
@@ -47,8 +48,9 @@ namespace sweepnet
             RefreshHover();
         }
 
-        internal void ShowEditDetails(bool ages, bool sizes)
+        internal void ShowEditDetails(bool ages, bool sizes, bool pending)
         {
+            showPendingAges = pending;
             showEditAges = ages;
             showEditSizes = sizes;
             Invalidate();
@@ -201,9 +203,11 @@ namespace sweepnet
             if (hoveredRow is not { } item)
                 return "";
             string hint = item.Article.title + Environment.NewLine + Status(item.State, item.Article == DisplayedArticle).Description.T();
-            if (item.State.PendingAge && item.LastEdit is { } pending)
+            if (item.State.PendingCount is > 0)
+                hint += Environment.NewLine + "Pending revisions".T() + " · " + item.State.PendingCount;
+            if (item.FirstPending is { } pending)
                 hint += Environment.NewLine + string.Format("Pending since: {0}".T(), pending.ToLocalTime().ToString("g"));
-            else if (item.LastEdit is { } lastEdit)
+            if (item.LastEdit is { } lastEdit)
                 hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("g"));
             if (item.State.SizeChange != null)
                 hint += Environment.NewLine + "Latest edit size change".T() + " " + item.SizeLabel;
@@ -289,32 +293,64 @@ namespace sweepnet
             Font titleFont = selected ? selectedFont : Font;
             const TextFormatFlags textFlags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
-            string age = showEditAges ? item.Age : "";
-            string size = showEditSizes ? item.SizeLabel : "";
-            if (age.Length > 0 || size.Length > 0)
+            dateFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .72f);
+            int gap = LogicalToDeviceUnits(3);
+            int WidthOf(string text) => text.Length == 0 ? 0 :
+                TextRenderer.MeasureText(graphics, text, dateFont, Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap;
+            int countWidth = WidthOf(item.CountLabel);
+            int pendingWidth = showPendingAges ? WidthOf(item.PendingAge) : 0;
+            int ageWidth = showEditAges ? WidthOf(item.Age) : 0;
+            int sizeWidth = showEditSizes ? WidthOf(item.SizeLabel) : 0;
+            int available = titleBounds.Width - LogicalToDeviceUnits(32);
+            if (countWidth + pendingWidth + ageWidth + sizeWidth > available) sizeWidth = 0;
+            if (countWidth + pendingWidth + ageWidth > available) ageWidth = 0;
+            if (countWidth + pendingWidth > available) pendingWidth = 0;
+            int width = countWidth + pendingWidth + ageWidth + sizeWidth;
+            if (width > 0 && width <= available)
             {
-                dateFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .72f);
-                int gap = LogicalToDeviceUnits(3);
-                int ageWidth = age.Length == 0 ? 0 : TextRenderer.MeasureText(graphics, age, dateFont).Width + gap;
-                int sizeWidth = size.Length == 0 ? 0 : TextRenderer.MeasureText(graphics, size, dateFont).Width + gap;
-                int titleWidth = titleBounds.Width - ageWidth - sizeWidth - gap;
-                if (titleWidth >= LogicalToDeviceUnits(24))
+                titleBounds.Width = Math.Min(titleBounds.Width - width, TextRenderer.MeasureText(graphics, item.Article.title, titleFont).Width);
+                int x = titleBounds.Right;
+                void Badge(string text, int space, Color ink, Color fill)
                 {
-                    titleBounds.Width = Math.Min(titleWidth, TextRenderer.MeasureText(graphics, item.Article.title, titleFont).Width);
-                    int metadataX = titleBounds.Right + gap;
-                    if (ageWidth > 0)
-                        TextRenderer.DrawText(graphics, age, dateFont,
-                            new Rectangle(metadataX, 0, ageWidth, bounds.Height),
-                            SystemInformation.HighContrast ? foreground : DesktopTheme.Muted, textFlags);
-                    if (sizeWidth > 0)
-                        DrawSize(graphics, item, new Rectangle(metadataX + ageWidth, 0, sizeWidth, bounds.Height),
-                            foreground, textFlags | TextFormatFlags.HorizontalCenter);
+                    if (space == 0) return;
+                    var box = new Rectangle(x + gap, (bounds.Height - dateFont.Height) / 2, space - gap, dateFont.Height);
+                    if (!contrast)
+                    {
+                        using var brush = new SolidBrush(fill);
+                        var state = graphics.Save();
+                        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                        graphics.FillRoundedRectangle(brush, box, new Size(gap, gap));
+                        graphics.Restore(state);
+                    }
+                    TextRenderer.DrawText(graphics, text, dateFont, box, contrast ? foreground : ink,
+                        textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+                    x += space;
                 }
+                Color amber = DesktopTheme.IsDark ? Color.FromArgb(255, 208, 135) : Color.FromArgb(139, 76, 5);
+                Color blue = DesktopTheme.Accent;
+                Badge(item.PendingAge, pendingWidth, amber, DesktopTheme.Mix(background, amber, .14f));
+                Badge(item.Age, ageWidth, blue, DesktopTheme.Mix(background, blue, .13f));
+                if (countWidth > 0)
+                {
+                    var (ink, fill) = PendingColors(item.State.PendingCount.Value);
+                    Badge(item.CountLabel, countWidth, ink, fill);
+                }
+                if (sizeWidth > 0)
+                    DrawSize(graphics, item, new Rectangle(x + gap, 0, sizeWidth - gap, bounds.Height),
+                        foreground, textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
             }
             TextRenderer.DrawText(graphics, item.Article.title, titleFont, titleBounds, foreground, textFlags);
             frame.Render();
             if (contrast)
                 e.DrawFocusRectangle();
+        }
+
+        internal static (Color Ink, Color Fill) PendingColors(int count)
+        {
+            float weight = (float)(Math.Log(Math.Clamp(count, 1, 50)) / Math.Log(50));
+            Color light = DesktopTheme.IsDark ? Color.FromArgb(171, 153, 216) : Color.FromArgb(241, 235, 255);
+            Color fill = DesktopTheme.Mix(light, Color.FromArgb(73, 36, 139), weight);
+            return (fill.G < 120 ? Color.White : Color.FromArgb(25, 9, 49), fill);
         }
 
         private void PaintRowHighlight(Graphics graphics, Rectangle row, bool selected, bool keyboardFocus)
@@ -357,11 +393,11 @@ namespace sweepnet
     }
 
     internal readonly record struct FeedState(bool Reviewed, bool Reverted, bool Visited, bool Loaded,
-        bool HasReviewedVersion, string Timestamp, int? SizeChange, bool PendingAge = false)
+        bool HasReviewedVersion, string Timestamp, int? SizeChange, string FirstTimestamp = null, int? PendingCount = null)
     {
-        internal FeedState(Element article, bool pendingAge = false)
+        internal FeedState(Element article)
             : this(article.reviewed, article.rejected, article.showed, article.loaded, article.stable_id != -1,
-                pendingAge ? article.PendingSince : article.LatestEditTimestamp, article.LatestEditSizeChange, pendingAge)
+                article.LatestEditTimestamp, article.LatestEditSizeChange, article.FirstPendingTimestamp, article.PendingCount)
         {
         }
 
@@ -374,6 +410,9 @@ namespace sweepnet
         internal Element Article { get; }
         internal FeedState State { get; private set; }
         internal DateTimeOffset? LastEdit { get; private set; }
+        internal DateTimeOffset? FirstPending { get; private set; }
+        internal string PendingAge { get; private set; } = "";
+        internal string CountLabel { get; private set; } = "";
         internal string Age { get; private set; } = "";
         internal string SizeLabel { get; private set; } = "";
 
@@ -385,13 +424,20 @@ namespace sweepnet
 
         internal bool Update(FeedState state, DateTimeOffset now)
         {
+            if (State.FirstTimestamp != state.FirstTimestamp)
+                FirstPending = DateTimeOffset.TryParse(state.FirstTimestamp, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal, out var first) ? first : null;
+            if (State.PendingCount != state.PendingCount)
+                CountLabel = state.PendingCount is > 0 ? state.PendingCount.Value.ToString() : "";
             if (State.Timestamp != state.Timestamp)
                 LastEdit = state.LastEdit;
             if (State.SizeChange != state.SizeChange)
                 SizeLabel = state.SizeChange is int size
                     ? "(" + string.Format("{0} B".T(), size.ToString("+#;-#;0")) + ")" : "";
             string age = LastEdit is { } edit ? FormatLastEdit(edit, now) : "";
-            bool changed = State != state || Age != age;
+            string pending = FirstPending is { } start ? FormatLastEdit(start, now) : "";
+            bool changed = State != state || Age != age || PendingAge != pending;
+            PendingAge = pending;
             State = state;
             Age = age;
             return changed;
@@ -437,7 +483,7 @@ namespace sweepnet
 
             var candidates = core.GetFeedArticles()
                 .Where(article => !core.IsProjectFeed || article == current || (!article.reviewed && !article.rejected))
-                .ToDictionary(article => article, article => new FeedState(article, core.ChronologicalProjectFeed));
+                .ToDictionary(article => article, article => new FeedState(article));
 
             var oldRows = control.Rows;
             int oldTop = control.TopIndex;

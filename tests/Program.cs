@@ -282,6 +282,9 @@ public sealed class SweepNetFixture : HttpMessageHandler
             page.unflagged_count = 2;
             var core = new CoreOperations { mysite = site };
             var article = new Element { page = page, stable_id = page.stable.revid, curr_id = page.curr.revid };
+            var badges = new FeedState(article);
+            Check(badges.FirstTimestamp == middleTimestamp && badges.Timestamp == page.curr.timestamp &&
+                badges.PendingCount == 2, "Both feed dates and the pending count come from the same history.");
             string summary = DiffBase._GetDiff(core, article).data;
             Check(summary.Contains("<small class=\"sweep-edit-tag\">sweep-net</small>"),
                 "show the revision's change tag beside its edit summary");
@@ -507,6 +510,15 @@ internal static class Program
         TestWikiProjects();
         TestStabilizedFeed();
         TestFeedOverview();
+        var cutoff = DateTimeOffset.Parse("2026-05-10T00:00:00Z");
+        var limits = new EditAgeLimits(5, 2);
+        Require(limits.Includes("2026-05-05T00:00:00Z", "2026-05-08T00:00:00Z", cutoff) &&
+            !limits.Includes("2026-05-04T23:59:59Z", "2026-05-09T00:00:00Z", cutoff) &&
+            !limits.Includes("2026-05-06T00:00:00Z", "2026-05-07T23:59:59Z", cutoff) &&
+            new EditAgeLimits().Includes(null, null, cutoff), "Age limits are independent, inclusive and optional.");
+        Require(FeedListBox.PendingColors(1).Fill.G > FeedListBox.PendingColors(10).Fill.G &&
+            FeedListBox.PendingColors(10).Fill.G > FeedListBox.PendingColors(50).Fill.G &&
+            FeedListBox.PendingColors(50) == FeedListBox.PendingColors(100), "Pending count shading darkens up to 50.");
         TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
@@ -1743,9 +1755,15 @@ internal static class Program
                     {
                         pendingChoices[source].PerformClick();
                         CheckLimitHint(Field<TableLayoutPanel>(stream, "sortDirection"), direction.AccessibleDescription);
+                        if (source == StreamConfig.PendingWikiProject)
+                        {
+                            int labelWidth = TextRenderer.MeasureText(direction.Items[2].ToString(), direction.Font).Width;
+                            Require(labelWidth + SystemInformation.VerticalScrollBarWidth <= direction.Width,
+                                $"The category order fits the selector: text {labelWidth}, width {direction.Width}.");
+                        }
                         Require(direction.Visible && direction.Items.Cast<string>().SequenceEqual(
                             source == StreamConfig.PendingDisambiguation ? new[] { "Older".T(), "Newer".T() } :
-                            new[] { "Older".T(), "Newer".T(), "No date sorting".T() }),
+                            new[] { "Older".T(), "Newer".T(), (source == StreamConfig.PendingWikiProject ? "Article category order" : "Stabilization list order").T() }),
                             "All three page selections offer the same chronological directions.");
                     }
                     pendingChoices[StreamConfig.PendingMarkupAddition].PerformClick();
@@ -2842,6 +2860,7 @@ internal static class Program
         var reload = Field<Button>(form, "reload");
         var start = Field<Button>(form, "start");
         var pause = Field<Button>(form, "pause");
+        var pendingAge = Field<CheckBox>(form, "feedPendingVisibility");
         var age = Field<CheckBox>(form, "feedAgeVisibility");
         var size = Field<CheckBox>(form, "feedSizeVisibility");
         var heading = sidebar.Parent.Controls.OfType<Label>().Single(label => label.Dock == DockStyle.Top);
@@ -2855,7 +2874,7 @@ internal static class Program
         Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
-        RequireFeedRow(settings, restart, age, size);
+        RequireFeedRow(settings, restart, pendingAge, age, size);
         var heart = Field<ToolStripButton>(form, "thankButton");
         var reject = Field<ToolStripButton>(form, "reject_button");
         Require(heart.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) &&
@@ -2895,12 +2914,12 @@ internal static class Program
             Require(status.Text == refresh && status.TextAlign == ContentAlignment.MiddleCenter &&
                 TextRenderer.MeasureText(status.Text, status.Font).Width <= status.ClientSize.Width,
                 $"The live feed centers its refresh interval at the minimum sidebar width, got '{status.Text}'.");
-            RequireFeedRow(settings, restart, reload, pause, age, size);
+            RequireFeedRow(settings, restart, reload, pause, pendingAge, age, size);
             Point[] pausePixels = CheckCenteredFeedIcon(pause);
             form.DoNewPause();
             Require(!pause.Visible, "Pause and resume occupy the same control slot");
             Require(status.Text == "Автообновление на паузе", "Pausing the live feed updates its status.");
-            RequireFeedRow(settings, restart, reload, start, age, size);
+            RequireFeedRow(settings, restart, reload, start, pendingAge, age, size);
             Point[] refreshPixels = CheckCenteredFeedIcon(reload);
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
             Require(!refreshPixels.SequenceEqual(restartPixels), "Refresh and restart have distinct symbols");
@@ -2926,7 +2945,7 @@ internal static class Program
                 "Feed controls and metadata toggles share one aligned row. " +
                 $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
                 $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
-            int groupGap = age.Left - buttons[^3].Right;
+            int groupGap = pendingAge.Left - buttons[^4].Right;
             int buttonGap = size.Left - age.Right;
             Require(groupGap > buttonGap && groupGap <= panel.LogicalToDeviceUnits(14) &&
                 Math.Abs(panel.Left * 2 + panel.Width - card.ClientSize.Width) <= 2 &&
@@ -3100,7 +3119,7 @@ internal static class Program
             "The sidebar toggle is a visible icon at the right edge of the main toolbar");
         Require(card.Contains(ageVisibility) && card.Contains(sizeVisibility) &&
             ageVisibility.Text.Length == 0 && sizeVisibility.Text.Length == 0 &&
-            ageVisibility.AccessibleName == "Возраст правок" &&
+            ageVisibility.AccessibleName == "Возраст последней правки" &&
             sizeVisibility.AccessibleName == "Изменение размера в последней правке",
             "Both row display options are icons with accessible names beneath the feed heading");
         Require(ageVisibility.Size == format.Size && sizeVisibility.Size == format.Size,
@@ -3922,7 +3941,7 @@ internal static class Program
         list.UpdateItems(core, older);
         Require(sidebar.Rows.Select(row => row.Article).SequenceEqual([newest, current, older]),
             "Opening another project page preserves the chronological order.");
-        Require(sidebar.Rows[0].State.Timestamp == newest.PendingSince && sidebar.Rows[0].Age.Length > 0,
+        Require(sidebar.Rows[0].State.FirstTimestamp == newest.PendingSince && sidebar.Rows[0].PendingAge.Length > 0,
             "The visible age uses the chronological project sort key.");
         older.reviewed = true;
         list.UpdateItems(core, newest);

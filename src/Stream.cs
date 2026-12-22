@@ -11,6 +11,17 @@ namespace sweepnet
         internal bool Includes(int count) => count >= Min && (Max == 0 || count <= Max);
     }
 
+    internal readonly record struct EditAgeLimits(int FirstDays, int LatestDays)
+    {
+        internal bool Includes(string first, string latest, DateTimeOffset now)
+        {
+            bool Within(string timestamp, int days) => days <= 0 ||
+                (DateTimeOffset.TryParse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) &&
+                 (now - date).TotalDays <= days);
+            return Within(first, FirstDays) && Within(latest, LatestDays);
+        }
+    }
+
     public static class StreamConfig
     {
         private static Hashtable h = new Hashtable();
@@ -23,6 +34,8 @@ namespace sweepnet
             h["art"] = "1";//статьи
             h["redir"] = "1";//перенаправления
             h["max_diff"] = "0";
+            h["max_first_days"] = "0";
+            h["max_latest_days"] = "0";
             h["min_pending_revisions"] = "0";
             h["max_pending_revisions"] = "0";
             h["dir"] = "";//0 - older, 1 - newer, [2 - auto]
@@ -218,6 +231,16 @@ namespace sweepnet
         internal const int PendingDisambiguation = 7;
         internal const int PendingWikiProject = 8;
         internal const int PendingStabilized = 9;
+
+        internal static EditAgeLimits EditAges
+        {
+            get => new(Math.Max(0, GetOptionInt("max_first_days")), Math.Max(0, GetOptionInt("max_latest_days")));
+            set
+            {
+                SetOption("max_first_days", value.FirstDays);
+                SetOption("max_latest_days", value.LatestDays);
+            }
+        }
 
         internal static PendingRevisionRange PendingRevisions
         {

@@ -343,7 +343,14 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Правки проверенных страниц</new></phrase>
   <phrase><orig>Older</orig><new>К старейшим</new></phrase>
   <phrase><orig>Newer</orig><new>К новейшим</new></phrase>
-  <phrase><orig>No date sorting</orig><new>Без сортировки по дате</new></phrase>
+  <phrase><orig>Age of the first pending edit</orig><new>Возраст первой непроверенной правки</new></phrase>
+  <phrase><orig>Age of the latest edit</orig><new>Возраст последней правки</new></phrase>
+  <phrase><orig>Article category order</orig><new>Очередность категории статей</new></phrase>
+  <phrase><orig>Stabilization list order</orig><new>По списку стабилизаций</new></phrase>
+  <phrase><orig>First pending edit</orig><new>Первая непроверенная</new></phrase>
+  <phrase><orig>Latest edit</orig><new>Последняя правка</new></phrase>
+  <phrase><orig>Max age in days</orig><new>Макс. возраст в днях</new></phrase>
+  <phrase><orig>Enter a non-negative number of days.</orig><new>Укажите число дней от 0.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the project category.</orig><new>Без сортировки по дате — как в категории проекта.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the stabilization list.</orig><new>Без сортировки по дате — как в списке стабилизаций.</new></phrase>
   <phrase><orig>Longer time span</orig><new>Больший интервал</new></phrase>

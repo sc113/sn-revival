@@ -92,6 +92,17 @@ namespace sweepnet
         }
         internal FeedEditDetails FeedEdit;
         internal string PendingSince;
+        internal int? PendingCount => reviewed ? 0 : page?.curr == null || error ? null : page.unflagged_count;
+        internal string FirstPendingTimestamp
+        {
+            get
+            {
+                if (reviewed) return null;
+                var history = page?.list;
+                int count = page?.unflagged_count ?? 0;
+                return history != null && count > 0 && count <= history.Count ? history[^count].timestamp : PendingSince;
+            }
+        }
         internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
 
         internal int? LatestEditSizeChange
@@ -141,7 +152,8 @@ namespace sweepnet
                 return;
 
             if ((UnreviewedOnly && stable_id > 0) || (TechnicalMatch is { } match && match != (stable_id, curr_id)) ||
-                !StreamConfig.PendingRevisions.Includes(page.unflagged_count))
+                !StreamConfig.PendingRevisions.Includes(page.unflagged_count) ||
+                !StreamConfig.EditAges.Includes(FirstPendingTimestamp, LatestEditTimestamp, DateTimeOffset.UtcNow))
             {
                 delete_me = skip_me = true;
                 return;

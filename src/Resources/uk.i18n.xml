@@ -343,7 +343,14 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Зміни перевірених сторінок</new></phrase>
   <phrase><orig>Older</orig><new>До найдавніших</new></phrase>
   <phrase><orig>Newer</orig><new>До найновіших</new></phrase>
-  <phrase><orig>No date sorting</orig><new>Без сортування за датою</new></phrase>
+  <phrase><orig>Age of the first pending edit</orig><new>Вік першого неперевіреного редагування</new></phrase>
+  <phrase><orig>Age of the latest edit</orig><new>Вік останнього редагування</new></phrase>
+  <phrase><orig>Article category order</orig><new>Порядок категорії статей</new></phrase>
+  <phrase><orig>Stabilization list order</orig><new>За списком стабілізацій</new></phrase>
+  <phrase><orig>First pending edit</orig><new>Перше неперевірене</new></phrase>
+  <phrase><orig>Latest edit</orig><new>Останнє редагування</new></phrase>
+  <phrase><orig>Max age in days</orig><new>Макс. вік у днях</new></phrase>
+  <phrase><orig>Enter a non-negative number of days.</orig><new>Укажіть кількість днів від 0.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the project category.</orig><new>Без сортування за датою — як у категорії проєкту.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the stabilization list.</orig><new>Без сортування за датою — як у списку стабілізацій.</new></phrase>
   <phrase><orig>Longer time span</orig><new>Довший період</new></phrase>

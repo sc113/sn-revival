@@ -301,7 +301,14 @@
   <phrase><orig>Changes to reviewed pages</orig><new>Änderungen an gesichteten Seiten</new></phrase>
   <phrase><orig>Older</orig><new>Zu älteren</new></phrase>
   <phrase><orig>Newer</orig><new>Zu neueren</new></phrase>
-  <phrase><orig>No date sorting</orig><new>Ohne Datumssortierung</new></phrase>
+  <phrase><orig>Age of the first pending edit</orig><new>Alter der ersten ungeprüften Änderung</new></phrase>
+  <phrase><orig>Age of the latest edit</orig><new>Alter der letzten Änderung</new></phrase>
+  <phrase><orig>Article category order</orig><new>Artikelkategorie</new></phrase>
+  <phrase><orig>Stabilization list order</orig><new>Stabilisierungsliste</new></phrase>
+  <phrase><orig>First pending edit</orig><new>Erste ungeprüfte Änderung</new></phrase>
+  <phrase><orig>Latest edit</orig><new>Letzte Änderung</new></phrase>
+  <phrase><orig>Max age in days</orig><new>Max. Alter in Tagen</new></phrase>
+  <phrase><orig>Enter a non-negative number of days.</orig><new>Bitte mindestens 0 Tage eingeben.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the project category.</orig><new>Ohne Datumssortierung gilt die Reihenfolge der Projektkategorie.</new></phrase>
   <phrase><orig>Without date sorting, pages follow the stabilization list.</orig><new>Ohne Datumssortierung gilt die Reihenfolge der Stabilisierungsliste.</new></phrase>
   <phrase><orig>Longer time span</orig><new>Längerer Zeitraum</new></phrase>

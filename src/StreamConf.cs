@@ -47,6 +47,8 @@ namespace sweepnet
         private readonly CheckBox unreviewedPages = Check("Unreviewed pages");
         private readonly CheckBox pendingDiffs = Check("Changes to reviewed pages");
         private readonly TextBox maxDiff = new();
+        private readonly TextBox firstDays = new();
+        private readonly TextBox latestDays = new();
         private readonly TextBox minPending = new();
         private readonly TextBox maxPending = new();
         private readonly Label error = new() { AutoSize = true, ForeColor = DesktopTheme.Error, Dock = DockStyle.Fill };
@@ -72,8 +74,8 @@ namespace sweepnet
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(900, 560);
-            MinimumSize = new Size(750, 470);
+            ClientSize = new Size(936, 560);
+            MinimumSize = new Size(786, 470);
             Icon = AppIdentity.Icon;
             BackColor = DesktopTheme.Background;
             DesktopTheme.ThemeTitleBar(this);
@@ -89,7 +91,7 @@ namespace sweepnet
 
             var content = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 236));
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 272));
             shell.Controls.Add(content, 0, 0);
             modes.Margin = new Padding(0, 0, 16, 0);
             content.Controls.Add(modes, 0, 0);
@@ -269,12 +271,18 @@ namespace sweepnet
             var pendingFilter = Group("Pending revisions", pendingRange);
             AddInfoHint(pendingFilter, "0 means no limit for that bound.");
             filters.Controls.Add(pendingFilter);
+            var ageRange = DialogLayout.Column(DockStyle.Top);
+            ageRange.Controls.Add(Field("First pending edit", firstDays));
+            ageRange.Controls.Add(Field("Latest edit", latestDays));
+            var ages = Group("Max age in days", ageRange);
+            AddInfoHint(ages, "0 means no limit for that bound.");
             reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
             filters.Controls.Add(reviewTypes);
             direction.SelectedIndexChanged += DirectionChanged;
             sortDirection = Field("Direction", direction);
             directionInfo = AddInfoHint(sortDirection, "Older starts with recent changes. Newer starts with old changes.");
             filters.Controls.Add(sortDirection);
+            filters.Controls.Add(ages);
 
             error.Margin = new Padding(0, 8, 0, 0);
             error.Visible = false;
@@ -298,7 +306,7 @@ namespace sweepnet
             Shown += (_, _) => { contributorPicker.ShowChips(); LoadWikiProjects(); };
             contribution.SelectedIndexChanged += (_, _) => UpdateFields();
             UpdateFields();
-            foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff, minPending, maxPending })
+            foreach (var input in new[] { pendingDate, category, startPage, contributor, contributionDate, pages, maxDiff, minPending, maxPending, firstDays, latestDays })
                 DesktopTheme.StyleInput(input);
             ResumeLayout(performLayout: true);
         }
@@ -451,7 +459,8 @@ namespace sweepnet
             else
                 AddChoices(direction, "Older", "Newer");
             if (bySource || source == 2)
-                AddChoices(direction, bySource ? "No date sorting" : "Longer time span");
+                AddChoices(direction, !bySource ? "Longer time span" :
+                    source == StreamConfig.PendingWikiProject ? "Article category order" : "Stabilization list order");
             direction.SelectedIndex = source is 0 or 1 ? source :
                 preferredDirection < direction.Items.Count ? preferredDirection : technical ? 1 : 0;
             direction.SelectedIndexChanged += DirectionChanged;
@@ -541,6 +550,8 @@ namespace sweepnet
             articles.Checked = StreamConfig.GetOptionInt("art") == 1;
             redirects.Checked = StreamConfig.GetOptionInt("redir") == 1;
             maxDiff.Text = StreamConfig.GetOption("max_diff");
+            firstDays.Text = StreamConfig.EditAges.FirstDays.ToString(CultureInfo.InvariantCulture);
+            latestDays.Text = StreamConfig.EditAges.LatestDays.ToString(CultureInfo.InvariantCulture);
             minPending.Text = StreamConfig.PendingRevisions.Min.ToString(CultureInfo.InvariantCulture);
             maxPending.Text = StreamConfig.PendingRevisions.Max.ToString(CultureInfo.InvariantCulture);
             preferredDirection = StreamConfig.GetDirection() switch { "newer" => 1, "auto" when StreamConfig.GetOption("dir") != "" => 2, _ => 0 };
@@ -627,6 +638,10 @@ namespace sweepnet
             { ShowError("Enter a non-negative number of pending revisions.", minPending); return; }
             if (!int.TryParse(maxPending.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int pendingMax))
             { ShowError("Enter a non-negative number of pending revisions.", maxPending); return; }
+            if (!int.TryParse(firstDays.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int firstLimit))
+            { ShowError("Enter a non-negative number of days.", firstDays); return; }
+            if (!int.TryParse(latestDays.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int latestLimit))
+            { ShowError("Enter a non-negative number of days.", latestDays); return; }
             if (pendingMax > 0 && pendingMin > pendingMax)
             { ShowError("The maximum must be at least the minimum.", maxPending); return; }
             if (Mode is not (WorkMode.DatedArticles or WorkMode.UnreviewedArticles) && !unreviewedPages.Checked && !pendingDiffs.Checked)
@@ -683,6 +698,7 @@ namespace sweepnet
             StreamConfig.SetOption("redir", redirects.Checked ? 1 : 0);
             StreamConfig.SetOption("max_diff", diffLimit);
             StreamConfig.SetOption("dir", preferredDirection);
+            StreamConfig.EditAges = new(firstLimit, latestLimit);
             StreamConfig.PendingRevisions = new(pendingMin, pendingMax);
             StreamConfig.TechnicalEditFilter = technicalRules;
             StreamConfig.SetOption("show_articles", Mode == WorkMode.UnreviewedArticles ||
