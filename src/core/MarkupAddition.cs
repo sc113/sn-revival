@@ -21,10 +21,16 @@ namespace sweepnet
         Symbols = 32,
         RemoveTemplate = 64,
         RemoveLink = 128,
-        All = Template | Category | File | Wikilinks | Punctuation | Symbols | RemoveTemplate | RemoveLink
+        RemoveCategory = 256,
+        RemoveFile = 512,
+        RemovePunctuation = 1024,
+        RemoveSymbols = 2048,
+        Marks = Punctuation | Symbols | RemovePunctuation | RemoveSymbols,
+        All = Template | Category | File | Wikilinks | Marks | RemoveTemplate | RemoveLink | RemoveCategory | RemoveFile
     }
 
-    internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols, int MaxEdits = 1)
+    internal readonly record struct TechnicalEditOptions(TechnicalChange Changes, int MaxSymbols, int MaxEdits = 1,
+        int MaxTemplates = 1, int MaxCategories = 1, int MaxFiles = 1)
     {
         internal static readonly TechnicalEditOptions Default = new(TechnicalChange.All, 1);
         internal bool Includes(TechnicalChange change) => (Changes & change) != 0;
@@ -155,13 +161,12 @@ namespace sweepnet
             after = WithoutBlankLines(after);
             if (before == after)
                 return false;
-            if (rules.Includes(TechnicalChange.Template | TechnicalChange.Category | TechnicalChange.File) &&
-                IsSingleInsertion(site, before, after, rules))
-                return true;
-
-            if (rules.Includes(TechnicalChange.RemoveTemplate) &&
-                IsSingleInsertion(site, after, before, rules with { Changes = TechnicalChange.Template }))
-                return true;
+            if (before.Length != after.Length)
+            {
+                bool adding = after.Length > before.Length;
+                if (OnlyMarkup(site, adding ? before : after, adding ? after : before, rules, adding))
+                    return true;
+            }
 
             if (rules.Includes(TechnicalChange.Wikilinks | TechnicalChange.RemoveLink))
             {
@@ -180,32 +185,55 @@ namespace sweepnet
                     newLinks.Count > oldLinks.Count && !rules.Includes(TechnicalChange.Wikilinks))
                     return false;
             }
-            return rules.Includes(TechnicalChange.Punctuation | TechnicalChange.Symbols) &&
+            return rules.Includes(TechnicalChange.Marks) &&
                 WithinSymbolLimit(before, after, rules);
         }
 
-        private static bool IsSingleInsertion(MediaWikiSite site, string before, string after, TechnicalEditOptions rules)
+        // Compare in the insertion direction, reversing the two texts for removals.
+        private static bool OnlyMarkup(MediaWikiSite site, ReadOnlySpan<char> shorter, ReadOnlySpan<char> longer,
+            TechnicalEditOptions rules, bool adding)
         {
-            int added = after.Length - before.Length;
-            if (added < 5)
-                return false;
-
-            int start = 0;
-            while (start < before.Length && before[start] == after[start])
-                start++;
-
-            int end = before.Length;
-            while (end > 0 && before[end - 1] == after[end + added - 1])
-                end--;
-
-            for (int position = end; position <= start; position++)
+            if (longer.Length - shorter.Length < 5) return false;
+            int count = 0;
+            TechnicalChange kind = TechnicalChange.None;
+            while (!longer.IsEmpty)
             {
-                ReadOnlySpan<char> insertion = after.AsSpan(position, added).Trim();
-                if ((rules.Includes(TechnicalChange.Template) && IsSingleTemplate(insertion)) ||
-                    (rules.Includes(TechnicalChange.Category | TechnicalChange.File) && IsSingleCategoryOrFile(site, insertion, rules)))
-                    return true;
+                int common = longer.CommonPrefixLength(shorter);
+                if (common == shorter.Length && common == longer.Length) break;
+                // Adjacent templates and links may share the beginning of their names.
+                int start = common;
+                while (start > 0 && longer[start - 1] is not ('}' or ']' or '\n'))
+                {
+                    start--;
+                    if (longer[start..].StartsWith("{{") || longer[start..].StartsWith("[[")) break;
+                }
+                if (longer[common..].StartsWith("{{") || longer[common..].StartsWith("[["))
+                    start = common;
+                else if (!longer[start..].StartsWith("{{") && !longer[start..].StartsWith("[["))
+                    start = common;
+                var rest = longer[start..].TrimStart();
+                bool template = rest.StartsWith("{{");
+                if (!template && !rest.StartsWith("[[")) return false;
+                int length = BlockLength(rest, template ? '{' : '[', template ? '}' : ']');
+                if (length == 0) return false;
+                var block = rest[..length];
+                var type = template ? TechnicalChange.Template : LinkType(site, block);
+                if (type == TechnicalChange.None || count > 0 && type != kind) return false;
+                kind = type;
+                var (remove, limit) = type switch
+                {
+                    TechnicalChange.Template => (TechnicalChange.RemoveTemplate, rules.MaxTemplates),
+                    TechnicalChange.Category => (TechnicalChange.RemoveCategory, rules.MaxCategories),
+                    _ => (TechnicalChange.RemoveFile, rules.MaxFiles)
+                };
+                if (!rules.Includes(adding ? kind : remove) || ++count > limit) return false;
+                shorter = shorter[start..];
+                longer = rest[length..];
+                while (!longer.IsEmpty && char.IsWhiteSpace(longer[0]) &&
+                       (shorter.IsEmpty || longer[0] != shorter[0]))
+                    longer = longer[1..];
             }
-            return false;
+            return count > 0 && shorter.SequenceEqual(longer);
         }
 
         private static string WithoutBlankLines(string text) => string.Join('\n',
@@ -254,6 +282,12 @@ namespace sweepnet
                     oldEnd--;
                     newEnd--;
                 }
+                for (int i = start; i < oldEnd; i++)
+                    if (!rules.Includes(Rune.IsPunctuation(oldRun[i]) ? TechnicalChange.RemovePunctuation : TechnicalChange.RemoveSymbols))
+                        return false;
+                for (int i = start; i < newEnd; i++)
+                    if (!rules.Includes(Rune.IsPunctuation(newRun[i]) ? TechnicalChange.Punctuation : TechnicalChange.Symbols))
+                        return false;
                 changed += Math.Max(oldEnd, newEnd) - start;
                 if (changed > rules.MaxSymbols)
                     return false;
@@ -268,8 +302,8 @@ namespace sweepnet
             int position = 0;
             int anchor = 0;
             int start = 0;
-            bool punctuation = rules.Includes(TechnicalChange.Punctuation);
-            bool symbols = rules.Includes(TechnicalChange.Symbols);
+            bool punctuation = rules.Includes(TechnicalChange.Punctuation | TechnicalChange.RemovePunctuation);
+            bool symbols = rules.Includes(TechnicalChange.Symbols | TechnicalChange.RemoveSymbols);
             foreach (Rune rune in text.EnumerateRunes())
             {
                 // Preserve MediaWiki delimiters, e.g. pipes in templates and HTML tags.
@@ -289,74 +323,43 @@ namespace sweepnet
             return HorizontalSpace.Replace(body, " ").Trim();
         }
 
-        private static bool IsSingleCategoryOrFile(MediaWikiSite site, ReadOnlySpan<char> text, TechnicalEditOptions rules)
+        private static TechnicalChange LinkType(MediaWikiSite site, ReadOnlySpan<char> text)
         {
-            if (!text.StartsWith("[[") || !text.EndsWith("]]"))
-                return false;
-
             var link = text[2..^2];
             int colon = link.IndexOf(':');
-            if (colon <= 0)
-                return false;
-            TechnicalChange type = site.NamespaceId(link[..colon].Trim().ToString().Replace('_', ' ')) switch
+            if (colon <= 0) return TechnicalChange.None;
+            var target = link[(colon + 1)..];
+            int pipe = target.IndexOf('|');
+            if (pipe >= 0) target = target[..pipe];
+            if (target.Trim().IsEmpty || target.IndexOfAny('[', ']', '\n') >= 0) return TechnicalChange.None;
+            return site.NamespaceId(link[..colon].Trim().ToString().Replace('_', ' ')) switch
             {
                 "6" => TechnicalChange.File,
                 "14" => TechnicalChange.Category,
                 _ => TechnicalChange.None
             };
-            if (!rules.Includes(type))
-                return false;
-
-            ReadOnlySpan<char> target = link[(colon + 1)..];
-            int pipe = target.IndexOf('|');
-            if (pipe >= 0)
-                target = target[..pipe];
-            if (target.Trim().IsEmpty || target.IndexOfAny('[', ']', '\n') >= 0)
-                return false;
-
-            int depth = 1;
-            for (int index = 2; index < text.Length - 1; index++)
-            {
-                if (text[index] == '[' && text[index + 1] == '[')
-                {
-                    depth++;
-                    index++;
-                }
-                else if (text[index] == ']' && text[index + 1] == ']')
-                {
-                    if (--depth == 0)
-                        return index == text.Length - 2;
-                    index++;
-                }
-            }
-            return false;
         }
 
-        private static bool IsSingleTemplate(ReadOnlySpan<char> text)
+        private static int BlockLength(ReadOnlySpan<char> text, char open, char close)
         {
-            if (!text.StartsWith("{{") || text.StartsWith("{{{") || !text.EndsWith("}}"))
-                return false;
-            var name = text[2..].TrimStart();
-            if (name.IsEmpty || name[0] is '}' or '|' or '#')
-                return false;
-
-            int depth = 1;
-            for (int index = 2; index < text.Length - 1; index++)
+            if (open == '{')
             {
-                switch (text[index], text[index + 1])
-                {
-                    case ('{', '{'):
-                        depth++;
-                        index++;
-                        break;
-                    case ('}', '}'):
-                        if (--depth == 0)
-                            return index == text.Length - 2;
-                        index++;
-                        break;
-                }
+                var name = text[2..].TrimStart();
+                if (name.IsEmpty || name[0] is '{' or '}' or '|' or '#') return 0;
             }
-            return false;
+            int depth = 1;
+            for (int i = 2; i + 1 < text.Length; i++)
+            {
+                if (text[i] != text[i + 1]) continue;
+                if (text[i] == open) depth++;
+                else if (text[i] == close)
+                {
+                    if (--depth == 0) return i + 2;
+                }
+                else continue;
+                i++;
+            }
+            return 0;
         }
     }
 }

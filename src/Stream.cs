@@ -54,6 +54,8 @@ namespace sweepnet
             h["technical_edit_criteria"] = ((int)TechnicalEditOptions.Default.Changes).ToString(CultureInfo.InvariantCulture);
             h["technical_edit_symbols"] = "1";
             h["technical_edit_revisions"] = "1";
+            h["technical_edit_schema"] = "1";
+            h["technical_templates"] = h["technical_categories"] = h["technical_files"] = "1";
 
             //mode 2
             h["smode_2"] = "0";//подрежим
@@ -73,12 +75,20 @@ namespace sweepnet
             {
                 LoadDefault();
                 Tools.StringsToHashTable(h, Properties.Settings.Default.config_n, Properties.Settings.Default.config_v, "|||||||||");
-                if (GetOption("technical_edit_schema") != "2")
+                int schema = GetOptionInt("technical_edit_schema");
+                if (schema < 3)
                 {
                     var rules = TechnicalEditFilter;
                     var changes = rules.Changes;
-                    if (rules.Includes(TechnicalChange.Wikilinks)) changes |= TechnicalChange.RemoveLink;
-                    if (changes == (TechnicalChange.All & ~TechnicalChange.RemoveTemplate)) changes |= TechnicalChange.RemoveTemplate;
+                    if (schema < 2)
+                    {
+                        const TechnicalChange original = TechnicalChange.Template | TechnicalChange.Category |
+                            TechnicalChange.File | TechnicalChange.Wikilinks | TechnicalChange.Punctuation | TechnicalChange.Symbols;
+                        if (changes == original) changes |= TechnicalChange.RemoveTemplate;
+                        if (rules.Includes(TechnicalChange.Wikilinks)) changes |= TechnicalChange.RemoveLink;
+                    }
+                    if (rules.Includes(TechnicalChange.Punctuation)) changes |= TechnicalChange.RemovePunctuation;
+                    if (rules.Includes(TechnicalChange.Symbols)) changes |= TechnicalChange.RemoveSymbols;
                     TechnicalEditFilter = rules with { Changes = changes };
                 }
             }
@@ -269,11 +279,17 @@ namespace sweepnet
                     int.TryParse(GetOption("technical_edit_criteria"), out int mask) && (mask & ~(int)TechnicalChange.All) == 0
                         ? (TechnicalChange)mask : defaults.Changes,
                     int.TryParse(GetOption("technical_edit_symbols"), out int limit) && limit > 0 ? limit : defaults.MaxSymbols,
-                    Math.Max(1, GetOptionInt("technical_edit_revisions")));
+                    Math.Max(1, GetOptionInt("technical_edit_revisions")),
+                    Math.Clamp(GetOptionInt("technical_templates"), 1, 5),
+                    Math.Clamp(GetOptionInt("technical_categories"), 1, 5),
+                    Math.Clamp(GetOptionInt("technical_files"), 1, 5));
             }
             set
             {
-                SetOption("technical_edit_schema", 2);
+                SetOption("technical_edit_schema", 3);
+                SetOption("technical_templates", value.MaxTemplates);
+                SetOption("technical_categories", value.MaxCategories);
+                SetOption("technical_files", value.MaxFiles);
                 SetOption("technical_edit_criteria", (int)value.Changes);
                 SetOption("technical_edit_symbols", value.MaxSymbols);
                 SetOption("technical_edit_revisions", value.MaxEdits);

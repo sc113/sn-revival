@@ -369,6 +369,23 @@ public sealed class SweepNetFixture : HttpMessageHandler
             !MarkupAddition.IsOnlyChange(markupSite, "Рим", "[[Рим]]", unlink) &&
             !MarkupAddition.IsOnlyChange(markupSite, "[[Category:Rome]]", "Category:Rome", unlink),
             "Template removal and unlinking are independent and preserve surrounding text.");
+        var limits = new TechnicalEditOptions(TechnicalChange.All, 1, MaxTemplates: 2, MaxCategories: 3, MaxFiles: 5);
+        string fiveFiles = string.Concat(Enumerable.Repeat("[[File:Example.jpg]]", 5));
+        Check(MarkupAddition.IsOnlyChange(markupSite, "", fiveFiles, limits) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "", fiveFiles + "[[File:Other.jpg]]", limits) &&
+            MarkupAddition.IsOnlyChange(markupSite, "A B", "A {{X}} B{{Y}}", limits) &&
+            MarkupAddition.IsOnlyChange(markupSite, "{{A}}\n{{B}}\nLead", "Lead", limits) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A", "A{{X}}{{Y}}{{Z}}", limits) &&
+            MarkupAddition.IsOnlyChange(markupSite, "A[[Category:X]][[Category:Y]][[Category:Z]]", "A", limits) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A[[Category:X]]", "A", new(TechnicalChange.Category, 1)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "[[File:X|[[A]]]]", "", new(TechnicalChange.RemoveFile, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "[[File:X]]A", "B", limits) &&
+            MarkupAddition.IsOnlyChange(markupSite, "A!", "A", new(TechnicalChange.RemovePunctuation, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A!", "A", new(TechnicalChange.Punctuation, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A", "A!", new(TechnicalChange.RemovePunctuation, 1)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "A🔹", "A", new(TechnicalChange.RemoveSymbols, 1)) &&
+            !MarkupAddition.IsOnlyChange(markupSite, "A🔹", "A", new(TechnicalChange.Symbols, 1)),
+            "Independent technical directions and per-kind limits.");
         bool Only(string addition) => MarkupAddition.IsOnlyChange(markupSite, "Lead", "Lead\n" + addition);
         Check(MarkupAddition.IsOnlyChange(markupSite, "Lead\n\n[[Category:Example]]", "Lead\n{{предки}}\n[[Category:Example]]") &&
             MarkupAddition.IsOnlyChange(markupSite, "Lead text", "Lead {{template|value={{nested}}}} text") &&
@@ -385,7 +402,7 @@ public sealed class SweepNetFixture : HttpMessageHandler
             MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст верен!") &&
             MarkupAddition.IsOnlyChange(markupSite, "Москва столица", "Москва — столица") &&
             !MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!") &&
-            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!", new(TechnicalChange.Punctuation, 2)) &&
+            MarkupAddition.IsOnlyChange(markupSite, "Текст верен.", "Текст, верен!", new(TechnicalChange.Punctuation | TechnicalChange.RemovePunctuation, 2)) &&
             MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст 🔹", new(TechnicalChange.Symbols, 1)) &&
             !MarkupAddition.IsOnlyChange(markupSite, "Текст", "Текст 🔹", new(TechnicalChange.Punctuation, 1)) &&
             !MarkupAddition.IsOnlyChange(markupSite, "Москва", "[[Москва]]", new(TechnicalChange.Symbols, 1)) &&
@@ -962,8 +979,8 @@ internal static class Program
     {
         Require(StreamConfig.TechnicalEditFilter == TechnicalEditOptions.Default,
             "Saved setups without the new settings use all criteria and the one-character limit.");
-        StreamConfig.TechnicalEditFilter = new(TechnicalChange.Category, 7, 3);
-        Require(StreamConfig.TechnicalEditFilter == new TechnicalEditOptions(TechnicalChange.Category, 7, 3),
+        StreamConfig.TechnicalEditFilter = new(TechnicalChange.Category, 7, 3, 2, 3, 5);
+        Require(StreamConfig.TechnicalEditFilter == new TechnicalEditOptions(TechnicalChange.Category, 7, 3, 2, 3, 5),
             "The criteria mask, character limit and revision count round-trip together.");
         StreamConfig.TechnicalEditFilter = TechnicalEditOptions.Default;
         var fixture = new BatchMarkupFixture();
@@ -1856,20 +1873,27 @@ internal static class Program
                     using var technical = new TechnicalEditSettingsForm(TechnicalEditOptions.Default);
                     PrepareWindow(technical);
                     var technicalBody = technical.Controls.OfType<TableLayoutPanel>().Single();
-                    var criteria = technicalBody.Controls.OfType<CheckBox>().ToArray();
+                    var grid = technicalBody.Controls.OfType<TableLayoutPanel>().Single();
+                    var criteria = grid.Controls.OfType<CheckBox>().ToArray();
+                    var counts = grid.Controls.OfType<NumericUpDown>().ToArray();
                     var symbols = Field<NumericUpDown>(technical, "maxSymbols");
                     var revisions = Field<NumericUpDown>(technical, "revisions");
-                    Require(criteria.Length == 8 && criteria.All(box => box.Checked) && symbols.Value == 1 && revisions.Value == 1 &&
+                    Require(criteria.Length == 12 && criteria.All(box => box.Checked) &&
+                        counts.Length == 3 && counts.All(c => c.Minimum == 1 && c.Maximum == 5 && c.Value == 1) &&
+                        grid.Controls.Cast<Control>().All(c => c.Right <= grid.ClientSize.Width) && symbols.Value == 1 && revisions.Value == 1 &&
                         technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
                             control.Bottom <= technical.ClientSize.Height),
-                        $"All eight technical criteria and the one-character default fit in {language}, dark={dark}. " +
+                        $"All twelve technical criteria and the one-character default fit in {language}, dark={dark}. " +
                         $"Window {technical.ClientSize}, controls {string.Join(", ", technicalBody.Controls.Cast<Control>().Select(control => control.Bounds))}.");
                     criteria[0].Checked = false;
                     symbols.Value = 3;
                     revisions.Value = 2;
                     Require(technical.Options == new TechnicalEditOptions(TechnicalChange.All & ~TechnicalChange.Template, 3, 2),
                         "A technical criterion can be turned off independently of the character limit.");
-                    criteria[^2].Checked = criteria[^1].Checked = false;
+                    foreach (var box in criteria.TakeLast(4)) box.Checked = false;
+                    criteria[1].Checked = false;
+                    counts[1].Value = 4;
+                    Require(!counts[0].Enabled && technical.Options.MaxCategories == 4, "Independent markup limits.");
                     Require(!symbols.Enabled, "The character limit is disabled when neither character criterion is selected.");
                     var created = DateTimeOffset.Parse("2026-11-23T23:30:00Z");
                     using var details = new LinkDetailsForm(new WikiLinkDetails(

@@ -6,13 +6,14 @@ namespace sweepnet
 {
     internal sealed class TechnicalEditSettingsForm : Form
     {
-        private readonly (TechnicalChange Change, CheckBox Box)[] criteria;
+        private readonly System.Collections.Generic.Dictionary<TechnicalChange, CheckBox> criteria = new();
+        private readonly NumericUpDown templates, categories, files;
         private readonly NumericUpDown maxSymbols;
         private readonly NumericUpDown revisions;
 
         internal TechnicalEditOptions Options => new(
-            criteria.Where(item => item.Box.Checked).Aggregate(TechnicalChange.None, (mask, item) => mask | item.Change),
-            (int)maxSymbols.Value, (int)revisions.Value);
+            criteria.Where(item => item.Value.Checked).Aggregate(TechnicalChange.None, (mask, item) => mask | item.Key),
+            (int)maxSymbols.Value, (int)revisions.Value, (int)templates.Value, (int)categories.Value, (int)files.Value);
 
         internal TechnicalEditSettingsForm(TechnicalEditOptions options)
         {
@@ -20,7 +21,7 @@ namespace sweepnet
             Icon = AppIdentity.Icon;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(420, 350);
+            ClientSize = new Size(484, 460);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
@@ -31,17 +32,25 @@ namespace sweepnet
             var body = DialogLayout.Column(DockStyle.Top);
             body.Padding = new Padding(16);
             body.Controls.Add(DialogLayout.Heading("Minor technical edit"));
-            criteria =
-            [
-                (TechnicalChange.Template, AddCheck("Addition of one template", TechnicalChange.Template)),
-                (TechnicalChange.RemoveTemplate, AddCheck("Removal of one template", TechnicalChange.RemoveTemplate)),
-                (TechnicalChange.Category, AddCheck("Addition of one category", TechnicalChange.Category)),
-                (TechnicalChange.File, AddCheck("Addition of one file", TechnicalChange.File)),
-                (TechnicalChange.Wikilinks, AddCheck("Add or change wikilinks without changing text", TechnicalChange.Wikilinks)),
-                (TechnicalChange.RemoveLink, AddCheck("Remove wikilinks without changing text", TechnicalChange.RemoveLink)),
-                (TechnicalChange.Punctuation, AddCheck("Punctuation changes", TechnicalChange.Punctuation)),
-                (TechnicalChange.Symbols, AddCheck("Other symbol changes", TechnicalChange.Symbols))
-            ];
+            var grid = new TableLayoutPanel
+            {
+                ColumnCount = 4, AutoSize = true, Dock = DockStyle.Top, Margin = Padding.Empty,
+                BackColor = DesktopTheme.Surface, Padding = new Padding(6)
+            };
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
+            body.Controls.Add(grid);
+            int row = 0;
+            Header("Page elements");
+            templates = AddRow("Templates", TechnicalChange.Template, TechnicalChange.RemoveTemplate, options.MaxTemplates);
+            categories = AddRow("Categories", TechnicalChange.Category, TechnicalChange.RemoveCategory, options.MaxCategories);
+            files = AddRow("Files", TechnicalChange.File, TechnicalChange.RemoveFile, options.MaxFiles);
+            Header("Text changes");
+            AddRow("Wikilinks", TechnicalChange.Wikilinks, TechnicalChange.RemoveLink);
+            AddRow("Punctuation", TechnicalChange.Punctuation, TechnicalChange.RemovePunctuation);
+            AddRow("Special characters", TechnicalChange.Symbols, TechnicalChange.RemoveSymbols);
             maxSymbols = AddNumber("Maximum changed characters per edit", options.MaxSymbols);
             var note = new Label
             {
@@ -61,21 +70,71 @@ namespace sweepnet
             Load += (_, _) => ClientSize = new Size(ClientSize.Width, body.Bottom);
             AcceptButton = save;
             CancelButton = cancel;
-            criteria[^2].Box.CheckedChanged += (_, _) => UpdateLimit();
-            criteria[^1].Box.CheckedChanged += (_, _) => UpdateLimit();
+            foreach (var pair in criteria.Where(pair => (pair.Key & TechnicalChange.Marks) != 0))
+                pair.Value.CheckedChanged += (_, _) => UpdateLimit();
             UpdateLimit();
 
-            void UpdateLimit() => maxSymbols.Enabled = criteria[^2].Box.Checked || criteria[^1].Box.Checked;
+            void UpdateLimit() => maxSymbols.Enabled = criteria.Any(pair =>
+                (pair.Key & TechnicalChange.Marks) != 0 && pair.Value.Checked);
+
+            void Header(string caption)
+            {
+                string[] titles = [caption, "Addition", "Removal", "Limit"];
+                for (int col = 0; col < titles.Length; col++)
+                {
+                    if (col == 3 && row > 0) continue;
+                    grid.Controls.Add(new Label
+                    {
+                        Text = titles[col].T(), AutoSize = true, ForeColor = DesktopTheme.Muted,
+                        Font = new Font(Font, FontStyle.Bold), Margin = new Padding(2, row == 0 ? 4 : 12, 2, 6),
+                        Anchor = col == 0 ? AnchorStyles.Left : AnchorStyles.None
+                    }, col, row);
+                }
+                row++;
+            }
+
+            NumericUpDown AddRow(string caption, TechnicalChange add, TechnicalChange remove, int limit = 0)
+            {
+                var label = new Label { Text = caption.T(), AutoSize = true, Anchor = AnchorStyles.Left };
+                grid.Controls.Add(label, 0, row);
+                foreach (var change in new[] { add, remove })
+                {
+                    var box = new DialogCheckBox
+                    {
+                        AccessibleName = label.Text + " · " + (change == add ? "Addition" : "Removal").T(),
+                        Checked = options.Includes(change), CheckAlign = ContentAlignment.MiddleCenter,
+                        Size = new Size(24, 24), Anchor = AnchorStyles.None
+                    };
+                    criteria.Add(change, box);
+                    grid.Controls.Add(box, change == add ? 1 : 2, row);
+                }
+                NumericUpDown input = null;
+                if (limit > 0)
+                {
+                    input = Number(limit, 5, label.Text + " · " + "Limit".T());
+                    input.Dock = DockStyle.Fill;
+                    input.Margin = new Padding(4, 3, 4, 3);
+                    grid.Controls.Add(input, 3, row);
+                    void RefreshLimit() => input.Enabled = criteria[add].Checked || criteria[remove].Checked;
+                    criteria[add].CheckedChanged += (_, _) => RefreshLimit();
+                    criteria[remove].CheckedChanged += (_, _) => RefreshLimit();
+                    RefreshLimit();
+                }
+                row++;
+                return input;
+            }
+
+            NumericUpDown Number(int value, int maximum, string name) => new()
+            {
+                Minimum = 1, Maximum = maximum, Value = value, Width = 86,
+                AccessibleName = name, Anchor = AnchorStyles.Left, Margin = Padding.Empty,
+                BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
+            };
 
             NumericUpDown AddNumber(string caption, int value)
             {
                 string text = caption.T();
-                var input = new NumericUpDown
-                {
-                    Minimum = 1, Maximum = int.MaxValue, Value = value, Width = 86,
-                    AccessibleName = text, Anchor = AnchorStyles.Left, Margin = Padding.Empty,
-                    BackColor = DesktopTheme.Field, ForeColor = DesktopTheme.Text
-                };
+                var input = Number(value, int.MaxValue, text);
                 var label = new Label
                 {
                     Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 8, 0)
@@ -86,16 +145,6 @@ namespace sweepnet
                 return input;
             }
 
-            CheckBox AddCheck(string caption, TechnicalChange change)
-            {
-                var box = new DialogCheckBox
-                {
-                    Text = caption.T(), AutoSize = true, Checked = options.Includes(change),
-                    Margin = new Padding(0, 2, 0, 4)
-                };
-                body.Controls.Add(box);
-                return box;
-            }
         }
     }
 }

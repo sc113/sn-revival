@@ -611,14 +611,6 @@
   <phrase><orig>Minor technical edit</orig><new>Малая техническая правка</new></phrase>
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Каждая непроверенная правка должна соответствовать выбранным критериям. Число правок ограничено настройкой.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Настройки малой технической правки</new></phrase>
-  <phrase><orig>Addition of one template</orig><new>Добавление одного шаблона</new></phrase>
-  <phrase><orig>Addition of one category</orig><new>Добавление одной категории</new></phrase>
-  <phrase><orig>Addition of one file</orig><new>Добавление одного файла</new></phrase>
-  <phrase><orig>Removal of one template</orig><new>Удаление одного шаблона</new></phrase>
-  <phrase><orig>Add or change wikilinks without changing text</orig><new>Добавление и изменение вики-ссылок</new></phrase>
-  <phrase><orig>Remove wikilinks without changing text</orig><new>Удаление вики-ссылок с сохранением текста</new></phrase>
-  <phrase><orig>Punctuation changes</orig><new>Изменения пунктуации</new></phrase>
-  <phrase><orig>Other symbol changes</orig><new>Изменения других символов</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаков на правку</new></phrase>
   <phrase><orig>Maximum pending edits</orig><new>Максимум непроверенных правок</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Проверено {0:N0} из {1:N0} за загрузку</new></phrase>
@@ -677,4 +669,10 @@
   <phrase><orig>By title</orig><new>По названию</new></phrase>
   <phrase><orig>Most pending revisions first</orig><new>Сначала больше непроверенных версий</new></phrase>
   <phrase><orig>Fewest pending revisions first</orig><new>Сначала меньше непроверенных версий</new></phrase>
+  <phrase><orig>Page elements</orig><new>Элементы страницы</new></phrase>
+  <phrase><orig>Text changes</orig><new>Изменение текста</new></phrase>
+  <phrase><orig>Addition</orig><new>Добавление</new></phrase>
+  <phrase><orig>Removal</orig><new>Удаление</new></phrase>
+  <phrase><orig>Limit</orig><new>Макс.</new></phrase>
+  <phrase><orig>Special characters</orig><new>Спецсимволы</new></phrase>
 </dictionary>

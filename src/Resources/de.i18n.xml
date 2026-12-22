@@ -569,14 +569,6 @@
   <phrase><orig>Minor technical edit</orig><new>Kleine technische Änderung</new></phrase>
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Jede ungesichtete Bearbeitung muss innerhalb des Limits zu mindestens einem der gewählten Kriterien passen.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Kleine technische Änderungen konfigurieren</new></phrase>
-  <phrase><orig>Addition of one template</orig><new>Eine Vorlage hinzugefügt</new></phrase>
-  <phrase><orig>Addition of one category</orig><new>Eine Kategorie hinzugefügt</new></phrase>
-  <phrase><orig>Addition of one file</orig><new>Eine Datei hinzugefügt</new></phrase>
-  <phrase><orig>Removal of one template</orig><new>Eine Vorlage entfernt</new></phrase>
-  <phrase><orig>Add or change wikilinks without changing text</orig><new>Wiki-Links hinzufügen oder ändern</new></phrase>
-  <phrase><orig>Remove wikilinks without changing text</orig><new>Wiki-Links bei gleichem Text entfernen</new></phrase>
-  <phrase><orig>Punctuation changes</orig><new>Änderungen der Zeichensetzung</new></phrase>
-  <phrase><orig>Other symbol changes</orig><new>Änderungen anderer Zeichen</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Maximale Zahl geänderter Zeichen pro Bearbeitung</new></phrase>
   <phrase><orig>Maximum pending edits</orig><new>Maximale Zahl ungesichteter Bearbeitungen</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Dieser Stapel: {0:N0} von bis zu {1:N0}</new></phrase>
@@ -635,4 +627,10 @@
   <phrase><orig>By title</orig><new>Nach Titel</new></phrase>
   <phrase><orig>Most pending revisions first</orig><new>Meiste ungesichtete Versionen zuerst</new></phrase>
   <phrase><orig>Fewest pending revisions first</orig><new>Wenigste ungesichtete Versionen zuerst</new></phrase>
+  <phrase><orig>Page elements</orig><new>Seitenelemente</new></phrase>
+  <phrase><orig>Text changes</orig><new>Textänderungen</new></phrase>
+  <phrase><orig>Addition</orig><new>Hinzufügen</new></phrase>
+  <phrase><orig>Removal</orig><new>Entfernen</new></phrase>
+  <phrase><orig>Limit</orig><new>Max.</new></phrase>
+  <phrase><orig>Special characters</orig><new>Sonderzeichen</new></phrase>
 </dictionary>

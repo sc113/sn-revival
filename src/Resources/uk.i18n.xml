@@ -611,14 +611,6 @@
   <phrase><orig>Minor technical edit</orig><new>Мале технічне редагування</new></phrase>
   <phrase><orig>Each pending edit must match the selected criteria within the edit limit.</orig><new>Кожне неперевірене редагування має відповідати вибраним критеріям. Кількість редагувань обмежена налаштуванням.</new></phrase>
   <phrase><orig>Configure minor technical edits</orig><new>Налаштування малого технічного редагування</new></phrase>
-  <phrase><orig>Addition of one template</orig><new>Додавання одного шаблону</new></phrase>
-  <phrase><orig>Addition of one category</orig><new>Додавання однієї категорії</new></phrase>
-  <phrase><orig>Addition of one file</orig><new>Додавання одного файлу</new></phrase>
-  <phrase><orig>Removal of one template</orig><new>Вилучення одного шаблону</new></phrase>
-  <phrase><orig>Add or change wikilinks without changing text</orig><new>Додавання та зміна вікіпосилань</new></phrase>
-  <phrase><orig>Remove wikilinks without changing text</orig><new>Вилучення вікіпосилань без зміни тексту</new></phrase>
-  <phrase><orig>Punctuation changes</orig><new>Зміни пунктуації</new></phrase>
-  <phrase><orig>Other symbol changes</orig><new>Зміни інших символів</new></phrase>
   <phrase><orig>Maximum changed characters per edit</orig><new>Максимум знаків на редагування</new></phrase>
   <phrase><orig>Maximum pending edits</orig><new>Максимум неперевірених редагувань</new></phrase>
   <phrase><orig>This batch: {0:N0} of up to {1:N0}</orig><new>Перевірено {0:N0} з {1:N0} за завантаження</new></phrase>
@@ -677,4 +669,10 @@
   <phrase><orig>By title</orig><new>За назвою</new></phrase>
   <phrase><orig>Most pending revisions first</orig><new>Спочатку більше неперевірених версій</new></phrase>
   <phrase><orig>Fewest pending revisions first</orig><new>Спочатку менше неперевірених версій</new></phrase>
+  <phrase><orig>Page elements</orig><new>Елементи сторінки</new></phrase>
+  <phrase><orig>Text changes</orig><new>Зміни тексту</new></phrase>
+  <phrase><orig>Addition</orig><new>Додавання</new></phrase>
+  <phrase><orig>Removal</orig><new>Вилучення</new></phrase>
+  <phrase><orig>Limit</orig><new>Макс.</new></phrase>
+  <phrase><orig>Special characters</orig><new>Спецсимволи</new></phrase>
 </dictionary>
