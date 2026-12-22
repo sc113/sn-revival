@@ -377,7 +377,7 @@ namespace sweepnet
         {
             if (!SystemInformation.HighContrast)
             {
-                panel6.BackColor = DesktopTheme.Surface;
+                BackColor = main_panel.BackColor = panel6.BackColor = DesktopTheme.Surface;
                 feedStatus.BackColor = DesktopTheme.Background;
                 feedStatus.ForeColor = DesktopTheme.Muted;
                 feedOverview.BackColor = DesktopTheme.Background;

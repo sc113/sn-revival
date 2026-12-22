@@ -3125,6 +3125,9 @@ internal static class Program
             $"Both badges fit to the left of the theme toggle with a small gap at {form.Width}px: {reviewed.Bounds}, {viewed.Bounds}, {theme.Bounds}.");
         if (SystemInformation.HighContrast)
             return;
+        Require(form.BackColor == toolbar.BackColor && form.MainMenuStrip.BackColor == toolbar.BackColor &&
+            Field<Panel>(form, "main_panel").BackColor == toolbar.BackColor,
+            "The window edges match the menu and toolbar in both themes.");
         Require(theme.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) && sidebar.Size == theme.Size &&
             Math.Abs((theme.Bounds.Top + theme.Bounds.Bottom) - (sidebar.Bounds.Top + sidebar.Bounds.Bottom)) <= 2,
             "Theme and sidebar toggles match the compact diff-format buttons.");
