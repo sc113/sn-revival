@@ -3958,6 +3958,14 @@ internal static class Program
         Require(articles.Take(11).All(a => a.PendingCount == 1 && !a.loaded) &&
             articles[11].PendingCount == 2 && articles[11].FirstPendingTimestamp == "2026-03-01T00:00:00Z" &&
             articles[11].LatestEditTimestamp == "2026-04-01T00:00:00Z" && handler.Requests == 2, "The count reaches beyond the seven cached diffs without fetching page text.");
+        var cached = articles.Select(a => new Element { title = a.title }).ToArray();
+        new CoreOperations { mysite = site }.LoadFeedEditDetails(cached, CancellationToken.None);
+        PendingCountLoader.Load(site, cached, CancellationToken.None);
+        Require(handler.Requests == 4 && cached.Select(a => a.PendingCount).SequenceEqual(articles.Select(a => a.PendingCount)),
+            "One and two pending revisions require no extra requests after loading byte changes.");
+        var deep = new Element { title = "Deep", PendingTail = new PendingTail(200, 206) };
+        PendingCountLoader.Load(site, [deep], CancellationToken.None);
+        Require(deep.PendingCount == 8 && handler.Requests == 9, "Count the cached pair, four batched parents and two older edits.");
     }
 
     private sealed class PendingCountFixture : HttpMessageHandler
@@ -3969,12 +3977,23 @@ internal static class Program
             if (query["meta"] == "siteinfo")
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                     { Content = new StringContent("<api><query><general/></query></api>") });
-            Require(query["rvprop"] == "ids|timestamp", "Only revision metadata is requested.");
+            Require(query["rvprop"] is "ids|timestamp" or "ids|timestamp|size", "Only revision metadata is requested.");
             Requests++;
-            string xml = query["revids"] == "121"
+            if (query["titles"] == "Deep" || int.TryParse(query["revids"], out int n) && n > 200)
+            {
+                bool history = query["titles"] == "Deep";
+                Require(!history || query["rvstartid"] == "202" && query["rvendid"] == "200", "Bound history by the stable revision.");
+                int[] ids = history ? [202, 201] : [int.Parse(query["revids"])];
+                string revisions = string.Concat(ids.Select(id => $"<rev revid='{id}' parentid='{id - 1}' timestamp='2026-02-01T00:00:00Z'/>"));
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = new StringContent($"<api><query><pages><page><revisions>{revisions}</revisions></page></pages></query></api>") });
+            }
+            string xml = query["revids"]?.Contains('|') == true
+                ? "<page><revisions><rev revid='121' parentid='120' size='11' timestamp='2026-03-01T00:00:00Z'/></revisions></page>"
+                : query["revids"] == "121"
                 ? "<page><revisions><rev revid='121' parentid='120' timestamp='2026-03-01T00:00:00Z'/></revisions></page>"
                 : string.Concat(Enumerable.Range(1, 12).Select(i =>
-                    $"<page title='Page {i}'><flagged stable_revid='{i * 10}'/><revisions><rev revid='{i * 10 + 2}' " +
+                    $"<page title='Page {i}'><flagged stable_revid='{i * 10}'/><revisions><rev size='12' revid='{i * 10 + 2}' " +
                     $"parentid='{i * 10 + (i == 12 ? 1 : 0)}' timestamp='2026-04-01T00:00:00Z'/></revisions></page>"));
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 { Content = new StringContent("<api><query><pages>" + xml + "</pages></query></api>") });

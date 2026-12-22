@@ -287,6 +287,8 @@ namespace sweepnet
 
         private readonly PendingCountLoader pendingCounts = new();
 
+        // Give the batched byte-size lookup a head start before falling back to a separate count query.
+        private const int MetadataHeadStartMs = 3000;
         internal void UpdatePendingCounts() => pendingCounts.Update(mysite, GetFeedArticles);
         internal void CancelPendingCounts() => pendingCounts.Cancel();
 
@@ -608,6 +610,7 @@ namespace sweepnet
                                 if (reportTechnicalSearch)
                                     element.TechnicalMatch = (element.stable_id, element.curr_id);
                                 element.FinishStart(mysite);
+                                element.NextCountAttempt = Environment.TickCount64 + MetadataHeadStartMs;
                                 list.Add(element);
                                 dc.AddRev_last(element, false);
                                 added.Add(element);
@@ -673,6 +676,7 @@ namespace sweepnet
                 tr.title=j;
                 tr.check = true;
                 tr.FinishStart(mysite);
+                tr.NextCountAttempt = Environment.TickCount64 + MetadataHeadStartMs;
                 list.Add(tr);
                 added.Add(tr);
                 dc.AddRev_last(tr, false);
@@ -690,7 +694,7 @@ namespace sweepnet
                     .GroupBy(article => article.title.Replace('_', ' '), StringComparer.Ordinal).Chunk(50))
                 {
                     string titles = string.Join("|", batch.Select(group => MediaWikiSite.Encode(group.Key)));
-                    XElement query = mysite.Query("action=query&prop=revisions&rvprop=ids|timestamp|size&titles=" + titles, cancellation)
+                    XElement query = mysite.Query("action=query&prop=flagged|revisions&rvprop=ids|timestamp|size&maxlag=5&titles=" + titles, cancellation)
                         .Element("query");
                     if (query == null)
                         continue;
@@ -703,7 +707,7 @@ namespace sweepnet
                     if (latest == null)
                         continue;
 
-                    var pendingSizes = new List<(Element Article, FeedEditDetails Edit, long ParentId, int Size)>();
+                    var pendingSizes = new List<(Element Article, FeedEditDetails Edit, long ParentId, int Size, long Stable)>();
                     foreach (var group in batch)
                     {
                         string title = normalized != null && normalized.TryGetValue(group.Key, out string actual) ? actual : group.Key;
@@ -711,24 +715,41 @@ namespace sweepnet
                             continue;
                         long? parentId = (long?)revision.Attribute("parentid");
                         int? size = (int?)revision.Attribute("size");
+                        long stable = (long?)revision.Parent?.Parent?.Element("flagged")?.Attribute("stable_revid") ?? 0;
                         var edit = new FeedEditDetails(id, (string)revision.Attribute("timestamp"), parentId == 0 ? size : null);
                         foreach (var article in group)
                         {
                             article.FeedEdit = edit;
+                            if (id == stable)
+                                article.Pending = new PendingDetails(0, null);
+                            else if (parentId == stable)
+                                article.Pending = new PendingDetails(1, edit.Timestamp);
                             if (parentId is > 0 && size.HasValue)
-                                pendingSizes.Add((article, edit, parentId.Value, size.Value));
+                                pendingSizes.Add((article, edit, parentId.Value, size.Value, stable));
                         }
                     }
 
                     if (pendingSizes.Count == 0)
                         continue;
                     string parents = string.Join("|", pendingSizes.Select(item => item.ParentId).Distinct());
-                    var sizes = mysite.Query("action=query&prop=revisions&rvprop=ids|size&revids=" + parents, cancellation)
-                        .Descendants("rev").Where(revision => revision.Attribute("size") != null)
-                        .ToDictionary(revision => (long)revision.Attribute("revid"), revision => (int)revision.Attribute("size"));
-                    foreach (var (article, edit, parentId, size) in pendingSizes)
-                        if (sizes.TryGetValue(parentId, out int earlierSize))
+                    var previous = mysite.Query("action=query&prop=revisions&rvprop=ids|timestamp|size&maxlag=5&revids=" + parents, cancellation)
+                        .Descendants("rev").ToDictionary(revision => (long)revision.Attribute("revid"));
+                    foreach (var (article, edit, parentId, size, stable) in pendingSizes)
+                    {
+                        if (!previous.TryGetValue(parentId, out var revision)) continue;
+                        if ((int?)revision.Attribute("size") is int earlierSize)
                             article.FeedEdit = edit with { SizeChange = size - earlierSize };
+                        if (parentId > stable && (long?)revision.Attribute("parentid") is long ancestor)
+                        {
+                            if (ancestor == stable)
+                                article.Pending = new PendingDetails(2, (string)revision.Attribute("timestamp"));
+                            else if (ancestor > stable)
+                            {
+                                article.PendingTail = new PendingTail(stable, ancestor);
+                                article.NextCountAttempt = 0;
+                            }
+                        }
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

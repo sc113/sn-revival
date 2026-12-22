@@ -93,6 +93,7 @@ namespace sweepnet
         internal FeedEditDetails FeedEdit;
         internal string PendingSince;
         internal volatile PendingDetails Pending;
+        internal volatile PendingTail PendingTail;
         internal long NextCountAttempt;
         internal int? PendingCount => reviewed ? 0 : page?.curr != null && !error ? page.unflagged_count : Pending?.Count;
         internal string FirstPendingTimestamp

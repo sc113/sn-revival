@@ -9,6 +9,8 @@ namespace sweepnet
 {
     internal sealed record PendingDetails(int Count, string FirstTimestamp);
 
+    internal sealed record PendingTail(long Stable, long Parent);
+
     internal sealed class PendingCountLoader
     {
         private CancellationTokenSource active;
@@ -23,7 +25,7 @@ namespace sweepnet
                 return;
             long now = Environment.TickCount64;
             var batch = articles().Where(a => a.PendingCount == null && !a.error && a.NextCountAttempt <= now)
-                .Take(30).ToArray();
+                .Take(50).ToArray();
             if (batch.Length == 0)
                 return;
 
@@ -46,30 +48,42 @@ namespace sweepnet
 
         internal static void Load(MediaWikiSite site, Element[] batch, CancellationToken token)
         {
-            var titles = batch.ToLookup(a => a.title.Replace('_', ' '), StringComparer.Ordinal);
-            string names = string.Join("|", titles.Select(g => MediaWikiSite.Encode(g.Key)));
-            var result = site.Query("action=query&prop=flagged|revisions&rvprop=ids|timestamp&maxlag=5&titles=" + names, token);
-            var normalized = result.Descendants("n").ToLookup(n => (string)n.Attribute("to"), n => (string)n.Attribute("from"));
-            var remaining = new List<(Element Article, long Stable, long Parent)>();
-            foreach (var page in result.Descendants("page"))
+            var remaining = new List<(Element Article, long Stable, long Parent, int Count)>();
+            var missing = new List<Element>();
+            foreach (var article in batch)
             {
-                string title = (string)page.Attribute("title");
-                if (title == null || page.Descendants("rev").FirstOrDefault() is not XElement revision)
-                    continue;
-                long stable = (long?)page.Element("flagged")?.Attribute("stable_revid") ?? 0;
-                foreach (var name in normalized[title].Append(title))
-                    foreach (var article in titles[name])
-                    {
-                        article.QueryEditTimestamp = (string)revision.Attribute("timestamp");
-                        if ((long?)revision.Attribute("revid") == stable)
-                            article.Pending = new PendingDetails(0, null);
-                        else
-                            Advance(article, stable, revision, 1);
-                    }
+                if (article.PendingCount != null) continue;
+                if (article.PendingTail is { } tail)
+                    remaining.Add((article, tail.Stable, tail.Parent, 2));
+                else
+                    missing.Add(article);
+            }
+            if (missing.Count > 0)
+            {
+                var titles = missing.ToLookup(a => a.title.Replace('_', ' '), StringComparer.Ordinal);
+                string names = string.Join("|", titles.Select(g => MediaWikiSite.Encode(g.Key)));
+                var result = site.Query("action=query&prop=flagged|revisions&rvprop=ids|timestamp&maxlag=5&titles=" + names, token);
+                var normalized = result.Descendants("n").ToLookup(n => (string)n.Attribute("to"), n => (string)n.Attribute("from"));
+                foreach (var page in result.Descendants("page"))
+                {
+                    string title = (string)page.Attribute("title");
+                    if (title == null || page.Descendants("rev").FirstOrDefault() is not XElement revision)
+                        continue;
+                    long stable = (long?)page.Element("flagged")?.Attribute("stable_revid") ?? 0;
+                    foreach (var name in normalized[title].Append(title))
+                        foreach (var article in titles[name])
+                        {
+                            article.QueryEditTimestamp = (string)revision.Attribute("timestamp");
+                            if ((long?)revision.Attribute("revid") == stable)
+                                article.Pending = new PendingDetails(0, null);
+                            else
+                                Advance(article, stable, revision, 1);
+                        }
+                }
             }
 
-            // Resolve short histories together by following parent IDs, one request per level.
-            for (int depth = 2; depth <= 5 && remaining.Count > 0; depth++)
+            // Follow parent IDs in batches before switching to individual long histories.
+            for (int round = 0; round < 4 && remaining.Count > 0; round++)
             {
                 Pause();
                 var parents = remaining.ToArray();
@@ -77,16 +91,16 @@ namespace sweepnet
                 string ids = string.Join("|", parents.Select(p => p.Parent).Distinct());
                 var revisions = site.Query("action=query&prop=revisions&rvprop=ids|timestamp&maxlag=5&revids=" + ids, token)
                     .Descendants("rev").ToDictionary(r => (long)r.Attribute("revid"));
-                foreach (var (article, stable, parent) in parents)
+                foreach (var (article, stable, parent, count) in parents)
                     if (revisions.TryGetValue(parent, out var revision))
-                        Advance(article, stable, revision, depth);
+                        Advance(article, stable, revision, count + 1);
             }
 
-            foreach (var (article, stable, parent) in remaining)
+            foreach (var (article, stable, parent, scanned) in remaining)
             {
                 string query = "action=query&prop=revisions&rvprop=ids|timestamp&rvlimit=500&maxlag=5&rvstartid=" +
-                    parent + "&titles=" + MediaWikiSite.Encode(article.title);
-                int count = 5;
+                    parent + (stable > 0 ? "&rvendid=" + stable : "") + "&titles=" + MediaWikiSite.Encode(article.title);
+                int count = scanned;
                 long expected = parent;
                 string next = "";
                 while (expected > stable && next != null && article.PendingCount == null)
@@ -118,7 +132,7 @@ namespace sweepnet
                 if (parent == stable)
                     article.Pending = new PendingDetails(count, (string)revision.Attribute("timestamp"));
                 else if (parent > stable)
-                    remaining.Add((article, stable, parent));
+                    remaining.Add((article, stable, parent, count));
             }
 
             void Pause()
