@@ -13,13 +13,18 @@
 <details>
 <summary>Сборка из исходников</summary>
 
-Нужен .NET 10 SDK.
+Нужны .NET 10 SDK и, для сборки из репозитория, Git с полной историей и тегами.
 
 ```powershell
 dotnet build sweep-net.sln -c Release
 dotnet run --project tests/SweepNet.Smoke.csproj -c Release -- --live
-dotnet publish src/sweepnet.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Test-Version.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build.ps1
 ```
+
+Целевая версия рассчитывается автоматически по наиболее существенному изменению после последнего стабильного тега. `fix:` увеличивает PATCH, `feat:` — MINOR, `!` или `BREAKING CHANGE:` — MAJOR. Промежуточные сборки получают суффиксы `-1`, `-2` и далее, при повышении целевой версии счётчик начинается заново. Стабильный тег `vMAJOR.MINOR.PATCH` даёт версию без суффикса.
+
+`scripts/Build.ps1` создаёт EXE и архив исходников из одного коммита в `dist/`. Версия сохраняется в архиве, поэтому `dotnet build` и `dotnet publish` работают с распакованными исходниками без Git. Стабильные теги и релизы создаются вручную после согласования выпуска.
 
 </details>
 

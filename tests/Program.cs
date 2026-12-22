@@ -512,13 +512,17 @@ internal static class Program
 
     private static void TestReleaseVersion()
     {
-        Require(WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("{{Программа\r\n| последняя версия = 3.2\r\n}}")) == 0 &&
-            WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("{{Карточка программы\n| latest_release_version = 3.2.0\n}}")) == 0,
+        Require(WikiRelease.CompareToVersion(WikiRelease.ReadVersion("{{Программа\r\n| последняя версия = 3.2\r\n}}"), "3.2.0") == 0 &&
+            WikiRelease.CompareToVersion(WikiRelease.ReadVersion("{{Карточка программы\n| latest_release_version = 3.2.0\n}}"), "3.2.0") == 0,
             "Both infobox fields accept the current release and equivalent trailing zeros.");
-        Require(WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.10")) > 0 &&
-            WikiRelease.CompareToInstalled(WikiRelease.ReadVersion("| последняя версия = 3.1.1")) < 0 &&
+        Require(WikiRelease.CompareToVersion(WikiRelease.ReadVersion("| последняя версия = 3.10"), "3.2.0") > 0 &&
+            WikiRelease.CompareToVersion(WikiRelease.ReadVersion("| последняя версия = 3.1.1"), "3.2.0") < 0 &&
             WikiRelease.ReadVersion("Sweep-Net 9.0\n| дата последней версии = 2026") == null,
             "The published release compares numerically and historical text is ignored.");
+        Require(WikiRelease.CompareToVersion(new System.Version(3, 2, 1), "3.2.1-2") > 0 &&
+            WikiRelease.CompareToVersion(new System.Version(3, 2), "3.2.1-2") < 0 &&
+            WikiRelease.CompareToVersion(new System.Version(3, 2, 1), "3.2.1") == 0,
+            "The stable release supersedes builds with the same target version, while the previous release is older.");
         const string ru = "проверено через [[Википедия:Sweep-Net|Sweep-Net]]";
         Require(MediaWikiSite.ReviewComment("ru.wikipedia.org", null) == ru &&
             MediaWikiSite.ReviewComment("ru.wikipedia.org", "Проверено (проверено через Sweep-Net)") == $"Проверено ({ru})" &&
@@ -1336,7 +1340,7 @@ internal static class Program
         {
             PrepareWindow(about);
             var labels = about.Controls[0].Controls.OfType<Label>().ToArray();
-            Require(labels.Any(label => label.Text == "Sweep-Net 3.2") && labels.All(label => !label.Text.Contains("Base")),
+            Require(labels.Any(label => label.Text == "Sweep-Net " + sweepnet.Version.GetVersion()) && labels.All(label => !label.Text.Contains("Base")),
                 "The About dialog displays the release version");
             string credits = labels.Last().Text;
             Require(credits.Contains("Автор оригинала — Haffman") &&
@@ -1349,7 +1353,7 @@ internal static class Program
         {
             PrepareWindow(auth);
             dpi = auth.DeviceDpi;
-            Require(Field<Label>(auth, "heading").Text == "Sweep-Net 3.2", "The sign-in heading displays the release version");
+            Require(Field<Label>(auth, "heading").Text == "Sweep-Net " + sweepnet.Version.GetVersion(), "The sign-in heading displays the release version");
             ComboBox method = Field<ComboBox>(auth, "method");
             method.SelectedIndex = 0;
             Require(auth.Icon != null && Field<CheckBox>(auth, "remember").Visible &&
@@ -1899,7 +1903,7 @@ internal static class Program
         using var form = new MainForm(new CoreOperations { mysite = site, domain = site.SiteRoot });
         form.Shown += (_, _) =>
         {
-            Require(form.Text == "Sweep-Net 3.2", "The main window displays the release version");
+            Require(form.Text == "Sweep-Net " + sweepnet.Version.GetVersion(), "The main window displays the release version");
             var lookup = Field<PageLookupButton>(form, "open_page_button");
             var feedSettings = Field<Button>(form, "feedSettings");
             var pixels = new Rectangle(Point.Empty, feedSettings.Size);

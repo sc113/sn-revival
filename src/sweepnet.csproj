@@ -8,7 +8,15 @@
     <RootNamespace>sweepnet</RootNamespace>
     <AssemblyName>sweep-net</AssemblyName>
     <ApplicationIcon>Resources/SweepNet.ico</ApplicationIcon>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AssemblyTitle>SweepNet</AssemblyTitle>
+    <Product>SweepNet</Product>
+    <Copyright>Copyright © Haffman 2011-2017</Copyright>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateSupportedOSPlatformAttribute>false</GenerateSupportedOSPlatformAttribute>
+    <!-- Keep the existing assembly identity for Windows user settings. -->
+    <AssemblyVersion>3.0.0.0</AssemblyVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Remove="app.config" />
@@ -16,4 +24,17 @@
     <EmbeddedResource Include="Resources/diff-view.js" LogicalName="sweepnet.diff-view.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
   </ItemGroup>
+  <Target Name="ResolveSweepNetVersion" BeforeTargets="GetAssemblyVersion">
+    <Exec Condition="'$(SweepNetVersion)' == ''" Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\scripts\Get-Version.ps1&quot;" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="SweepNetVersion" />
+    </Exec>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SweepNetVersion)', '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(0|[1-9]\d*))?$'))" Text="Invalid Sweep-Net version: $(SweepNetVersion)" />
+    <PropertyGroup>
+      <Version>$(SweepNetVersion)</Version>
+      <InformationalVersion>$(SweepNetVersion)</InformationalVersion>
+      <FileVersion Condition="$(SweepNetVersion.Contains('-'))">$(SweepNetVersion.Replace('-', '.'))</FileVersion>
+      <FileVersion Condition="!$(SweepNetVersion.Contains('-'))">$(SweepNetVersion).0</FileVersion>
+    </PropertyGroup>
+    <Message Importance="High" Text="Sweep-Net $(SweepNetVersion)" />
+  </Target>
 </Project>

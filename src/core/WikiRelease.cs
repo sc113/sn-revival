@@ -24,10 +24,14 @@ namespace sweepnet
         internal static System.Version ReadVersion(string wikitext) =>
             System.Version.TryParse(ReleaseField().Match(wikitext).Groups[1].Value, out var version) ? version : null;
 
-        internal static int CompareToInstalled(System.Version published)
+        internal static int CompareToInstalled(System.Version published) => CompareToVersion(published, Version.Release);
+
+        internal static int CompareToVersion(System.Version published, string installed)
         {
-            var current = System.Version.Parse(Version.Release);
-            return Normalize(published).CompareTo(Normalize(current));
+            string[] parts = installed.Split('-', 2);
+            var current = System.Version.Parse(parts[0]);
+            int comparison = Normalize(published).CompareTo(Normalize(current));
+            return comparison == 0 && parts.Length > 1 ? 1 : comparison;
 
             static System.Version Normalize(System.Version version) =>
                 new(version.Major, version.Minor, Math.Max(0, version.Build), Math.Max(0, version.Revision));

@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Reflection;
 
 namespace sweepnet
 {
     public static class Version
     {
-        internal const string Release = "3.2";
+        internal static readonly string Release = typeof(Version).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
         internal const string RepositoryUrl = "https://github.com/sc113/sn-revival";
         public static bool single = false;
 
