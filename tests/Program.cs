@@ -3003,6 +3003,12 @@ internal static class Program
         Require(lookupCaption.Text == "Открыть страницу" && lookup.ToolTipText == "Открыть страницу для патрулирования" &&
             lookup.Size.Width == lookup.Size.Height && lookupCaption.Bounds.Right <= lookup.Bounds.Left,
             "The square open-page button has a separate label on the left and a localized hint.");
+        const int wmSetIcon = 0x80, wmGetIcon = 0x7f;
+        SendMessage(form.Handle, wmSetIcon, 0, 0);
+        SendMessage(form.Handle, wmSetIcon, 1, 0);
+        SendMessage(form.Handle, AppIdentity.TaskbarButtonCreated, 0, 0);
+        Require(SendMessage(form.Handle, wmGetIcon, 0, 0) != 0 && SendMessage(form.Handle, wmGetIcon, 1, 0) != 0,
+            "Explorer taskbar creation restores both window icons.");
         Require(card.Parent.Parent == toolbar.Parent.Parent && card.Top == heading.Bottom && sidebar.Top == 0 &&
             Math.Abs(card.Parent.RectangleToScreen(card.Bounds).Bottom - sidebar.PointToScreen(Point.Empty).Y) <= 2 &&
             Math.Abs(card.PointToScreen(Point.Empty).X - sidebar.PointToScreen(Point.Empty).X) <= 2 &&

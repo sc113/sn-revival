@@ -132,6 +132,7 @@ namespace sweepnet
 
         public MainForm(CoreOperations connection)
         {
+            Icon = AppIdentity.Icon;
             aw = connection;
             domain = aw.domain;
             mouseHandler.TheMouseMoved += gmh_TheMouseWheelMoved;
@@ -139,6 +140,19 @@ namespace sweepnet
             Start();
         }
 
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            AppIdentity.SetTaskbarIcon(Handle);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0 && m.Msg == AppIdentity.TaskbarButtonCreated)
+                AppIdentity.SetTaskbarIcon(m.HWnd);
+        }
 
         internal static void OpenUrl(string url)
         {
@@ -361,8 +375,6 @@ namespace sweepnet
         public void InitForm()
         {
             InitializeComponent();
-            Icon = AppIdentity.Icon;
-            HandleCreated += (_, _) => AppIdentity.SetTaskbarIcon(Handle);
             Shown += (_, _) => AppIdentity.SetTaskbarIcon(Handle);
             ConfigureToolbar();
             ConfigureWorkspace();
