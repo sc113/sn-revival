@@ -80,6 +80,7 @@ namespace sweepnet
         private bool sendingThanks;
         private ToolTip feedHints;
         private ToolStripButton feedVisibility;
+        private CheckBox feedCountVisibility;
         private CheckBox feedPendingVisibility;
         private CheckBox feedAgeVisibility;
         private CheckBox feedSizeVisibility;
@@ -953,12 +954,13 @@ namespace sweepnet
             PaintFeedSymbol(start, FeedIcon.Play);
             PaintFeedSymbol(pause, FeedIcon.Pause);
             reload.Visible = start.Visible = pause.Visible = false;
+            feedCountVisibility = CreateFeedOption(FeedIcon.PendingCount, Options.ShowPendingCounts);
             feedPendingVisibility = CreateFeedOption(FeedIcon.PendingAge, Options.ShowPendingAges);
-            feedAgeVisibility = CreateFeedOption(FeedIcon.Age, Options.ShowEditAges);
+            feedAgeVisibility = CreateFeedOption(FeedIcon.LatestAge, Options.ShowEditAges);
             feedSizeVisibility = CreateFeedOption(FeedIcon.Size, Options.ShowEditSizes);
-            feedPendingVisibility.Margin = new Padding(8, 0, 2, 0);
-            control_box.Controls.AddRange([feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]);
-            listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked);
+            feedCountVisibility.Margin = new Padding(8, 0, 2, 0);
+            control_box.Controls.AddRange([feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]);
+            listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked, feedCountVisibility.Checked);
             feedCard.Controls.Add(control_box, 0, 0);
 
             panel6.Controls.Add(feedCard);
@@ -977,8 +979,8 @@ namespace sweepnet
                     button.Size = size;
             }
             Control[] controls = liveFeed
-                ? [feedSettings, feedRestart, reload, pause, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
-                : [feedSettings, feedRestart, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
+                ? [feedSettings, feedRestart, reload, pause, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility]
+                : [feedSettings, feedRestart, feedCountVisibility, feedPendingVisibility, feedAgeVisibility, feedSizeVisibility];
             int feedWidth = Math.Max(LogicalToDeviceUnits(230),
                 feedCard.Padding.Horizontal + controls.Sum(control => control.Width + control.Margin.Horizontal));
             int diffWidth = LogicalToDeviceUnits(192);
@@ -1014,7 +1016,9 @@ namespace sweepnet
             };
             toggle.CheckedChanged += (_, _) =>
             {
-                listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked);
+                listbox.ShowEditDetails(feedAgeVisibility.Checked, feedSizeVisibility.Checked, feedPendingVisibility.Checked, feedCountVisibility.Checked);
+                if (option == Options.ShowPendingCounts && !toggle.Checked)
+                    aw.CancelPendingCounts();
                 Options.SetOption(option, toggle.Checked ? 1 : 0);
                 Options.SaveOptions();
             };
@@ -1683,6 +1687,7 @@ namespace sweepnet
             AddHint(feedHints, reload, "Refresh feed");
             AddHint(feedHints, start, "Resume feed");
             AddHint(feedHints, pause, "Pause feed");
+            AddHint(feedHints, feedCountVisibility, "Pending revisions");
             AddHint(feedHints, feedPendingVisibility, "Age of the first pending edit");
             AddHint(feedHints, feedAgeVisibility, "Age of the latest edit");
             AddHint(feedHints, feedSizeVisibility, "Latest edit size change");
@@ -1840,6 +1845,8 @@ namespace sweepnet
                 return;
             }
             wl.UpdateItems(aw, current_revision);
+            if (running && !closing && feedCountVisibility.Checked)
+                aw.UpdatePendingCounts();
             UpdateFeedStatus();
         }
 

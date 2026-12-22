@@ -92,7 +92,9 @@ namespace sweepnet
         }
         internal FeedEditDetails FeedEdit;
         internal string PendingSince;
-        internal int? PendingCount => reviewed ? 0 : page?.curr == null || error ? null : page.unflagged_count;
+        internal volatile PendingDetails Pending;
+        internal long NextCountAttempt;
+        internal int? PendingCount => reviewed ? 0 : page?.curr != null && !error ? page.unflagged_count : Pending?.Count;
         internal string FirstPendingTimestamp
         {
             get
@@ -100,7 +102,7 @@ namespace sweepnet
                 if (reviewed) return null;
                 var history = page?.list;
                 int count = page?.unflagged_count ?? 0;
-                return history != null && count > 0 && count <= history.Count ? history[^count].timestamp : PendingSince;
+                return history != null && count > 0 && count <= history.Count ? history[^count].timestamp : Pending?.FirstTimestamp ?? PendingSince;
             }
         }
         internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;

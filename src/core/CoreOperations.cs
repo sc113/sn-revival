@@ -285,8 +285,14 @@ namespace sweepnet
             }
         }
 
+        private readonly PendingCountLoader pendingCounts = new();
+
+        internal void UpdatePendingCounts() => pendingCounts.Update(mysite, GetFeedArticles);
+        internal void CancelPendingCounts() => pendingCounts.Cancel();
+
         public void CancelFeed()
         {
+            CancelPendingCounts();
             CancellationTokenSource active = Interlocked.Exchange(ref feedCancellation, null);
             if (active != null)
             {
@@ -297,6 +303,7 @@ namespace sweepnet
 
         public void Clear()
         {
+            CancelPendingCounts();
             continuation = null;
             feedQuery = null;
             unreviewedFeed = null;

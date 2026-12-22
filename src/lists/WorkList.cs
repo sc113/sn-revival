@@ -17,6 +17,8 @@ namespace sweepnet
         private Font selectedFont;
         private Font glyphFont;
         private Font dateFont;
+        private Font countFont;
+        private bool showCounts = true;
         private Point? pointer;
         private int hoveredIndex = -1;
         private FeedRow hoveredRow;
@@ -48,8 +50,9 @@ namespace sweepnet
             RefreshHover();
         }
 
-        internal void ShowEditDetails(bool ages, bool sizes, bool pending)
+        internal void ShowEditDetails(bool ages, bool sizes, bool pending, bool counts)
         {
+            showCounts = counts;
             showPendingAges = pending;
             showEditAges = ages;
             showEditSizes = sizes;
@@ -221,7 +224,8 @@ namespace sweepnet
             selectedFont?.Dispose();
             glyphFont?.Dispose();
             dateFont?.Dispose();
-            selectedFont = glyphFont = dateFont = null;
+            countFont?.Dispose();
+            selectedFont = glyphFont = dateFont = countFont = null;
             base.OnFontChanged(e);
         }
 
@@ -235,6 +239,7 @@ namespace sweepnet
                 selectedFont?.Dispose();
                 glyphFont?.Dispose();
                 dateFont?.Dispose();
+                countFont?.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -297,7 +302,10 @@ namespace sweepnet
             int gap = LogicalToDeviceUnits(3);
             int WidthOf(string text) => text.Length == 0 ? 0 :
                 TextRenderer.MeasureText(graphics, text, dateFont, Size.Empty, TextFormatFlags.NoPadding).Width + 3 * gap;
-            int countWidth = WidthOf(item.CountLabel);
+            countFont ??= new Font(Font.FontFamily, Font.SizeInPoints * .85f);
+            int countWidth = !showCounts || item.CountLabel.Length == 0 ? 0 :
+                Math.Max(LogicalToDeviceUnits(24), TextRenderer.MeasureText(graphics, item.CountLabel, countFont,
+                    Size.Empty, TextFormatFlags.NoPadding).Width + 5 * gap);
             int pendingWidth = showPendingAges ? WidthOf(item.PendingAge) : 0;
             int ageWidth = showEditAges ? WidthOf(item.Age) : 0;
             int sizeWidth = showEditSizes ? WidthOf(item.SizeLabel) : 0;
@@ -310,31 +318,38 @@ namespace sweepnet
             {
                 titleBounds.Width = Math.Min(titleBounds.Width - width, TextRenderer.MeasureText(graphics, item.Article.title, titleFont).Width);
                 int x = titleBounds.Right;
-                void Badge(string text, int space, Color ink, Color fill)
+                void Badge(string text, int space, Color ink, Color fill, Font font, bool outlined = false)
                 {
                     if (space == 0) return;
-                    var box = new Rectangle(x + gap, (bounds.Height - dateFont.Height) / 2, space - gap, dateFont.Height);
+                    int height = Math.Min(bounds.Height, font.Height + LogicalToDeviceUnits(outlined ? 4 : 2));
+                    var box = new Rectangle(x + gap, (bounds.Height - height) / 2, space - gap, height);
                     if (!contrast)
                     {
                         using var brush = new SolidBrush(fill);
                         var state = graphics.Save();
                         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                        graphics.FillRoundedRectangle(brush, box, new Size(gap, gap));
+                        var radius = new Size(gap, gap);
+                        graphics.FillRoundedRectangle(brush, box, radius);
+                        if (outlined)
+                        {
+                            using var pen = new Pen(DesktopTheme.Mix(fill, ink, .45f));
+                            graphics.DrawRoundedRectangle(pen, box, radius);
+                        }
                         graphics.Restore(state);
                     }
-                    TextRenderer.DrawText(graphics, text, dateFont, box, contrast ? foreground : ink,
+                    TextRenderer.DrawText(graphics, text, font, box, contrast ? foreground : ink,
                         textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
                     x += space;
                 }
                 Color amber = DesktopTheme.IsDark ? Color.FromArgb(255, 208, 135) : Color.FromArgb(139, 76, 5);
-                Color blue = DesktopTheme.Accent;
-                Badge(item.PendingAge, pendingWidth, amber, DesktopTheme.Mix(background, amber, .14f));
-                Badge(item.Age, ageWidth, blue, DesktopTheme.Mix(background, blue, .13f));
+                Color teal = DesktopTheme.IsDark ? Color.FromArgb(105, 226, 232) : Color.FromArgb(0, 93, 102);
                 if (countWidth > 0)
                 {
-                    var (ink, fill) = PendingColors(item.State.PendingCount.Value);
-                    Badge(item.CountLabel, countWidth, ink, fill);
+                    var (ink, fill) = PendingColors;
+                    Badge(item.CountLabel, countWidth, ink, fill, countFont, outlined: true);
                 }
+                Badge(item.PendingAge, pendingWidth, amber, DesktopTheme.Mix(background, amber, .14f), dateFont);
+                Badge(item.Age, ageWidth, teal, DesktopTheme.Mix(background, teal, .16f), dateFont);
                 if (sizeWidth > 0)
                     DrawSize(graphics, item, new Rectangle(x + gap, 0, sizeWidth - gap, bounds.Height),
                         foreground, textFlags | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
@@ -345,13 +360,9 @@ namespace sweepnet
                 e.DrawFocusRectangle();
         }
 
-        internal static (Color Ink, Color Fill) PendingColors(int count)
-        {
-            float weight = (float)(Math.Log(Math.Clamp(count, 1, 50)) / Math.Log(50));
-            Color light = DesktopTheme.IsDark ? Color.FromArgb(171, 153, 216) : Color.FromArgb(241, 235, 255);
-            Color fill = DesktopTheme.Mix(light, Color.FromArgb(73, 36, 139), weight);
-            return (fill.G < 120 ? Color.White : Color.FromArgb(25, 9, 49), fill);
-        }
+        internal static (Color Ink, Color Fill) PendingColors => DesktopTheme.IsDark
+            ? (Color.FromArgb(232, 215, 255), Color.FromArgb(65, 49, 91))
+            : (Color.FromArgb(83, 34, 142), Color.FromArgb(239, 230, 252));
 
         private void PaintRowHighlight(Graphics graphics, Rectangle row, bool selected, bool keyboardFocus)
         {
@@ -490,7 +501,7 @@ namespace sweepnet
             int visibleRows = Math.Max(1, control.ClientSize.Height / control.ItemHeight);
             bool switched = current != null && current != currentArticle;
             bool revisiting = switched && oldRows.Any(row => row.Article == current && row.State.Visited);
-            bool movePrevious = !core.ChronologicalProjectFeed && switched && firstVisitToCurrent && !revisiting;
+            bool movePrevious = !core.IsProjectFeed && switched && firstVisitToCurrent && !revisiting;
             int clickedIndex = -1;
             var next = new List<FeedRow>(candidates.Count);
             var changed = new HashSet<int>();

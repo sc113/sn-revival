@@ -516,9 +516,7 @@ internal static class Program
             !limits.Includes("2026-05-04T23:59:59Z", "2026-05-09T00:00:00Z", cutoff) &&
             !limits.Includes("2026-05-06T00:00:00Z", "2026-05-07T23:59:59Z", cutoff) &&
             new EditAgeLimits().Includes(null, null, cutoff), "Age limits are independent, inclusive and optional.");
-        Require(FeedListBox.PendingColors(1).Fill.G > FeedListBox.PendingColors(10).Fill.G &&
-            FeedListBox.PendingColors(10).Fill.G > FeedListBox.PendingColors(50).Fill.G &&
-            FeedListBox.PendingColors(50) == FeedListBox.PendingColors(100), "Pending count shading darkens up to 50.");
+        TestPendingCounts();
         TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
@@ -627,6 +625,8 @@ internal static class Program
         var articles = new[] { new Element { title = "C-Block" }, new Element { title = "Уго_24" } };
         var core = new CoreOperations { mysite = site };
         core.LoadFeedEditDetails(articles, CancellationToken.None);
+        PendingCountLoader.Load(site, articles, CancellationToken.None);
+        Require(articles.All(article => article.PendingCount.HasValue), "Pending counts load independently of diffs.");
         Require(articles.All(article => new FeedState(article).LastEdit != null && article.LatestEditSizeChange != null),
             "Load the time and byte difference of the latest edit for each queued page");
         var now = new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero);
@@ -2861,6 +2861,7 @@ internal static class Program
         var reload = Field<Button>(form, "reload");
         var start = Field<Button>(form, "start");
         var pause = Field<Button>(form, "pause");
+        var countToggle = Field<CheckBox>(form, "feedCountVisibility");
         var pendingAge = Field<CheckBox>(form, "feedPendingVisibility");
         var age = Field<CheckBox>(form, "feedAgeVisibility");
         var size = Field<CheckBox>(form, "feedSizeVisibility");
@@ -2875,7 +2876,19 @@ internal static class Program
         Require(card.Parent == sidebar.Parent && card.Top == heading.Bottom && sidebar.Top == card.Bottom &&
             card.Controls.Count == 1 && card.Contains(panel) && !reload.Visible,
             $"Feed controls share a card under their heading: heading {heading.Bounds}, card {card.Bounds}, list {sidebar.Bounds}.");
-        RequireFeedRow(settings, restart, pendingAge, age, size);
+        RequireFeedRow(settings, restart, countToggle, pendingAge, age, size);
+        bool firstVisible = pendingAge.Checked;
+        bool latestVisible = age.Checked;
+        pendingAge.Checked = age.Checked = false;
+        Require(!CheckCenteredFeedIcon(pendingAge).SequenceEqual(CheckCenteredFeedIcon(age)),
+            "First and latest edit clocks have distinct centered markers.");
+        pendingAge.Checked = firstVisible;
+        age.Checked = latestVisible;
+        bool counts = countToggle.Checked;
+        countToggle.Checked = !counts;
+        Require(Options.GetOptionInt(Options.ShowPendingCounts) == (counts ? 0 : 1),
+            "Pending counts can be hidden independently.");
+        countToggle.Checked = counts;
         var heart = Field<ToolStripButton>(form, "thankButton");
         var reject = Field<ToolStripButton>(form, "reject_button");
         Require(heart.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) &&
@@ -2935,12 +2948,12 @@ internal static class Program
             Require(status.Text == refresh && status.TextAlign == ContentAlignment.MiddleCenter &&
                 TextRenderer.MeasureText(status.Text, status.Font).Width <= status.ClientSize.Width,
                 $"The live feed centers its refresh interval at the minimum sidebar width, got '{status.Text}'.");
-            RequireFeedRow(settings, restart, reload, pause, pendingAge, age, size);
+            RequireFeedRow(settings, restart, reload, pause, countToggle, pendingAge, age, size);
             Point[] pausePixels = CheckCenteredFeedIcon(pause);
             form.DoNewPause();
             Require(!pause.Visible, "Pause and resume occupy the same control slot");
             Require(status.Text == "Автообновление на паузе", "Pausing the live feed updates its status.");
-            RequireFeedRow(settings, restart, reload, start, pendingAge, age, size);
+            RequireFeedRow(settings, restart, reload, start, countToggle, pendingAge, age, size);
             Point[] refreshPixels = CheckCenteredFeedIcon(reload);
             Point[] restartPixels = CheckCenteredFeedIcon(restart);
             Require(!refreshPixels.SequenceEqual(restartPixels), "Refresh and restart have distinct symbols");
@@ -2966,7 +2979,7 @@ internal static class Program
                 "Feed controls and metadata toggles share one aligned row. " +
                 $"Visible: {string.Join(", ", visible.Select(control => $"{control.AccessibleName} {control.Bounds}"))}. " +
                 $"Expected: {string.Join(", ", buttons.Select(control => control.AccessibleName))}.");
-            int groupGap = pendingAge.Left - buttons[^4].Right;
+            int groupGap = countToggle.Left - buttons[^5].Right;
             int buttonGap = size.Left - age.Right;
             Require(groupGap > buttonGap && groupGap <= panel.LogicalToDeviceUnits(14) &&
                 Math.Abs(panel.Left * 2 + panel.Width - card.ClientSize.Width) <= 2 &&
@@ -3908,6 +3921,39 @@ internal static class Program
         public void Dispose() => ReleaseHandle();
     }
 
+    private static void TestPendingCounts()
+    {
+        using var handler = new PendingCountFixture();
+        using var site = new MediaWikiSite("https://test.invalid/w/api.php", handler);
+        site.Discover();
+        var articles = Enumerable.Range(1, 12).Select(i => new Element { title = "Page " + i }).ToArray();
+        PendingCountLoader.Load(site, articles, CancellationToken.None);
+        Require(articles.Take(11).All(a => a.PendingCount == 1 && !a.loaded) &&
+            articles[11].PendingCount == 2 && articles[11].FirstPendingTimestamp == "2026-03-01T00:00:00Z" &&
+            handler.Requests == 2, "The count reaches beyond the seven cached diffs without fetching page text.");
+    }
+
+    private sealed class PendingCountFixture : HttpMessageHandler
+    {
+        internal int Requests;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            if (query["meta"] == "siteinfo")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = new StringContent("<api><query><general/></query></api>") });
+            Require(query["rvprop"] == "ids|timestamp", "Only revision metadata is requested.");
+            Requests++;
+            string xml = query["revids"] == "121"
+                ? "<page><revisions><rev revid='121' parentid='120' timestamp='2026-03-01T00:00:00Z'/></revisions></page>"
+                : string.Concat(Enumerable.Range(1, 12).Select(i =>
+                    $"<page title='Page {i}'><flagged stable_revid='{i * 10}'/><revisions><rev revid='{i * 10 + 2}' " +
+                    $"parentid='{i * 10 + (i == 12 ? 1 : 0)}' timestamp='2026-04-01T00:00:00Z'/></revisions></page>"));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new StringContent("<api><query><pages>" + xml + "</pages></query></api>") });
+        }
+    }
+
     private static void TestFeedOverview()
     {
         var core = new CoreOperations();
@@ -3971,6 +4017,18 @@ internal static class Program
             "Completed project pages leave the queue but remain counted.");
         list.UpdateItems(core, older);
         Require(sidebar.DisplayedArticle == older && sidebar.Rows.Count == 3, "History can reopen a reviewed project page.");
+        list.Clear();
+        core.Clear();
+        typeof(CoreOperations).GetField("wikiProjectFeed", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(core, new WikiProjectFeed("Пример", "0", "all", 0));
+        older.reviewed = false;
+        core.list.list.AddRange([older, current]);
+        list.UpdateItems(core, older);
+        older.showed = true;
+        core.list.Add(newest);
+        list.UpdateItems(core, current);
+        Require(sidebar.Rows.Select(row => row.Article).SequenceEqual([older, current, newest]),
+            "In category order, visiting a page does not interleave it with newly appended pages.");
     }
 
     private static async Task CheckManualPageAsync(MainForm form)

@@ -10,7 +10,7 @@ namespace sweepnet
 {
     internal enum FeedIcon
     {
-        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingAge, Age, Size, Participants, BrowserEdit, BrowserDiff,
+        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, Age, Size, Participants, BrowserEdit, BrowserDiff,
         Visited, Back, Check, Next, Undo, Cross, Minus, Heart, PageLookup
     }
 
@@ -198,7 +198,7 @@ namespace sweepnet
         {
             > 0 => (Tone(0x17603e, 0x9be3bd), Tone(0xdef2e8, 0x253e36)),
             < 0 => (Tone(0x8f2d43, 0xffb2c0), Tone(0xf7e3e8, 0x462c3a)),
-            _ => (Tone(0x245185, 0xbad5f8), Tone(0xe1ebf9, 0x2b3d56))
+            _ => (Tone(0x424c5a, 0xdee4ec), Tone(0xe8ebf0, 0x374252))
         };
 
         private static readonly Dictionary<string, string> Symbols = new()
@@ -264,11 +264,26 @@ namespace sweepnet
                     graphics.DrawRectangle(pen, 2, 3, 12, 10);
                     graphics.DrawLine(pen, 9, 3, 9, 13);
                     break;
+                case FeedIcon.PendingCount:
+                    graphics.DrawLine(pen, 6.5f, 2, 4.5f, 14);
+                    graphics.DrawLine(pen, 11.5f, 2, 9.5f, 14);
+                    graphics.DrawLine(pen, 2, 6, 14, 6);
+                    graphics.DrawLine(pen, 2, 10, 14, 10);
+                    break;
                 case FeedIcon.PendingAge:
-                    graphics.DrawLine(pen, 3.5f, 2, 12.5f, 2);
-                    graphics.DrawLine(pen, 3.5f, 14, 12.5f, 14);
-                    graphics.DrawLines(pen, [new PointF(4.5f, 2), new(4.5f, 5), new(11.5f, 11), new(11.5f, 14)]);
-                    graphics.DrawLines(pen, [new PointF(11.5f, 2), new(11.5f, 5), new(4.5f, 11), new(4.5f, 14)]);
+                case FeedIcon.LatestAge:
+                    graphics.DrawEllipse(pen, .5f, 3.5f, 9, 9);
+                    graphics.DrawLines(pen, [new PointF(5, 5.3f), new(5, 8), new(6.8f, 9.2f)]);
+                    if (icon == FeedIcon.PendingAge)
+                    {
+                        graphics.DrawLines(pen, [new PointF(11.5f, 6), new(13.6f, 4), new(13.6f, 12)]);
+                        graphics.DrawLine(pen, 12, 12, 15.2f, 12);
+                    }
+                    else
+                    {
+                        graphics.DrawLines(pen, [new PointF(11, 5.6f), new(13.2f, 8), new(11, 10.4f)]);
+                        graphics.DrawLine(pen, 15.5f, 4, 15.5f, 12);
+                    }
                     break;
                 case FeedIcon.Age:
                     graphics.DrawEllipse(pen, 2.5f, 2.5f, 11, 11);

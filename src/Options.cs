@@ -7,6 +7,7 @@ namespace sweepnet
     {
 
         public static string SAVE_PASS = "save_pass";
+        internal const string ShowPendingCounts = "show_pending_counts";
         internal const string ShowPendingAges = "show_pending_ages";
         internal const string ShowEditAges = "show_edit_ages";
         internal const string ShowEditSizes = "show_edit_sizes";
@@ -29,6 +30,7 @@ namespace sweepnet
             option_values["diff_style"] = "";//стиль диффа
             option_values[DiffView] = "0";
             option_values["scroll_diff"] = "1";//прокручивать дифф
+            option_values[ShowPendingCounts] = "1";
             option_values[ShowPendingAges] = "1";
             option_values[ShowEditAges] = "1";
             option_values[ShowEditSizes] = "0";
