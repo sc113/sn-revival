@@ -433,14 +433,7 @@ namespace sweepnet
             if (control.IsRowPressed)
                 return;
 
-            var candidates = new Dictionary<Element, FeedState>();
-            lock (core.list.list)
-            lock (core.skipped)
-            {
-                foreach (var article in core.list.list.Concat(core.skipped.items.AsEnumerable().Reverse()))
-                    if (!article.skip_me && !article.delete_me)
-                        candidates.TryAdd(article, new FeedState(article));
-            }
+            var candidates = core.GetFeedArticles().ToDictionary(article => article, article => new FeedState(article));
 
             var oldRows = control.Rows;
             int oldTop = control.TopIndex;

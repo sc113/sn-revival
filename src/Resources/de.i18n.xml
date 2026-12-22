@@ -598,4 +598,14 @@
   <phrase><orig>MediaWiki did not confirm the edit.</orig><new>MediaWiki hat die Bearbeitung nicht bestätigt.</new></phrase>
   <phrase><orig>MediaWiki did not return a session token.</orig><new>MediaWiki hat kein Sitzungstoken geliefert.</new></phrase>
   <phrase><orig>Unexpected MediaWiki API response.</orig><new>Unerwartete Antwort der MediaWiki-API.</new></phrase>
+  <phrase><orig>Scanned: {0:N0} of {1:N0}</orig><new>Suche · {0:N0} von {1:N0} gesichtet</new></phrase>
+  <phrase><orig>Scanned: {0:N0}</orig><new>Suche · {0:N0} gesichtet</new></phrase>
+  <phrase><orig>Batch loaded · more pages available</orig><new>Stapel geladen · Suche wird fortgesetzt</new></phrase>
+  <phrase><orig>Reviewed: {0:N0} of {1:N0}</orig><new>Geprüft {0:N0} von {1:N0}</new></phrase>
+  <phrase><orig>Remaining: {0:N0} · Viewed: {1:N0}</orig><new>Offen {0:N0} · Angesehen {1:N0}</new></phrase>
+  <phrase><orig>Reverted: {0:N0}</orig><new>Zurückgesetzt {0:N0}</new></phrase>
+  <phrase><orig>Awaiting page data: {0:N0}</orig><new>Warten auf Seitendaten · {0:N0}</new></phrase>
+  <phrase><orig>Pages with errors: {0:N0}</orig><new>Seiten mit Fehlern · {0:N0}</new></phrase>
+  <phrase><orig>Updating the review mark…</orig><new>Sichtungsstatus wird aktualisiert …</new></phrase>
+  <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Die Zähler beziehen sich auf Seiten im aktuellen Feed. Die Suche kann weitere Seiten finden.</new></phrase>
 </dictionary>

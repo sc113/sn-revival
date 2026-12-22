@@ -480,6 +480,7 @@ internal static class Program
         TestUnreviewedFeed();
         TestWikiProjects();
         TestStabilizedFeed();
+        TestFeedOverview();
         TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
@@ -731,7 +732,7 @@ internal static class Program
         var progress = new List<int>();
         var first = feed.Read(site, 30, CancellationToken.None, progress.Add);
         var second = feed.Read(site, 30, CancellationToken.None);
-        Require(progress.SequenceEqual([7]) && feed.Examined == 8,
+        Require(progress.SequenceEqual([7]) && feed.Examined == 8 && feed.Total == 8,
             "WikiProject search counts scanned category members across continuations.");
         Require(!first.Finished && second.Finished && second.Items.Length == 0 &&
             first.Items.Select(page => (string)page.Attribute("title"))
@@ -1964,7 +1965,7 @@ internal static class Program
                 Control footer = feedStatus.Parent;
                 Require(surface.Height >= workspace.Height * 0.72 && surface.Bottom == surface.Parent.ClientSize.Height &&
                     sidebar.Bottom == footer.Top && footer.Bottom == sidebar.Parent.ClientSize.Height &&
-                    feedStatus.Bottom == footer.ClientSize.Height &&
+                    Field<Label>(form, "feedOverview").Bottom == footer.ClientSize.Height &&
                     toolbar.Parent.Parent.RectangleToScreen(toolbar.Parent.Parent.ClientRectangle).Bottom ==
                         surface.PointToScreen(Point.Empty).Y &&
                     review.Width >= 37 && review.Height >= 34 &&
@@ -2191,8 +2192,10 @@ internal static class Program
             form.CheckEvents();
             var status = Field<Label>(form, "feedStatus");
             var continueLink = Field<LinkLabel>(form, "feedContinue");
-            Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("Проверено страниц · 0") &&
-                !continueLink.Visible, "The empty sidebar shows a batch being checked before any results arrive.");
+            var overview = Field<Label>(form, "feedOverview");
+            Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("Поиск · обработано 0") &&
+                overview.Text.Contains("Проверено 0 из 0") && !continueLink.Visible,
+                "The empty sidebar shows a batch being checked before any results arrive.");
 
             fixture.Release.TrySetResult();
             WaitUntil(() => !core.updating);
@@ -2202,7 +2205,7 @@ internal static class Program
             Require(core.FeedScan is { Stage: FeedScanStage.Paused } scan && scan.Examined == limit &&
                 status.Text.Contains("Совпадений пока нет") && continueLink.Visible && !core.Update() &&
                 sidebar.Items.Count == 0 && sidebar.Bottom == status.Parent.Top &&
-                continueLink.Top >= status.Bottom && continueLink.Bottom <= status.Parent.ClientSize.Height,
+                overview.Top >= status.Bottom && continueLink.Top >= overview.Bottom && continueLink.Bottom <= status.Parent.ClientSize.Height,
                 "The empty search pauses after a bounded scan and offers to continue.");
 
             var click = typeof(LinkLabel).GetMethod("OnLinkClicked", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -2210,9 +2213,15 @@ internal static class Program
             WaitUntil(() => !core.updating);
             form.CheckEvents();
             Require(core.FeedScan is { Stage: FeedScanStage.Exhausted } end && end.Examined == limit + 1 &&
-                status.Text.Contains("Поиск завершён") && !continueLink.Visible &&
+                status.Text.Contains("Поиск завершён") && status.Text.Contains($"{limit + 1} из {limit + 1}") && !continueLink.Visible &&
                 fixture.Cursors.SequenceEqual(Enumerable.Range(0, limit + 1)),
                 "Continuing preserves the cursor and count, then distinguishes a fully exhausted source.");
+            core.list.list.AddRange([new Element { title = "Проверенная", reviewed = true, showed = true, loaded = true },
+                new Element { title = "Непроверенная", loaded = true }]);
+            form.DoListTick();
+            Require(overview.Text.Contains("Проверено 1 из 2") && overview.Text.Contains("Осталось 1 · Просмотрено 1") &&
+                overview.Bottom == status.Parent.ClientSize.Height && sidebar.Bottom == status.Parent.Top,
+                "The footer shows current feed totals beneath the scan status without overlap.");
             Console.WriteLine("Technical feed progress passed: candidate counts, pause, cursor continuation and exhaustion.");
         }
         finally
@@ -2579,6 +2588,7 @@ internal static class Program
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
             status.Parent.Parent == sidebar.Parent && status.Parent.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
+            Field<Label>(form, "feedOverview").Text.Contains("Проверено 0 из 1") &&
             !form.Controls.OfType<StatusStrip>().Any() &&
             reviewed.ToolTipText.Contains("Трафик"), "The counters have traffic hints and refresh status is under the page list.");
         CheckProgressBadges(form);
@@ -3728,6 +3738,24 @@ internal static class Program
         }
 
         public void Dispose() => ReleaseHandle();
+    }
+
+    private static void TestFeedOverview()
+    {
+        var core = new CoreOperations();
+        var reviewed = new Element { reviewed = true, showed = true, loaded = true };
+        var reverted = new Element { reviewed = true, rejected = true, showed = true, loaded = true };
+        var viewed = new Element { showed = true, loaded = true };
+        var loading = new Element();
+        var error = new Element { error = true, loaded = true };
+        core.list.list.AddRange([viewed, loading, error, new Element { delete_me = true }, new Element { skip_me = true }]);
+        core.skipped.items.AddRange([reviewed, reverted, viewed]);
+        Require(core.GetFeedOverview() == new FeedOverview(5, 1, 1, 3, 1, 1) && core.GetFeedOverview().Remaining == 3,
+            "Feed counters distinguish reviewed, reverted, viewed, loading and failed pages, excluding filtered and duplicate rows.");
+        reviewed.reviewed = false;
+        Require(core.GetFeedOverview().Remaining == 4, "Removing a review mark restores the page to the remaining count.");
+        core.Clear();
+        Require(core.GetFeedOverview() == default, "Starting a new feed clears its counts.");
     }
 
     private static void TestReviewedFeedHighlight()

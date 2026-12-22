@@ -58,6 +58,7 @@ namespace sweepnet
         private string PatrolUnavailableHint => T("You can browse the feed and diffs. Patrolling, editing and undo are disabled in this wiki.");
         private ToolStripLabel actionStatus;
         private Label feedStatus;
+        private Label feedOverview;
         private LinkLabel feedContinue;
         private FeedScanProgress shownFeedScan;
         private ToolStripLabel articleCaption;
@@ -379,6 +380,8 @@ namespace sweepnet
                 panel6.BackColor = DesktopTheme.Surface;
                 feedStatus.BackColor = DesktopTheme.Background;
                 feedStatus.ForeColor = DesktopTheme.Muted;
+                feedOverview.BackColor = DesktopTheme.Background;
+                feedOverview.ForeColor = DesktopTheme.Muted;
                 feedContinue.Parent.BackColor = DesktopTheme.Background;
                 feedContinue.LinkColor = feedContinue.ActiveLinkColor = DesktopTheme.Accent;
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
@@ -794,6 +797,13 @@ namespace sweepnet
                 TextAlign = ContentAlignment.MiddleCenter,
                 Margin = Padding.Empty
             };
+            feedOverview = new Label
+            {
+                Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleCenter,
+                Padding = new Padding(6, 2, 6, 6), Margin = Padding.Empty, Visible = false
+            };
+            feedStatus.SizeChanged += (_, _) => FitFeedStatus(feedStatus);
+            feedOverview.SizeChanged += (_, _) => FitFeedStatus(feedOverview);
             feedContinue = new LinkLabel
             {
                 Text = T("Continue searching"), AutoSize = true, Anchor = AnchorStyles.None,
@@ -801,6 +811,7 @@ namespace sweepnet
             };
             feedContinue.LinkClicked += (_, _) => RetryFeed();
             feedFooter.Controls.Add(feedStatus);
+            feedFooter.Controls.Add(feedOverview);
             feedFooter.Controls.Add(feedContinue);
             panel6.Controls.Add(feedFooter);
             feedFooter.SendToBack();
@@ -1034,8 +1045,7 @@ namespace sweepnet
                     ShowFeedError(T("The wiki took too long to load the feed. Restart the feed to try again."), timedOut: true);
                     break;
                 case "updstarted":
-                    if (!liveFeed)
-                        feedStatus.Text = T("Refreshing the feed…");
+                    UpdateFeedStatus();
                     break;
                 case "reviewed":
                     UpdateStatistics();
@@ -1260,12 +1270,14 @@ namespace sweepnet
             bool canContinue = showScan && shownFeedScan.Stage == FeedScanStage.Paused;
             string hint = null;
             feedContinue.Visible = canContinue;
-            feedStatus.Height = LogicalToDeviceUnits(showScan ? 44 : 26);
+            string stateText;
             if (!running)
-                feedStatus.Text = "";
+                stateText = "";
             else if (feedFailed)
             {
-                feedStatus.Text = T(feedTimedOut ? "Wiki timed out · retry the feed" : "Feed paused · restart to retry");
+                stateText = T(feedTimedOut ? "Wiki timed out · retry the feed" : "Feed paused · restart to retry");
+                if (shownFeedScan != null)
+                    stateText += Environment.NewLine + DescribeScanCount(shownFeedScan);
                 hint = feedErrorDetails;
             }
             else if (showScan)
@@ -1277,28 +1289,92 @@ namespace sweepnet
                     FeedScanStage.Checking => string.Format(T("Checking this batch: {0:N0} pages…"), scan.BatchSize),
                     FeedScanStage.Paused => T("No matches in this part"),
                     FeedScanStage.Exhausted => T("Search finished · no more matches"),
-                    _ => T("Feed refreshed")
+                    _ => T("Batch loaded · more pages available")
                 };
-                feedStatus.Text = state + Environment.NewLine + string.Format(T("Pages checked: {0:N0}"), scan.Examined);
+                stateText = state + Environment.NewLine + DescribeScanCount(scan);
                 hint = scan.Stage == FeedScanStage.Paused
                     ? T("There are more pages to check. Continue from the current position or change the filters.")
-                    : feedStatus.Text;
+                    : stateText;
             }
             else if (!liveFeed)
-                feedStatus.Text = T(!feedLoaded ? "Waiting for the wiki to return pages…" : feedEmpty ? "No pages in the feed" : "Feed refreshed");
+                stateText = T(aw.updating || !feedLoaded ? "Waiting for the wiki to return pages…" : feedEmpty ? "No pages in the feed" : "Feed refreshed");
             else if (!timer2.Enabled)
-                feedStatus.Text = T("Automatic refresh paused");
+                stateText = T("Automatic refresh paused");
+            else if (aw.updating)
+                stateText = T("Refreshing the feed…");
             else if (feedLoaded)
-                feedStatus.Text = string.Format(T("Auto-refresh every {0} s"), TimeSpan.FromMilliseconds(timer2.Interval).TotalSeconds);
+                stateText = string.Format(T("Auto-refresh every {0} s"), TimeSpan.FromMilliseconds(timer2.Interval).TotalSeconds);
             else
-                feedStatus.Text = T("Connecting to the feed…");
+                stateText = T("Connecting to the feed…");
+            SetFeedLabel(feedStatus, stateText);
+            UpdateFeedOverview();
             if (feedHints != null)
             {
-                feedHints.SetToolTip(feedStatus, hint);
-                AddHint(feedHints, feedRestart, feedFailed ? "Retry loading the feed" :
+                SetFeedHint(feedStatus, hint);
+                string restartHint = T(feedFailed ? "Retry loading the feed" :
                     canContinue ? "Continue searching" : "Start the feed from the beginning");
-                feedHints.SetToolTip(feedContinue, canContinue ? hint : null);
+                feedRestart.AccessibleName = restartHint;
+                SetFeedHint(feedRestart, restartHint);
+                SetFeedHint(feedContinue, canContinue ? hint : null);
             }
+        }
+
+        private string DescribeScanCount(FeedScanProgress scan)
+        {
+            int? total = scan.Total ?? (scan.Stage == FeedScanStage.Exhausted ? scan.Examined : null);
+            return total.HasValue
+                ? string.Format(T("Scanned: {0:N0} of {1:N0}"), scan.Examined, total.Value)
+                : string.Format(T("Scanned: {0:N0}"), scan.Examined);
+        }
+
+        private void UpdateFeedOverview()
+        {
+            feedOverview.Visible = running;
+            if (!running)
+                return;
+
+            FeedOverview progress = aw.GetFeedOverview();
+            var lines = new List<string>
+            {
+                string.Format(T("Reviewed: {0:N0} of {1:N0}"), progress.Reviewed, progress.Total),
+                string.Format(T("Remaining: {0:N0} · Viewed: {1:N0}"), progress.Remaining, progress.Viewed)
+            };
+            if (progress.Reverted > 0)
+                lines.Add(string.Format(T("Reverted: {0:N0}"), progress.Reverted));
+            if (progress.Loading > 0)
+                lines.Add(string.Format(T("Awaiting page data: {0:N0}"), progress.Loading));
+            if (progress.Errors > 0)
+                lines.Add(string.Format(T("Pages with errors: {0:N0}"), progress.Errors));
+            if (reviewInProgress)
+                lines.Add(T("Updating the review mark…"));
+            else if (current_revision != null && current_diff == null)
+                lines.Add(T("Loading revision…"));
+            SetFeedLabel(feedOverview, string.Join(Environment.NewLine, lines));
+            SetFeedHint(feedOverview, T("Counts refer to pages currently in the feed. More may be found while searching."));
+        }
+
+        private void SetFeedHint(Control control, string hint)
+        {
+            if (feedHints != null && feedHints.GetToolTip(control) != (hint ?? ""))
+                feedHints.SetToolTip(control, hint);
+        }
+
+        private void SetFeedLabel(Label label, string value)
+        {
+            if (label.Text != value)
+                label.Text = value;
+            FitFeedStatus(label);
+        }
+
+        private void FitFeedStatus(Label label)
+        {
+            if (label.Width <= label.Padding.Horizontal)
+                return;
+            Size measured = TextRenderer.MeasureText(label.Text, label.Font,
+                new Size(label.Width - label.Padding.Horizontal, int.MaxValue), TextFormatFlags.WordBreak);
+            int height = Math.Max(LogicalToDeviceUnits(26), measured.Height + label.Padding.Vertical + LogicalToDeviceUnits(4));
+            if (label.Height != height)
+                label.Height = height;
         }
 
         private void ShowFeedError(string message, bool timedOut = false)
@@ -1679,6 +1755,7 @@ namespace sweepnet
                 return;
             }
             wl.UpdateItems(aw, current_revision);
+            UpdateFeedStatus();
         }
 
         public void DoNewModeTick()

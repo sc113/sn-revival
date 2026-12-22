@@ -18,14 +18,21 @@ namespace sweepnet
         private string[] titles;
         private int offset;
         private string continuation;
+        internal int Examined { get; private set; }
+        internal int? Total => titles?.Length;
 
         internal static string[] ReadTitles(string wikitext) => TablePage.Matches(wikitext)
             .Select(match => match.Groups[1].Value.Trim().Replace('_', ' '))
             .Where(title => title.Length > 0 && !title.Contains('#'))
             .Distinct(StringComparer.Ordinal).ToArray();
 
-        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token) =>
-            order.Read(limit, token, batchSize => ReadBatch(site, batchSize, token));
+        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token,
+            Action progress = null) => order.Read(limit, token, batchSize =>
+            {
+                var batch = ReadBatch(site, batchSize, token);
+                progress?.Invoke();
+                return batch;
+            });
 
         private (XElement[] Items, bool Finished) ReadBatch(MediaWikiSite site, int limit, CancellationToken token)
         {
@@ -61,6 +68,7 @@ namespace sweepnet
             XElement[] result = WikiProjectFeed.FormatPendingPages(site, pages, maxDiff, token);
             token.ThrowIfCancellationRequested();
             offset += requested.Length;
+            Examined = offset;
             return (result, offset >= titles.Length);
         }
 
@@ -71,6 +79,7 @@ namespace sweepnet
                 continuation, token);
             XElement[] result = WikiProjectFeed.FormatPendingPages(site, response.Descendants("page").Where(Matches), maxDiff, token);
             token.ThrowIfCancellationRequested();
+            Examined += response.Descendants("page").Count();
             string next = MediaWikiSite.ContinueWith(response);
             bool finished = next == null || next == continuation;
             continuation = next;

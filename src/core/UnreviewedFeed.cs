@@ -8,6 +8,7 @@ namespace sweepnet
 {
     internal sealed class UnreviewedFeed
     {
+        internal int Examined { get; private set; }
         private sealed class NamespaceCursor(string ns)
         {
             internal string Namespace { get; } = ns;
@@ -38,7 +39,8 @@ namespace sweepnet
             this.start = string.IsNullOrEmpty(start) ? "" : "&gurstart=" + MediaWikiSite.Encode(start.Trim().Replace(' ', '_'));
         }
 
-        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken cancellation)
+        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken cancellation,
+            Action progress = null)
         {
             while (pending.Count < limit)
             {
@@ -47,7 +49,10 @@ namespace sweepnet
                     // The combined namespace query sorts a much larger set on Wikimedia.
                     // Fetch each namespace separately and merge the already sorted pages.
                     while (cursor.Pages.Count == 0 && !cursor.Finished)
+                    {
                         Fill(site, limit, cursor, cancellation);
+                        progress?.Invoke();
+                    }
                 }
 
                 NamespaceCursor next = namespaces.Where(cursor => cursor.Pages.Count > 0)
@@ -73,7 +78,8 @@ namespace sweepnet
             string next = MediaWikiSite.ContinueWith(response);
             cursor.Finished = next == null || next == cursor.Continuation;
             cursor.Continuation = next;
-            var pages = response.Element("query")?.Element("pages")?.Elements("page") ?? Enumerable.Empty<XElement>();
+            var pages = response.Element("query")?.Element("pages")?.Elements("page").ToArray() ?? [];
+            Examined += pages.Length;
             foreach (XElement page in pages.Where(page => page.Element("flagged")?.Attribute("stable_revid") == null &&
                 (long?)page.Attribute("lastrevid") > 0).OrderBy(cursor.SortTitle, StringComparer.Ordinal))
             {

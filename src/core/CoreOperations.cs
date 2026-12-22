@@ -18,7 +18,12 @@ using System.Windows.Forms;
 namespace sweepnet
 {
     internal enum FeedScanStage { Requesting, Checking, Found, Paused, Exhausted }
-    internal sealed record FeedScanProgress(FeedScanStage Stage, int Examined, int BatchSize = 0);
+    internal sealed record FeedScanProgress(FeedScanStage Stage, int Examined, int BatchSize = 0, int? Total = null);
+
+    internal readonly record struct FeedOverview(int Total, int Reviewed, int Reverted, int Viewed, int Loading, int Errors)
+    {
+        internal int Remaining => Total - Reviewed - Reverted;
+    }
 
     public class CoreOperations
     {
@@ -65,6 +70,29 @@ namespace sweepnet
         public int GetCountOfAlailableData()
         {
             return list.Count;
+        }
+
+        internal Element[] GetFeedArticles()
+        {
+            lock (list.list)
+            lock (skipped)
+                return list.list.Concat(skipped.items.AsEnumerable().Reverse())
+                    .Where(article => !article.skip_me && !article.delete_me).Distinct().ToArray();
+        }
+
+        internal FeedOverview GetFeedOverview()
+        {
+            Element[] articles = GetFeedArticles();
+            int reviewed = 0, reverted = 0, viewed = 0, loading = 0, errors = 0;
+            foreach (Element article in articles)
+            {
+                if (article.showed) viewed++;
+                if (article.rejected) reverted++;
+                else if (article.reviewed) reviewed++;
+                else if (article.error) errors++;
+                else if (!article.loaded) loading++;
+            }
+            return new FeedOverview(articles.Length, reviewed, reverted, viewed, loading, errors);
         }
 
         public Element GetRevision()
@@ -335,7 +363,15 @@ namespace sweepnet
                     {
                         var stabilized = stabilizedFeed ??= new StabilizedFeed(StreamConfig.GetNamespaces(), redir,
                             StreamConfig.GetOptionInt("max_diff"), direction);
-                        UpdateFeed(token => stabilized.Read(mysite, count_p, token), backgr, fin, thr);
+                        UpdateFeed(token =>
+                        {
+                            ReportScan(FeedScanStage.Requesting, stabilized.Examined, token, stabilized.Total);
+                            var batch = stabilized.Read(mysite, count_p, token,
+                                () => ReportScan(FeedScanStage.Requesting, stabilized.Examined, token, stabilized.Total));
+                            ReportScan(batch.Finished ? FeedScanStage.Exhausted : FeedScanStage.Found,
+                                stabilized.Examined, token, stabilized.Total);
+                            return batch;
+                        }, backgr, fin, thr);
                         return true;
                     }
                     if (StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject && mysite.IsRussianWikipedia)
@@ -345,12 +381,12 @@ namespace sweepnet
                             StreamConfig.GetOptionInt("wiki_project_other_ns") == 1, direction);
                         UpdateFeed(token =>
                         {
-                            ReportProjectScan(FeedScanStage.Requesting, project.Examined, token);
+                            ReportScan(FeedScanStage.Requesting, project.Examined, token, project.Total);
                             var batch = project.Read(mysite, count_p, token,
-                                examined => ReportProjectScan(FeedScanStage.Requesting, examined, token));
-                            ReportProjectScan(batch.Finished ? FeedScanStage.Exhausted :
+                                examined => ReportScan(FeedScanStage.Requesting, examined, token, project.Total));
+                            ReportScan(batch.Finished ? FeedScanStage.Exhausted :
                                 batch.Items.Length > 0 ? FeedScanStage.Found : FeedScanStage.Requesting,
-                                project.Examined, token);
+                                project.Examined, token, project.Total);
                             return batch;
                         }, backgr, fin, thr);
                         return true;
@@ -363,7 +399,14 @@ namespace sweepnet
                 case WorkMode.UnreviewedArticles:
                     var feed = unreviewedFeed ??= new UnreviewedFeed(StreamConfig.GetNamespaces(), redir,
                         StreamConfig.GetSubmode_2() == 1 ? StreamConfig.GetStart_2() : null);
-                    UpdateFeed(token => feed.Read(mysite, count_p, token), backgr, fin, thr);
+                    UpdateFeed(token =>
+                    {
+                        ReportScan(FeedScanStage.Requesting, feed.Examined, token);
+                        var batch = feed.Read(mysite, count_p, token,
+                            () => ReportScan(FeedScanStage.Requesting, feed.Examined, token));
+                        ReportScan(batch.Finished ? FeedScanStage.Exhausted : FeedScanStage.Found, feed.Examined, token);
+                        return batch;
+                    }, backgr, fin, thr);
                     return true;
                 case WorkMode.Contribution:
                     UpdateFeed("usercontribs", "item", _ => "&ucuser=" + MediaWikiSite.Encode(StreamConfig.GetUser()) +
@@ -377,12 +420,12 @@ namespace sweepnet
             }
         }
 
-        private void ReportProjectScan(FeedScanStage stage, int examined, CancellationToken token)
+        private void ReportScan(FeedScanStage stage, int examined, CancellationToken token, int? total = null)
         {
             lock (list.list)
             {
                 token.ThrowIfCancellationRequested();
-                feedScan = new FeedScanProgress(stage, examined);
+                feedScan = new FeedScanProgress(stage, examined, Total: total);
             }
         }
 
@@ -482,8 +525,7 @@ namespace sweepnet
                 lock (list.list)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (filter != null)
-                        feedScan = feedScan with { Examined = feedScan.Examined + examined, BatchSize = 0 };
+                    feedScan = feedScan with { Examined = feedScan.Examined + examined, BatchSize = 0 };
                     feedQuery = baseQuery;
                     string next = MediaWikiSite.ContinueWith(response);
                     bool finished = next == null || next == continuation;
@@ -510,8 +552,7 @@ namespace sweepnet
                     var searchTime = Stopwatch.StartNew();
                     while (!feedFinished && added.Count == 0)
                     {
-                        if (reportTechnicalSearch)
-                            SetFeedScanStage(FeedScanStage.Requesting);
+                        SetFeedScanStage(FeedScanStage.Requesting);
                         var (items, finished) = read(cancellation.Token);
                         lock (list.list)
                         {
@@ -555,8 +596,7 @@ namespace sweepnet
                     }
 
                     cancellation.Token.ThrowIfCancellationRequested();
-                    if (reportTechnicalSearch)
-                        SetFeedScanStage(added.Count > 0 ? FeedScanStage.Found : FeedScanStage.Exhausted);
+                    SetFeedScanStage(feedFinished ? FeedScanStage.Exhausted : FeedScanStage.Found);
                     if (added.Count > 0)
                     {
                         dc.RunThread();
@@ -585,7 +625,7 @@ namespace sweepnet
                     lock (list.list)
                     {
                         cancellation.Token.ThrowIfCancellationRequested();
-                        feedScan = new FeedScanProgress(stage, feedScan?.Examined ?? 0);
+                        feedScan = new FeedScanProgress(stage, feedScan?.Examined ?? 0, Total: feedScan?.Total);
                     }
                 }
             }) { IsBackground = true };

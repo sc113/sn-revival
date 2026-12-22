@@ -640,4 +640,14 @@
   <phrase><orig>MediaWiki did not confirm the edit.</orig><new>MediaWiki не підтвердила редагування.</new></phrase>
   <phrase><orig>MediaWiki did not return a session token.</orig><new>MediaWiki не повернула токен сеансу.</new></phrase>
   <phrase><orig>Unexpected MediaWiki API response.</orig><new>Неочікувана відповідь API MediaWiki.</new></phrase>
+  <phrase><orig>Scanned: {0:N0} of {1:N0}</orig><new>Пошук · оброблено {0:N0} з {1:N0}</new></phrase>
+  <phrase><orig>Scanned: {0:N0}</orig><new>Пошук · оброблено {0:N0}</new></phrase>
+  <phrase><orig>Batch loaded · more pages available</orig><new>Порцію завантажено · пошук триватиме</new></phrase>
+  <phrase><orig>Reviewed: {0:N0} of {1:N0}</orig><new>Перевірено {0:N0} з {1:N0}</new></phrase>
+  <phrase><orig>Remaining: {0:N0} · Viewed: {1:N0}</orig><new>Залишилося {0:N0} · Переглянуто {1:N0}</new></phrase>
+  <phrase><orig>Reverted: {0:N0}</orig><new>Скасовано {0:N0}</new></phrase>
+  <phrase><orig>Awaiting page data: {0:N0}</orig><new>Очікують завантаження · {0:N0}</new></phrase>
+  <phrase><orig>Pages with errors: {0:N0}</orig><new>Сторінок з помилками · {0:N0}</new></phrase>
+  <phrase><orig>Updating the review mark…</orig><new>Оновлюємо позначку перевірки…</new></phrase>
+  <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Лічильники стосуються сторінок у поточному потоці. Пошук може знайти ще сторінки.</new></phrase>
 </dictionary>

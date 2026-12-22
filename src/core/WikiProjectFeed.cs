@@ -20,6 +20,7 @@ namespace sweepnet
         private readonly PendingFeedOrder order = new(direction);
         private string next;
         internal int Examined { get; private set; }
+        internal int? Total { get; private set; }
 
         internal static string[] LoadNames(MediaWikiSite site, CancellationToken token)
         {
@@ -89,6 +90,8 @@ namespace sweepnet
             string continuation = MediaWikiSite.ContinueWith(response);
             bool finished = continuation == null || continuation == next;
             next = continuation;
+            if (finished)
+                Total = Examined;
             return (results, finished);
         }
 
