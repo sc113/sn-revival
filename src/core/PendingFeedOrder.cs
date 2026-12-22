@@ -36,10 +36,11 @@ namespace sweepnet
             return (result, offset == pages.Count);
         }
 
-        private int ComparePendingSince(XElement left, XElement right)
+        private int ComparePendingSince(XElement left, XElement right) =>
+            CompareDates((string)left.Attribute("pending_since"), (string)right.Attribute("pending_since"), direction);
+
+        internal static int CompareDates(string leftDate, string rightDate, string direction)
         {
-            string leftDate = (string)left.Attribute("pending_since");
-            string rightDate = (string)right.Attribute("pending_since");
             if (leftDate == null || rightDate == null)
                 return leftDate == rightDate ? 0 : leftDate == null ? 1 : -1;
             int order = string.CompareOrdinal(leftDate, rightDate);

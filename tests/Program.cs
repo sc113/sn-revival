@@ -748,12 +748,75 @@ internal static class Program
             (int)filtered.Items[0].Attribute("diff_size") == 5,
             "Project settings still filter subject namespaces, redirect status, and change size.");
         var nearest = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, direction: "older")
-            .Read(site, 1, CancellationToken.None);
+            .Read(site, 50, CancellationToken.None);
         var earliest = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, direction: "newer")
-            .Read(site, 1, CancellationToken.None);
-        Require(!nearest.Finished && !earliest.Finished && (long)nearest.Items.Single().Attribute("pageid") == 4 &&
-            (long)earliest.Items.Single().Attribute("pageid") == 1,
-            "The WikiProject source traverses all category batches and orders the first pending revision in both directions.");
+            .Read(site, 50, CancellationToken.None);
+        Require(!nearest.Finished && !earliest.Finished && (long)nearest.Items.First().Attribute("pageid") == 4 &&
+            (long)earliest.Items.First().Attribute("pageid") == 1,
+            "The WikiProject source orders the available pages immediately, without waiting for category continuation.");
+
+        var bulkFixture = new BulkWikiProjectFixture();
+        using var bulkSite = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", bulkFixture);
+        bulkSite.Discover();
+        var bulk = new WikiProjectFeed("Пример", "0", "all", 0, direction: "older");
+        var results = new List<long>();
+        var firstBulk = bulk.Read(bulkSite, WikiProjectFeed.SubjectBatchSize, CancellationToken.None);
+        Require(!firstBulk.Finished && bulk.Examined == 50 && bulkFixture.CategoryCalls == 1 && bulkFixture.SubjectCalls == 1 &&
+            (long)firstBulk.Items.Single().Attribute("pageid") == 1,
+            "The first match arrives after one category request for 500 members and one subject request for 50.");
+        results.AddRange(firstBulk.Items.Select(page => (long)page.Attribute("pageid")));
+        try
+        {
+            bulk.Read(bulkSite, WikiProjectFeed.SubjectBatchSize, CancellationToken.None);
+            throw new Exception("Expected the simulated subject request failure.");
+        }
+        catch (InvalidOperationException error) when (error.Message == "Simulated subject failure") { }
+        Require(bulk.Examined == 50 && bulkFixture.CategoryCalls == 1, "A failed subject batch keeps its position for retry.");
+        bool complete;
+        do
+        {
+            var batch = bulk.Read(bulkSite, WikiProjectFeed.SubjectBatchSize, CancellationToken.None);
+            results.AddRange(batch.Items.Select(page => (long)page.Attribute("pageid")));
+            complete = batch.Finished;
+        } while (!complete);
+        Require(bulkFixture.CategoryCalls == 2 && bulkFixture.SubjectCalls == 12 && bulk.Examined == 502 && bulk.Total == 502 &&
+            results.SequenceEqual(Enumerable.Range(0, 11).Select(i => 1L + 50 * i)),
+            "All subject chunks and category continuations are retained, including retry, and duplicate subjects are omitted.");
+    }
+
+    private sealed class BulkWikiProjectFixture : HttpMessageHandler
+    {
+        internal int CategoryCalls, SubjectCalls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+        {
+            var q = HttpUtility.ParseQueryString(request.RequestUri.Query);
+            string response;
+            if (q["meta"] == "siteinfo")
+                response = "<query><general/></query>";
+            else if (q["generator"] == "categorymembers")
+            {
+                Require(q["gcmlimit"] == "500" && q["maxlag"] == "5", "Category requests use the regular API limit and maxlag.");
+                CategoryCalls++;
+                response = q["gcmcontinue"] == null
+                    ? "<continue gcmcontinue='next'/><query><pages>" + string.Concat(Enumerable.Range(1, 500)
+                        .Select(i => $"<page index='{i}' pageid='{1000 + i}' ns='1' subjectid='{i}'/>")) + "</pages></query>"
+                    : "<query><pages><page index='1' pageid='2001' ns='1' subjectid='1'/><page index='2' pageid='2002' ns='1' subjectid='501'/></pages></query>";
+            }
+            else if (q["prop"] == "info|flagged")
+            {
+                int[] ids = q["pageids"].Split('|').Select(int.Parse).ToArray();
+                Require(ids.Length <= 50 && q["maxlag"] == "5", "Subject lookups respect the regular API limit and maxlag.");
+                if (++SubjectCalls == 2)
+                    throw new InvalidOperationException("Simulated subject failure");
+                response = "<query><pages>" + string.Concat(ids.Select(id =>
+                    $"<page pageid='{id}' ns='0' title='Article {id}' lastrevid='{id + 1000}' length='100'>" +
+                    (id % 50 == 1 ? $"<flagged stable_revid='{id + 500}' pending_since='2026-01-01T00:00:00Z'/>" : "") +
+                    "</page>")) + "</pages></query>";
+            }
+            else throw new InvalidOperationException("Unexpected bulk WikiProject query.");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<api>" + response + "</api>") });
+        }
     }
 
     private sealed class WikiProjectFixture : HttpMessageHandler
@@ -3781,6 +3844,24 @@ internal static class Program
         Require(sidebar.DisplayedArticle == second && sidebar.Rows.All(row => row.State.Reviewed) &&
             draws.DrawnRows.Contains(0) && draws.DrawnRows.Contains(1),
             "Switching between reviewed pages repaints both rows and keeps both checkmarks.");
+
+        list.Clear();
+        core.Clear();
+        typeof(CoreOperations).GetField("wikiProjectFeed", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(core, new WikiProjectFeed("Пример", "0", "all", 0, direction: "older"));
+        var older = new Element { title = "Older", PendingSince = "2026-01-01T00:00:00Z", loaded = true };
+        var current = new Element { title = "Current", PendingSince = "2026-02-01T00:00:00Z", loaded = true, showed = true };
+        var newest = new Element { title = "Newest", PendingSince = "2026-03-01T00:00:00Z", loaded = true };
+        core.list.list.AddRange([older, current]);
+        list.UpdateItems(core, current);
+        core.list.Add(newest);
+        list.UpdateItems(core, current);
+        Require(sidebar.Rows.Select(row => row.Article).SequenceEqual([newest, current, older]) &&
+            sidebar.DisplayedArticle == current && sidebar.SelectedIndex == 1,
+            "Newly loaded project matches are inserted by date without changing the selected article.");
+        list.UpdateItems(core, older);
+        Require(sidebar.Rows.Select(row => row.Article).SequenceEqual([newest, current, older]),
+            "Opening another project page preserves the chronological order.");
     }
 
     private static async Task CheckManualPageAsync(MainForm form)

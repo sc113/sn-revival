@@ -91,6 +91,7 @@ namespace sweepnet
             curr_id = revision;
         }
         internal FeedEditDetails FeedEdit;
+        internal string PendingSince;
         internal string LatestEditTimestamp => page?.curr?.timestamp ?? FeedEdit?.Timestamp;
 
         internal int? LatestEditSizeChange

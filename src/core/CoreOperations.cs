@@ -44,6 +44,13 @@ namespace sweepnet
         private volatile bool feedPausedByError;
         private volatile FeedScanProgress feedScan;
         internal FeedScanProgress FeedScan => feedScan;
+        internal bool ChronologicalProjectFeed => wikiProjectFeed?.Chronological == true;
+
+        internal int CompareProjectArticles(Element left, Element right)
+        {
+            int date = wikiProjectFeed?.CompareDates(left.PendingSince, right.PendingSince) ?? 0;
+            return date != 0 ? date : string.CompareOrdinal(left.title, right.title);
+        }
         internal const int TechnicalSearchBatchLimit = 8;
         private static readonly TimeSpan TechnicalSearchTimeSlice = TimeSpan.FromSeconds(20);
         public volatile bool updating;
@@ -335,10 +342,17 @@ namespace sweepnet
 
         internal void RefillProjectFeed()
         {
-            if (mysite.IsRussianWikipedia && StreamConfig.GetWMode() == WorkMode.DatedArticles &&
-                StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject &&
-                !feedFinished && !updating && list.Count < count_p)
-                Update(backgr: true);
+            if (updating || feedFinished || !mysite.IsRussianWikipedia ||
+                StreamConfig.GetWMode() != WorkMode.DatedArticles ||
+                StreamConfig.GetSubmode_1() != StreamConfig.PendingWikiProject)
+                return;
+
+            lock (list.list)
+            {
+                if (list.list.Count(item => !item.delete_me && !item.skip_me) >= count_p)
+                    return;
+            }
+            Update(backgr: true);
         }
 
         public bool Update(bool backgr = false, bool fin = false, bool thr = true)
@@ -382,7 +396,7 @@ namespace sweepnet
                         UpdateFeed(token =>
                         {
                             ReportScan(FeedScanStage.Requesting, project.Examined, token, project.Total);
-                            var batch = project.Read(mysite, count_p, token,
+                            var batch = project.Read(mysite, WikiProjectFeed.SubjectBatchSize, token,
                                 examined => ReportScan(FeedScanStage.Requesting, examined, token, project.Total));
                             ReportScan(batch.Finished ? FeedScanStage.Exhausted :
                                 batch.Items.Length > 0 ? FeedScanStage.Found : FeedScanStage.Requesting,
@@ -575,6 +589,7 @@ namespace sweepnet
                                     ns = (int)item.Attribute("ns"),
                                     curr_id = revision,
                                     stable_id = (long?)item.Attribute("stable_revid") ?? -1,
+                                    PendingSince = (string)item.Attribute("pending_since"),
                                     UnreviewedOnly = unreviewedOnly,
                                     diff_size = (int?)item.Attribute("diff_size") ?? -1,
                                     check = true
@@ -586,6 +601,8 @@ namespace sweepnet
                                 dc.AddRev_last(element, false);
                                 added.Add(element);
                             }
+                            if (ChronologicalProjectFeed && added.Count > 0)
+                                list.list.Sort(CompareProjectArticles);
                         }
                         if (reportTechnicalSearch && added.Count == 0 && !finished &&
                             (++batchesRead >= TechnicalSearchBatchLimit || searchTime.Elapsed >= TechnicalSearchTimeSlice))
