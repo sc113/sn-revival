@@ -1881,7 +1881,11 @@ internal static class Program
                     Require(criteria.Length == 12 && criteria.All(box => box.Checked) &&
                         counts.Length == 3 && counts.All(c => c.DropDownStyle == ComboBoxStyle.DropDownList &&
                             c.Items.Cast<int>().SequenceEqual(Enumerable.Range(1, 5)) && c.SelectedIndex == 0) &&
-                        grid.GetRowSpan(symbols) == 2 && grid.Controls.OfType<Label>().Where(label => grid.GetColumnSpan(label) == 1).All(label => label.Width >= label.GetPreferredSize(Size.Empty).Width) &&
+                        criteria[10].Top - criteria[8].Top == criteria[8].Top - criteria[6].Top &&
+                        grid.GetRowHeights().All(height => height <= criteria[8].Height * 2) &&
+                        symbols.Left == revisions.Left && symbols.Width == revisions.Width &&
+                        grid.Controls.OfType<FlowLayoutPanel>().All(panel => panel.Width >= panel.GetPreferredSize(Size.Empty).Width) &&
+                        grid.Controls.OfType<Label>().All(label => label.Width >= label.GetPreferredSize(Size.Empty).Width) &&
                         grid.Controls.Cast<Control>().All(c => c.Right <= grid.ClientSize.Width) && symbols.Value == 1 && revisions.Value == 1 &&
                         technicalBody.Controls.Cast<Control>().All(control => control.Right <= technical.ClientSize.Width &&
                             control.Bottom <= technical.ClientSize.Height),

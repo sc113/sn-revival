@@ -617,6 +617,8 @@
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Обработано {0:N0} · {1:0.#} из 24 ч</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Обработано {0:N0} · {1:0.#} из {2} дн.</new></phrase>
   <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Минимум непроверенных версий превышает лимит малых технических правок.</new></phrase>
+  <phrase><orig>Punctuation and special characters per edit</orig><new>Лимит пунктуации и спецсимволов на правку</new></phrase>
+  <phrase><orig>Maximum number of items of this type added or removed in one edit (1–5).</orig><new>Сколько элементов этого типа можно добавить или удалить за одну правку (от 1 до 5).</new></phrase>
   <phrase><orig>Punctuation and special characters share one limit per edit. A replacement counts as one.</orig><new>У пунктуации и спецсимволов общий лимит на правку. Замена считается за один знак.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Выберите хотя бы один критерий технической правки.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Стабилизированные</new></phrase>

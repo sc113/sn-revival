@@ -575,6 +575,8 @@
   <phrase><orig>Read {0:N0} · {1:0.#} / 24 h</orig><new>Gelesen: {0:N0} · {1:0.#} / 24 Std.</new></phrase>
   <phrase><orig>Read {0:N0} · {1:0.#} / {2} d</orig><new>Gelesen: {0:N0} · {1:0.#} / {2} T.</new></phrase>
   <phrase><orig>The minimum number of pending revisions exceeds the technical edit limit.</orig><new>Die Mindestzahl ungesichteter Versionen übersteigt das Limit für technische Änderungen.</new></phrase>
+  <phrase><orig>Punctuation and special characters per edit</orig><new>Satz- und Sonderzeichen pro Bearbeitung</new></phrase>
+  <phrase><orig>Maximum number of items of this type added or removed in one edit (1–5).</orig><new>Höchstzahl der pro Bearbeitung hinzugefügten oder entfernten Elemente dieses Typs (1–5).</new></phrase>
   <phrase><orig>Punctuation and special characters share one limit per edit. A replacement counts as one.</orig><new>Gemeinsames Limit für Satz- und Sonderzeichen pro Bearbeitung. Ein Austausch zählt als ein Zeichen.</new></phrase>
   <phrase><orig>Choose at least one technical criterion.</orig><new>Wähle mindestens ein technisches Kriterium aus.</new></phrase>
   <phrase><orig>Stabilized pages</orig><new>Seiten mit Sichtungsschutz</new></phrase>
