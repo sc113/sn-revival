@@ -610,11 +610,12 @@
   <phrase><orig>Batch loaded · more pages available</orig><new>Stapel geladen · Suche wird fortgesetzt</new></phrase>
   <phrase><orig>More to scan</orig><new>Suche geht weiter</new></phrase>
   <phrase><orig>Search finished</orig><new>Suche beendet</new></phrase>
-  <phrase><orig>Reviewed: {0:N0} of {1:N0}</orig><new>Geprüft {0:N0} von {1:N0}</new></phrase>
-  <phrase><orig>Remaining: {0:N0}</orig><new>Offen {0:N0}</new></phrase>
+  <phrase><orig>Loaded: {0:N0} of {1:N0}</orig><new>Geladen {0:N0} von {1:N0}</new></phrase>
+  <phrase><orig>Reviewed: {0:N0}</orig><new>Geprüft {0:N0}</new></phrase>
+  <phrase><orig>Left to review: {0:N0}</orig><new>Noch zu prüfen: {0:N0}</new></phrase>
+  <phrase><orig>Queued: {0:N0}</orig><new>Wartend {0:N0}</new></phrase>
   <phrase><orig>Viewed: {0:N0}</orig><new>Angesehen {0:N0}</new></phrase>
   <phrase><orig>Reverted: {0:N0}</orig><new>Zurückgesetzt {0:N0}</new></phrase>
-  <phrase><orig>Queued: {0:N0}</orig><new>Wartend {0:N0}</new></phrase>
   <phrase><orig>Pages with errors: {0:N0}</orig><new>Seiten mit Fehlern · {0:N0}</new></phrase>
   <phrase><orig>Updating the review mark…</orig><new>Sichtungsstatus wird aktualisiert …</new></phrase>
   <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Die Zähler beziehen sich auf Seiten im aktuellen Feed. Die Suche kann weitere Seiten finden.</new></phrase>

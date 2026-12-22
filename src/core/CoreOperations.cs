@@ -22,6 +22,7 @@ namespace sweepnet
 
     internal readonly record struct FeedOverview(int Total, int Reviewed, int Reverted, int Viewed, int Loading, int Errors)
     {
+        internal int Loaded => Total - Loading - Errors;
         internal int Remaining => Total - Reviewed - Reverted;
     }
 

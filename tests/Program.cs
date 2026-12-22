@@ -2296,7 +2296,7 @@ internal static class Program
             var continueLink = Field<LinkLabel>(form, "feedContinue");
             var overview = Field<Label>(form, "feedOverview");
             Require(status.Text.Contains("Проверяем страницы") && status.Text.Contains("обработано 0") &&
-                overview.Text.Contains("Проверено 0 из 0") && !continueLink.Visible,
+                overview.Text.Contains("Загружено 0 из 0") && !continueLink.Visible,
                 "The empty sidebar shows a batch being checked before any results arrive.");
 
             fixture.Release.TrySetResult();
@@ -2321,7 +2321,7 @@ internal static class Program
             core.list.list.AddRange([new Element { title = "Проверенная", reviewed = true, showed = true, loaded = true },
                 new Element { title = "Непроверенная", loaded = true }]);
             form.DoListTick();
-            Require(overview.Text.Contains("Проверено 1 из 2") && overview.Text.Contains("Осталось 1") && overview.Text.Contains("Просмотрено 1") &&
+            Require(overview.Text.Contains("Загружено 2 из 2") && overview.Text.Contains("Отпатрулировано 1") && overview.Text.Contains("Просмотрено 1") &&
                 overview.Bottom == status.Parent.ClientSize.Height && sidebar.Bottom == status.Parent.Top,
                 "The footer shows current feed totals beneath the scan status without overlap.");
             core.list.list.Clear();
@@ -2330,9 +2330,14 @@ internal static class Program
             typeof(CoreOperations).GetField("feedScan", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(core, new FeedScanProgress(FeedScanStage.Found, 400));
             form.DoListTick();
-            Require(status.Text.Contains("обработано 400") && overview.Text.Contains("Ждут загрузки 14") &&
+            Require(status.Text.Contains("обработано 400") && overview.Text.Contains("Загружено 6 из 20 · В очереди 14") &&
                 status.Height <= status.Font.Height + 6 && overview.Height <= overview.Font.Height * 2 + 10,
                 $"Compact footer at {form.DeviceDpi} DPI, width {status.Width}: {status.Height} {status.Text}, {overview.Height} {overview.Text}");
+            core.list.list[6].loaded = true;
+            form.DoListTick();
+            Require(overview.Text.Contains("Загружено 7 из 20 · В очереди 13") &&
+                overview.Text.Contains("Просмотрено 1 · Отпатрулировано 0"),
+                "Loading advances independently of viewing and reviewing.");
             Console.WriteLine("Technical feed progress passed: candidate counts, pause, cursor continuation and exhaustion.");
         }
         finally
@@ -2699,7 +2704,7 @@ internal static class Program
         var sidebarButton = Field<ToolStripButton>(form, "feedVisibility");
         Require(reviewed.Text.StartsWith("Проверено ") && viewed.Text.StartsWith("Просмотрено ") &&
             status.Parent.Parent == sidebar.Parent && status.Parent.Top == sidebar.Bottom && status.Text == "Поток обновлён" &&
-            Field<Label>(form, "feedOverview").Text.Contains("Проверено 0 из 1") &&
+            Field<Label>(form, "feedOverview").Text.Contains("Отпатрулировано 0") &&
             !form.Controls.OfType<StatusStrip>().Any() &&
             reviewed.ToolTipText.Contains("Трафик"), "The counters have traffic hints and refresh status is under the page list.");
         CheckProgressBadges(form);
@@ -3864,7 +3869,7 @@ internal static class Program
         var error = new Element { error = true, loaded = true };
         core.list.list.AddRange([viewed, loading, error, new Element { delete_me = true }, new Element { skip_me = true }]);
         core.skipped.items.AddRange([reviewed, reverted, viewed]);
-        Require(core.GetFeedOverview() == new FeedOverview(5, 1, 1, 3, 1, 1) && core.GetFeedOverview().Remaining == 3,
+        Require(core.GetFeedOverview() == new FeedOverview(5, 1, 1, 3, 1, 1) && core.GetFeedOverview() is { Remaining: 3, Loaded: 3 },
             "Feed counters distinguish reviewed, reverted, viewed, loading and failed pages, excluding filtered and duplicate rows.");
         reviewed.reviewed = false;
         Require(core.GetFeedOverview().Remaining == 4, "Removing a review mark restores the page to the remaining count.");

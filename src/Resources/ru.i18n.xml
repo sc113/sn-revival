@@ -652,11 +652,12 @@
   <phrase><orig>Batch loaded · more pages available</orig><new>Порция загружена · поиск продолжится</new></phrase>
   <phrase><orig>More to scan</orig><new>Поиск продолжится</new></phrase>
   <phrase><orig>Search finished</orig><new>Поиск завершён</new></phrase>
-  <phrase><orig>Reviewed: {0:N0} of {1:N0}</orig><new>Проверено {0:N0} из {1:N0}</new></phrase>
-  <phrase><orig>Remaining: {0:N0}</orig><new>Осталось {0:N0}</new></phrase>
+  <phrase><orig>Loaded: {0:N0} of {1:N0}</orig><new>Загружено {0:N0} из {1:N0}</new></phrase>
+  <phrase><orig>Reviewed: {0:N0}</orig><new>Отпатрулировано {0:N0}</new></phrase>
+  <phrase><orig>Left to review: {0:N0}</orig><new>Осталось проверить {0:N0}</new></phrase>
+  <phrase><orig>Queued: {0:N0}</orig><new>В очереди {0:N0}</new></phrase>
   <phrase><orig>Viewed: {0:N0}</orig><new>Просмотрено {0:N0}</new></phrase>
   <phrase><orig>Reverted: {0:N0}</orig><new>Отменено {0:N0}</new></phrase>
-  <phrase><orig>Queued: {0:N0}</orig><new>Ждут загрузки {0:N0}</new></phrase>
   <phrase><orig>Pages with errors: {0:N0}</orig><new>Страниц с ошибками · {0:N0}</new></phrase>
   <phrase><orig>Updating the review mark…</orig><new>Обновляем отметку проверки…</new></phrase>
   <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Счётчики относятся к страницам в текущем потоке. Поиск может найти ещё страницы.</new></phrase>

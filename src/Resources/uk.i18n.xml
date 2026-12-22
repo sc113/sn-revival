@@ -652,11 +652,12 @@
   <phrase><orig>Batch loaded · more pages available</orig><new>Порцію завантажено · пошук триватиме</new></phrase>
   <phrase><orig>More to scan</orig><new>Пошук триватиме</new></phrase>
   <phrase><orig>Search finished</orig><new>Пошук завершено</new></phrase>
-  <phrase><orig>Reviewed: {0:N0} of {1:N0}</orig><new>Перевірено {0:N0} з {1:N0}</new></phrase>
-  <phrase><orig>Remaining: {0:N0}</orig><new>Залишилося {0:N0}</new></phrase>
+  <phrase><orig>Loaded: {0:N0} of {1:N0}</orig><new>Завантажено {0:N0} з {1:N0}</new></phrase>
+  <phrase><orig>Reviewed: {0:N0}</orig><new>Відпатрульовано {0:N0}</new></phrase>
+  <phrase><orig>Left to review: {0:N0}</orig><new>Залишилося перевірити {0:N0}</new></phrase>
+  <phrase><orig>Queued: {0:N0}</orig><new>У черзі {0:N0}</new></phrase>
   <phrase><orig>Viewed: {0:N0}</orig><new>Переглянуто {0:N0}</new></phrase>
   <phrase><orig>Reverted: {0:N0}</orig><new>Скасовано {0:N0}</new></phrase>
-  <phrase><orig>Queued: {0:N0}</orig><new>У черзі {0:N0}</new></phrase>
   <phrase><orig>Pages with errors: {0:N0}</orig><new>Сторінок з помилками · {0:N0}</new></phrase>
   <phrase><orig>Updating the review mark…</orig><new>Оновлюємо позначку перевірки…</new></phrase>
   <phrase><orig>Counts refer to pages currently in the feed. More may be found while searching.</orig><new>Лічильники стосуються сторінок у поточному потоці. Пошук може знайти ще сторінки.</new></phrase>

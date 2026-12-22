@@ -1341,12 +1341,12 @@ namespace sweepnet
                 return;
 
             FeedOverview progress = aw.GetFeedOverview();
-            string reviewed = string.Format(T("Reviewed: {0:N0} of {1:N0}"), progress.Reviewed, progress.Total);
-            string remaining = string.Format(T("Remaining: {0:N0}"), progress.Remaining);
-            string viewed = string.Format(T("Viewed: {0:N0}"), progress.Viewed);
+            string loaded = string.Format(T("Loaded: {0:N0} of {1:N0}"), progress.Loaded, progress.Total);
             if (progress.Loading > 0)
-                viewed += " · " + string.Format(T("Queued: {0:N0}"), progress.Loading);
-            var lines = new List<string> { reviewed + " · " + remaining, viewed };
+                loaded += " · " + string.Format(T("Queued: {0:N0}"), progress.Loading);
+            string viewed = string.Format(T("Viewed: {0:N0}"), progress.Viewed);
+            string reviewed = string.Format(T("Reviewed: {0:N0}"), progress.Reviewed);
+            var lines = new List<string> { loaded, viewed + " · " + reviewed };
             if (progress.Reverted > 0)
                 lines.Add(string.Format(T("Reverted: {0:N0}"), progress.Reverted));
             if (progress.Errors > 0)
@@ -1356,7 +1356,8 @@ namespace sweepnet
             else if (current_revision != null && current_diff == null)
                 lines.Add(T("Loading revision…"));
             SetFeedLabel(feedOverview, string.Join(Environment.NewLine, lines));
-            SetFeedHint(feedOverview, T("Counts refer to pages currently in the feed. More may be found while searching."));
+            SetFeedHint(feedOverview, string.Format(T("Left to review: {0:N0}"), progress.Remaining) +
+                Environment.NewLine + T("Counts refer to pages currently in the feed. More may be found while searching."));
         }
 
         private void SetFeedHint(Control control, string hint)
