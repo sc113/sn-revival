@@ -452,6 +452,15 @@ namespace sweepnet
                 {
                     Task.Delay(TimeSpan.FromSeconds(5), cancellation).GetAwaiter().GetResult();
                 }
+                catch (OperationCanceledException error) when (!cancellation.IsCancellationRequested &&
+                    error.InnerException is TimeoutException)
+                {
+                    throw new TimeoutException(WindowsNetworkError.Timeout(client.Timeout, error), error);
+                }
+                catch (HttpRequestException error) when (error.StatusCode == null)
+                {
+                    throw new InvalidOperationException(WindowsNetworkError.Describe(error), error);
+                }
             }
         }
 

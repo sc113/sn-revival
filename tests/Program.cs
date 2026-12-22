@@ -24,9 +24,12 @@ public sealed class SweepNetFixture : HttpMessageHandler
     private int historyRequests;
     private int clientLoginRequests;
     private int throttleRequests;
+    private Exception networkFailure;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
+        if (networkFailure != null)
+            throw networkFailure;
         Check(request.RequestUri.Scheme == "https", "HTTPS");
         Check(request.RequestUri.AbsolutePath == "/wiki/w/api.php", "custom API path");
         Check(request.Headers.UserAgent.ToString().Contains("Sweep-Net/"), "User-Agent");
@@ -222,6 +225,29 @@ public sealed class SweepNetFixture : HttpMessageHandler
             site.Review(4294967298, true, "");
             Check(fixture.reviewRequests == 3, "retry only the bad token");
             var removal = new CoreOperations { mysite = site };
+            fixture.networkFailure = new TaskCanceledException("raw timeout", new TimeoutException());
+            try
+            {
+                site.Query("action=query&meta=siteinfo");
+                throw new Exception("Expected a request timeout.");
+            }
+            catch (TimeoutException error)
+            {
+                Check(error.Message.Contains("00:00:20") && !error.Message.Contains("raw timeout") &&
+                    error.InnerException == fixture.networkFailure, "Windows timeout message retains the configured duration.");
+            }
+            var tls = new HttpRequestException(HttpRequestError.SecureConnectionError, "raw TLS failure");
+            fixture.networkFailure = tls;
+            string systemMessage = WindowsNetworkError.Describe(tls);
+            foreach (string language in new[] { "ru", "uk", "de", "en" })
+            {
+                i18n.LoadLanguage(language);
+                Check(!removal.Review_(156772047), "TLS failure prevents review");
+                string notice = removal.GetEvent();
+                Check(notice.Contains(systemMessage) && notice.Contains("156772047") && !notice.Contains(tls.Message),
+                    $"Windows TLS message is independent of the {language} interface.");
+            }
+            fixture.networkFailure = null;
             Check(!removal.Review_(4294967298, 1) && fixture.reviewRequests == 3 &&
                 removal.GetEvent()?.StartsWith("review-error:", StringComparison.Ordinal) == true,
                 "A version without a mark sends no remove request and reports the reason to the UI.");

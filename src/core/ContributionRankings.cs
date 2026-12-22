@@ -141,8 +141,8 @@ namespace sweepnet
                         }
                     }
                 }
-                catch (OperationCanceledException error) when (!token.IsCancellationRequested &&
-                    (budget.IsCancellationRequested || error.InnerException is TimeoutException))
+                catch (Exception error) when (error is TimeoutException ||
+                    (error is OperationCanceledException && budget.IsCancellationRequested))
                 {
                     // Retain completed API pages and resume at the first unread page.
                 }
