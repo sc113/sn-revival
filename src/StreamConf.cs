@@ -74,8 +74,8 @@ namespace sweepnet
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(936, 560);
-            MinimumSize = new Size(786, 470);
+            ClientSize = new Size(1000, 692);
+            MinimumSize = new Size(814, 470);
             Icon = AppIdentity.Icon;
             BackColor = DesktopTheme.Background;
             DesktopTheme.ThemeTitleBar(this);
@@ -91,7 +91,7 @@ namespace sweepnet
 
             var content = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 272));
+            content.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300));
             shell.Controls.Add(content, 0, 0);
             modes.Margin = new Padding(0, 0, 16, 0);
             content.Controls.Add(modes, 0, 0);
@@ -168,10 +168,12 @@ namespace sweepnet
             changeButtons.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             technicalSettings = new Button
             {
-                Text = "⚙", AccessibleName = "Configure minor technical edits".T(), Size = new Size(34, 32),
+                AccessibleName = "Configure minor technical edits".T(), Size = new Size(34, 32),
                 Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 0, 5)
             };
             DesktopTheme.StyleButton(technicalSettings);
+            technicalSettings.Paint += (_, e) => DesktopTheme.DrawFeedIcon(e.Graphics, technicalSettings.ClientRectangle,
+                FeedIcon.Gear, technicalSettings.ForeColor);
             sourceHints.SetToolTip(technicalSettings, technicalSettings.AccessibleName);
             technicalSettings.Click += (_, _) =>
             {
@@ -252,7 +254,7 @@ namespace sweepnet
             modes.Layout += (_, _) => AlignFilters();
             Shown += (_, _) => AlignFilters();
             var filters = DialogLayout.Column(DockStyle.Top);
-            filters.Padding = new Padding(14);
+            filters.Padding = new Padding(12, 10, 12, 4);
             filterScroll.Controls.Add(filters);
             filters.Controls.Add(DialogLayout.Heading("Filters"));
             var namespaceGroup = DialogLayout.Column(DockStyle.Top);
@@ -269,37 +271,47 @@ namespace sweepnet
 
             pageTypes = Group("Page types", articles, redirects);
             filters.Controls.Add(pageTypes);
+            reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
+            filters.Controls.Add(reviewTypes);
             maxDiff.PlaceholderText = "0";
             var diffSize = Field("Maximum diff size (bytes)", maxDiff);
             AddInfoHint(diffSize, "0 means no limit.");
-            filters.Controls.Add(diffSize);
-            var pendingRange = new TableLayoutPanel
+            if (diffSize.GetControlFromPosition(0, 0).PreferredSize.Width <= 186)
+                AlignNumber(diffSize, maxDiff);
+            else
             {
-                ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Margin = Padding.Empty
-            };
-            pendingRange.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            pendingRange.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var minimum = Field("Minimum", minPending);
-            minimum.Margin = new Padding(0, 0, 8, 0);
-            var maximum = Field("Maximum", maxPending);
-            maximum.Margin = Padding.Empty;
-            pendingRange.Controls.Add(minimum, 0, 0);
-            pendingRange.Controls.Add(maximum, 1, 0);
-            var pendingFilter = Group("Pending revisions", pendingRange);
-            AddInfoHint(pendingFilter, "0 means no limit for that bound.");
-            filters.Controls.Add(pendingFilter);
-            var ageRange = DialogLayout.Column(DockStyle.Top);
-            ageRange.Controls.Add(Field("First pending edit", firstDays));
-            ageRange.Controls.Add(Field("Latest edit", latestDays));
-            var ages = Group("Max age in days", ageRange);
-            AddInfoHint(ages, "0 means no limit for that bound.");
-            reviewTypes = Group("Show in the feed", unreviewedPages, pendingDiffs);
-            filters.Controls.Add(reviewTypes);
+                maxDiff.Dock = DockStyle.None;
+                maxDiff.Anchor = AnchorStyles.Right;
+                maxDiff.Width = 72;
+                maxDiff.TextAlign = HorizontalAlignment.Right;
+            }
+            filters.Controls.Add(diffSize);
+            TableLayoutPanel Limits(string title, string first, TextBox low, string last, TextBox high)
+            {
+                var rows = DialogLayout.Column(DockStyle.Top);
+                foreach (var (caption, input) in new[] { (first, low), (last, high) })
+                {
+                    var line = Field(caption, input);
+                    line.Margin = new Padding(0, 1, 0, 2);
+                    rows.Controls.Add(line);
+                    AlignNumber(line, input);
+                }
+                var group = Group(title, rows);
+                AddInfoHint(group, "0 means no limit for that bound.");
+                return group;
+            }
+            filters.Controls.Add(Limits("Pending revisions", "Minimum", minPending, "Maximum", maxPending));
+            filters.Controls.Add(Limits("Max age in days", "First pending edit", firstDays, "Latest edit", latestDays));
             direction.SelectedIndexChanged += DirectionChanged;
             sortDirection = Field("Direction", direction);
             directionInfo = AddInfoHint(sortDirection, "Older starts with recent changes. Newer starts with old changes.");
             filters.Controls.Add(sortDirection);
-            filters.Controls.Add(ages);
+            foreach (TableLayoutPanel group in filters.Controls.OfType<TableLayoutPanel>())
+            {
+                group.Margin = new Padding(0, 0, 0, 8);
+                if (group.GetControlFromPosition(0, 0) is Label title)
+                    title.Font = new Font(Font, FontStyle.Bold);
+            }
 
             error.Margin = new Padding(0, 8, 0, 0);
             error.Visible = false;
@@ -517,6 +529,27 @@ namespace sweepnet
             row.Margin = new Padding(0, 0, 0, 4);
             group.Controls.Add(row, 0, 0);
             return info;
+        }
+
+        private static void AlignNumber(TableLayoutPanel line, TextBox input)
+        {
+            var caption = line.GetControlFromPosition(0, 0);
+            caption.Anchor = AnchorStyles.Left;
+            caption.Margin = Padding.Empty;
+            line.ColumnCount = 2;
+            line.ColumnStyles.Clear();
+            line.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            line.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+            line.SetCellPosition(input, new TableLayoutPanelCellPosition(1, 0));
+            input.TextAlign = HorizontalAlignment.Right;
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            var area = Screen.FromControl(this).WorkingArea;
+            Size = new Size(Math.Min(Width, area.Width - 16), Math.Min(Height, area.Height - 16));
+            CenterToParent();
         }
 
         private static TableLayoutPanel Field(string title, Control input, string hint = null)

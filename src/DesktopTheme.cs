@@ -10,7 +10,7 @@ namespace sweepnet
 {
     internal enum FeedIcon
     {
-        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, SortMenu, Age, Size, Participants, BrowserEdit, BrowserDiff,
+        Settings, Restart, Refresh, Play, Pause, Sidebar, PendingCount, PendingAge, LatestAge, SortMenu, Gear, Age, Size, Participants, BrowserEdit, BrowserDiff,
         Visited, Back, Check, Next, Undo, Cross, Minus, Heart, PageLookup
     }
 
@@ -269,6 +269,16 @@ namespace sweepnet
                 case FeedIcon.Sidebar:
                     graphics.DrawRectangle(pen, 2, 3, 12, 10);
                     graphics.DrawLine(pen, 9, 3, 9, 13);
+                    break;
+                case FeedIcon.Gear:
+                    graphics.TranslateTransform(8, 8);
+                    graphics.DrawEllipse(pen, -4.8f, -4.8f, 9.6f, 9.6f);
+                    graphics.DrawEllipse(pen, -1.8f, -1.8f, 3.6f, 3.6f);
+                    for (int tooth = 0; tooth < 8; tooth++)
+                    {
+                        graphics.DrawLine(pen, 0, -5, 0, -6.5f);
+                        graphics.RotateTransform(45);
+                    }
                     break;
                 case FeedIcon.SortMenu:
                     graphics.DrawLines(pen, [new PointF(4, 6), new(8, 10), new(12, 6)]);

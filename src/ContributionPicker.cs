@@ -47,7 +47,7 @@ namespace sweepnet
             input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             input.Margin = Padding.Empty;
             row.Controls.Add(input, 0, 0);
-            var save = new DialogButton { Text = "+", Size = new Size(28, 26), UseMnemonic = false, AccessibleName = "Remember this username".T() };
+            var save = new DialogPlusButton { Size = new Size(28, 26), UseMnemonic = false, AccessibleName = "Remember this username".T() };
             DesktopTheme.StyleButton(save);
             hints.SetToolTip(save, save.AccessibleName);
             save.Margin = new Padding(6, 0, 0, 0);

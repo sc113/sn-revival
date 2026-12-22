@@ -517,6 +517,20 @@ internal static class Program
             !limits.Includes("2026-05-06T00:00:00Z", "2026-05-07T23:59:59Z", cutoff) &&
             new EditAgeLimits().Includes(null, null, cutoff), "Age limits are independent, inclusive and optional.");
         TestPendingCounts();
+        foreach (var icon in Enum.GetValues<FeedIcon>())
+        {
+            using var sample = new Bitmap(40, 40);
+            using var graphics = Graphics.FromImage(sample);
+            DesktopTheme.DrawFeedIcon(graphics, new Rectangle(0, 0, 40, 40), icon, Color.Black);
+            var points = (from y in Enumerable.Range(0, 40)
+                          from x in Enumerable.Range(0, 40)
+                          where sample.GetPixel(x, y).A > 100
+                          select new Point(x, y)).ToArray();
+            Require(points.Length > 0, $"The {icon} glyph has visible pixels.");
+            int dx = points.Min(p => p.X) + points.Max(p => p.X) - 39;
+            int dy = points.Min(p => p.Y) + points.Max(p => p.Y) - 39;
+            Require(Math.Abs(dx) <= 3 && Math.Abs(dy) <= 3, $"Icon {icon}: offset {dx / 2.0}, {dy / 2.0}");
+        }
         TestBatchMarkup();
         TestContributionRankings();
         Console.WriteLine("Fixture passed: account/2FA, saved-session restoration, wiki links, bot login, retry after 429 and badtoken, review, unreview, edit conflict, undo, change tag rejection, revision history, comparison, preview and diff editing.");
@@ -1715,7 +1729,13 @@ internal static class Program
                         "General settings offer both language and project selection");
                     using var stream = new StreamConf(hasDisambiguation: true);
                     PrepareWindow(stream);
-                    CheckTabsAtBothSizes(stream, Field<TabControl>(stream, "modes"), 5);
+                    var modes = Field<TabControl>(stream, "modes");
+                    modes.SelectedIndex = (int)WorkMode.DatedArticles;
+                    stream.PerformLayout();
+                    var filterArea = (Panel)Field<TextBox>(stream, "maxDiff").Parent.Parent.Parent;
+                    Require(!filterArea.VerticalScroll.Visible || stream.Height >= Screen.FromControl(stream).WorkingArea.Height - 20,
+                        $"Default filter layout fits: {filterArea.Size}, content {filterArea.Controls[0].Size}, window {stream.Size}.");
+                    CheckTabsAtBothSizes(stream, modes, 5);
                     var sizeFilter = (TableLayoutPanel)Field<TextBox>(stream, "maxDiff").Parent;
                     var revisionsFilter = (TableLayoutPanel)Field<TextBox>(stream, "minPending").Parent.Parent.Parent;
                     CheckLimitHint(sizeFilter, "0 means no limit.");
@@ -1738,7 +1758,8 @@ internal static class Program
                         Require(filter.Controls.Count == 2 && info is DialogInfoButton && info.TabStop &&
                             Field<ToolTip>(stream, "sourceHints").GetToolTip(info) == text.T() &&
                             info.AccessibleDescription == text.T() && header.Right <= filter.ClientSize.Width &&
-                            filter.GetControlFromPosition(0, 1).Top >= header.Bottom,
+                            (filter.ColumnCount == 2 ? filter.GetControlFromPosition(1, 0).Left >= header.Right :
+                                filter.GetControlFromPosition(0, 1).Top >= header.Bottom),
                             "Each compact filter has an accessible, localized hint beside the heading and no extra text row.");
                     }
                     Field<TabControl>(stream, "modes").SelectedIndex = (int)WorkMode.DatedArticles;
