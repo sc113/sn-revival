@@ -395,6 +395,7 @@
   <phrase><orig>Open page</orig><new>Открыть</new></phrase>
   <phrase><orig>Enter a title from the current wiki</orig><new>Название в выбранной вики</new></phrase>
   <phrase><orig>This page has no pending edits.</orig><new>У этой страницы нет непроверенных правок.</new></phrase>
+  <phrase><orig>Pending since: {0}</orig><new>Ожидает проверки с {0}</new></phrase>
   <phrase><orig>Last edit: {0}</orig><new>Последняя правка: {0}</new></phrase>
   <phrase><orig>Edit ages</orig><new>Возраст правок</new></phrase>
   <phrase><orig>Age</orig><new>Возраст</new></phrase>

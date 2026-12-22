@@ -395,6 +395,7 @@
   <phrase><orig>Open page</orig><new>Відкрити</new></phrase>
   <phrase><orig>Enter a title from the current wiki</orig><new>Назва у вибраній вікі</new></phrase>
   <phrase><orig>This page has no pending edits.</orig><new>На цій сторінці немає неперевірених редагувань.</new></phrase>
+  <phrase><orig>Pending since: {0}</orig><new>Очікує на перевірку з {0}</new></phrase>
   <phrase><orig>Last edit: {0}</orig><new>Останнє редагування: {0}</new></phrase>
   <phrase><orig>Edit ages</orig><new>Давність редагувань</new></phrase>
   <phrase><orig>Age</orig><new>Давність</new></phrase>

@@ -353,6 +353,7 @@
   <phrase><orig>Open page</orig><new>Seite öffnen</new></phrase>
   <phrase><orig>Enter a title from the current wiki</orig><new>Gib einen Titel aus dem aktuellen Wiki ein</new></phrase>
   <phrase><orig>This page has no pending edits.</orig><new>Für diese Seite gibt es keine offenen Änderungen.</new></phrase>
+  <phrase><orig>Pending since: {0}</orig><new>Ungeprüft seit {0}</new></phrase>
   <phrase><orig>Last edit: {0}</orig><new>Letzte Bearbeitung: {0}</new></phrase>
   <phrase><orig>Edit ages</orig><new>Alter der Bearbeitungen</new></phrase>
   <phrase><orig>Age</orig><new>Alter</new></phrase>

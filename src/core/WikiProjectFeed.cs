@@ -60,6 +60,26 @@ namespace sweepnet
             } while (continuation != null);
         }
 
+        private readonly Queue<XElement> matchesInReserve = new();
+        private bool scanComplete;
+
+        internal (XElement[] Items, bool Finished) FillQueue(MediaWikiSite site, int slots, CancellationToken token,
+            Action<int> progress)
+        {
+            if (matchesInReserve.Count == 0 && !scanComplete)
+            {
+                var batch = Read(site, SubjectBatchSize, token, progress);
+                scanComplete = batch.Finished;
+                foreach (var item in batch.Items)
+                    matchesInReserve.Enqueue(item);
+            }
+            int count = Math.Min(matchesInReserve.Count, Math.Max(1, slots));
+            var items = new XElement[count];
+            for (int i = 0; i < count; i++)
+                items[i] = matchesInReserve.Dequeue();
+            return (items, scanComplete && matchesInReserve.Count == 0);
+        }
+
         internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token,
             Action<int> progress = null)
         {

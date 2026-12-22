@@ -781,6 +781,14 @@ internal static class Program
             (long)earliest.Items.First().Attribute("pageid") == 1,
             "The WikiProject source orders the available pages immediately, without waiting for category continuation.");
 
+        var buffered = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, direction: "older");
+        var firstSlot = buffered.FillQueue(site, 1, CancellationToken.None, null);
+        int examined = buffered.Examined;
+        var nextSlot = buffered.FillQueue(site, 1, CancellationToken.None, null);
+        Require(firstSlot.Items.Length == 1 && nextSlot.Items.Length == 1 && buffered.Examined == examined &&
+            (long)firstSlot.Items[0].Attribute("pageid") != (long)nextSlot.Items[0].Attribute("pageid"),
+            "A freed project slot uses a distinct buffered match without scanning another batch.");
+
         var bulkFixture = new BulkWikiProjectFixture();
         using var bulkSite = new MediaWikiSite("https://ru.wikipedia.org/w/api.php", bulkFixture);
         bulkSite.Discover();
@@ -3914,6 +3922,14 @@ internal static class Program
         list.UpdateItems(core, older);
         Require(sidebar.Rows.Select(row => row.Article).SequenceEqual([newest, current, older]),
             "Opening another project page preserves the chronological order.");
+        Require(sidebar.Rows[0].State.Timestamp == newest.PendingSince && sidebar.Rows[0].Age.Length > 0,
+            "The visible age uses the chronological project sort key.");
+        older.reviewed = true;
+        list.UpdateItems(core, newest);
+        Require(sidebar.Rows.Count == 2 && core.GetFeedOverview().Reviewed == 1,
+            "Completed project pages leave the queue but remain counted.");
+        list.UpdateItems(core, older);
+        Require(sidebar.DisplayedArticle == older && sidebar.Rows.Count == 3, "History can reopen a reviewed project page.");
     }
 
     private static async Task CheckManualPageAsync(MainForm form)

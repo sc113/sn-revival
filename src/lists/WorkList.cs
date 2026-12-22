@@ -201,7 +201,9 @@ namespace sweepnet
             if (hoveredRow is not { } item)
                 return "";
             string hint = item.Article.title + Environment.NewLine + Status(item.State, item.Article == DisplayedArticle).Description.T();
-            if (item.LastEdit is { } lastEdit)
+            if (item.State.PendingAge && item.LastEdit is { } pending)
+                hint += Environment.NewLine + string.Format("Pending since: {0}".T(), pending.ToLocalTime().ToString("g"));
+            else if (item.LastEdit is { } lastEdit)
                 hint += Environment.NewLine + string.Format("Last edit: {0}".T(), lastEdit.ToLocalTime().ToString("g"));
             if (item.State.SizeChange != null)
                 hint += Environment.NewLine + "Latest edit size change".T() + " " + item.SizeLabel;
@@ -355,11 +357,11 @@ namespace sweepnet
     }
 
     internal readonly record struct FeedState(bool Reviewed, bool Reverted, bool Visited, bool Loaded,
-        bool HasReviewedVersion, string Timestamp, int? SizeChange)
+        bool HasReviewedVersion, string Timestamp, int? SizeChange, bool PendingAge = false)
     {
-        internal FeedState(Element article)
+        internal FeedState(Element article, bool pendingAge = false)
             : this(article.reviewed, article.rejected, article.showed, article.loaded, article.stable_id != -1,
-                article.LatestEditTimestamp, article.LatestEditSizeChange)
+                pendingAge ? article.PendingSince : article.LatestEditTimestamp, article.LatestEditSizeChange, pendingAge)
         {
         }
 
@@ -433,7 +435,9 @@ namespace sweepnet
             if (control.IsRowPressed)
                 return;
 
-            var candidates = core.GetFeedArticles().ToDictionary(article => article, article => new FeedState(article));
+            var candidates = core.GetFeedArticles()
+                .Where(article => !core.IsProjectFeed || article == current || (!article.reviewed && !article.rejected))
+                .ToDictionary(article => article, article => new FeedState(article, core.ChronologicalProjectFeed));
 
             var oldRows = control.Rows;
             int oldTop = control.TopIndex;

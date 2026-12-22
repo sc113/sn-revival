@@ -45,6 +45,7 @@ namespace sweepnet
         private volatile bool feedPausedByError;
         private volatile FeedScanProgress feedScan;
         internal FeedScanProgress FeedScan => feedScan;
+        internal bool IsProjectFeed => wikiProjectFeed != null;
         internal bool ChronologicalProjectFeed => wikiProjectFeed?.Chronological == true;
 
         internal int CompareProjectArticles(Element left, Element right)
@@ -348,12 +349,14 @@ namespace sweepnet
                 StreamConfig.GetSubmode_1() != StreamConfig.PendingWikiProject)
                 return;
 
+            if (ProjectSlots() > 0)
+                Update(backgr: true);
+        }
+
+        private int ProjectSlots()
+        {
             lock (list.list)
-            {
-                if (list.list.Count(item => !item.delete_me && !item.skip_me) >= count_p)
-                    return;
-            }
-            Update(backgr: true);
+                return count_p - list.list.Count(item => !item.delete_me && !item.skip_me && !item.reviewed && !item.rejected);
         }
 
         public bool Update(bool backgr = false, bool fin = false, bool thr = true)
@@ -397,7 +400,7 @@ namespace sweepnet
                         UpdateFeed(token =>
                         {
                             ReportScan(FeedScanStage.Requesting, project.Examined, token, project.Total);
-                            var batch = project.Read(mysite, WikiProjectFeed.SubjectBatchSize, token,
+                            var batch = project.FillQueue(mysite, ProjectSlots(), token,
                                 examined => ReportScan(FeedScanStage.Requesting, examined, token, project.Total));
                             ReportScan(batch.Finished ? FeedScanStage.Exhausted :
                                 batch.Items.Length > 0 ? FeedScanStage.Found : FeedScanStage.Requesting,
