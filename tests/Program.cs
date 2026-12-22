@@ -728,8 +728,11 @@ internal static class Program
         Require(WikiProjectFeed.LoadNames(site, CancellationToken.None).SequenceEqual(["Пример"]),
             "The project selector lists banner templates with a matching article category.");
         var feed = new WikiProjectFeed("Пример", "0|6|10|14", "all", 0, includeOtherNamespaces: true);
-        var first = feed.Read(site, 30, CancellationToken.None);
+        var progress = new List<int>();
+        var first = feed.Read(site, 30, CancellationToken.None, progress.Add);
         var second = feed.Read(site, 30, CancellationToken.None);
+        Require(progress.SequenceEqual([7]) && feed.Examined == 8,
+            "WikiProject search counts scanned category members across continuations.");
         Require(!first.Finished && second.Finished && second.Items.Length == 0 &&
             first.Items.Select(page => (string)page.Attribute("title"))
                 .SequenceEqual(["Статья", "Файл:Изображение.jpg", "Шаблон:Пример", "Категория:Пример", "Портал:Пример"]),

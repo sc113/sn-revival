@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -146,7 +147,11 @@ namespace sweepnet
             }
 
             String allowed_ns = StreamConfig.GetNamespaces();
-            if (!allowed_ns.Contains("|" + ns + "|") && !allowed_ns.StartsWith(ns + "|") && !allowed_ns.EndsWith("|" + ns) && !allowed_ns.Equals(page.ns)) { delete_me = true; skip_me = true; return; }
+            bool otherProjectNamespace = StreamConfig.GetWMode() == WorkMode.DatedArticles &&
+                StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject &&
+                StreamConfig.GetOptionInt("wiki_project_other_ns") == 1 &&
+                ns >= 0 && ns % 2 == 0 && ns is not (0 or 6 or 10 or 14);
+            if (!otherProjectNamespace && !allowed_ns.Split('|').Contains(page.ns)) { delete_me = true; skip_me = true; return; }
             if (Math.Abs(diff_size) > StreamConfig.GetParamMax()) { delete_me = true; skip_me = true; return; }
             if (reviewed) { delete_me = true; skip_me = true; return; }
 

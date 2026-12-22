@@ -305,6 +305,14 @@ namespace sweepnet
             return Update();
         }
 
+        internal void RefillProjectFeed()
+        {
+            if (mysite.IsRussianWikipedia && StreamConfig.GetWMode() == WorkMode.DatedArticles &&
+                StreamConfig.GetSubmode_1() == StreamConfig.PendingWikiProject &&
+                !feedFinished && !updating && list.Count < count_p)
+                Update(backgr: true);
+        }
+
         public bool Update(bool backgr = false, bool fin = false, bool thr = true)
         {
             if (updating || feedPausedByError || feedScan is { Stage: FeedScanStage.Paused })
@@ -335,7 +343,16 @@ namespace sweepnet
                         var project = wikiProjectFeed ??= new WikiProjectFeed(StreamConfig.GetOption("wiki_project"),
                             StreamConfig.GetNamespaces(), redir, StreamConfig.GetOptionInt("max_diff"),
                             StreamConfig.GetOptionInt("wiki_project_other_ns") == 1, direction);
-                        UpdateFeed(token => project.Read(mysite, count_p, token), backgr, fin, thr);
+                        UpdateFeed(token =>
+                        {
+                            ReportProjectScan(FeedScanStage.Requesting, project.Examined, token);
+                            var batch = project.Read(mysite, count_p, token,
+                                examined => ReportProjectScan(FeedScanStage.Requesting, examined, token));
+                            ReportProjectScan(batch.Finished ? FeedScanStage.Exhausted :
+                                batch.Items.Length > 0 ? FeedScanStage.Found : FeedScanStage.Requesting,
+                                project.Examined, token);
+                            return batch;
+                        }, backgr, fin, thr);
                         return true;
                     }
                     bool onlyMarkup = StreamConfig.GetSubmode_1() == StreamConfig.PendingMarkupAddition;
@@ -357,6 +374,15 @@ namespace sweepnet
                     return true;
                 default:
                     return false;
+            }
+        }
+
+        private void ReportProjectScan(FeedScanStage stage, int examined, CancellationToken token)
+        {
+            lock (list.list)
+            {
+                token.ThrowIfCancellationRequested();
+                feedScan = new FeedScanProgress(stage, examined);
             }
         }
 

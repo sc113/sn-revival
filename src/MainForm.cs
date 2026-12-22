@@ -999,6 +999,8 @@ namespace sweepnet
                 statusExpires = 0;
             }
             DoUpdateTraffic();
+            if (running && !feedFailed)
+                aw.RefillProjectFeed();
             if (shownFeedScan != aw.FeedScan)
                 UpdateFeedStatus();
             String ev = aw.GetEvent();

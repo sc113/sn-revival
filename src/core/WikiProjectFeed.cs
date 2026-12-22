@@ -19,6 +19,7 @@ namespace sweepnet
         private readonly HashSet<long> seen = new();
         private readonly PendingFeedOrder order = new(direction);
         private string next;
+        internal int Examined { get; private set; }
 
         internal static string[] LoadNames(MediaWikiSite site, CancellationToken token)
         {
@@ -51,8 +52,14 @@ namespace sweepnet
             } while (continuation != null);
         }
 
-        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token) =>
-            order.Read(limit, token, batchSize => ReadBatch(site, batchSize, token));
+        internal (XElement[] Items, bool Finished) Read(MediaWikiSite site, int limit, CancellationToken token,
+            Action<int> progress = null) =>
+            order.Read(limit, token, batchSize =>
+            {
+                var result = ReadBatch(site, batchSize, token);
+                progress?.Invoke(Examined);
+                return result;
+            });
 
         private (XElement[] Items, bool Finished) ReadBatch(MediaWikiSite site, int limit, CancellationToken token)
         {
@@ -78,6 +85,7 @@ namespace sweepnet
             XElement[] results = FormatPendingPages(site, matches, maxDiff, token);
             token.ThrowIfCancellationRequested();
             seen.UnionWith(ids);
+            Examined += response.Descendants("page").Count();
             string continuation = MediaWikiSite.ContinueWith(response);
             bool finished = continuation == null || continuation == next;
             next = continuation;
