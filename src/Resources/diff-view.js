@@ -38,6 +38,11 @@
         .sweep-comments { margin-top: 12px; padding-top: 5px; border-top: 1px solid #cfdef1; }
         .sweep-comments ul { list-style: none; padding: 0; margin: 3px 0 0; max-height: 9em;
             overflow: auto; overflow-wrap: anywhere; }
+        .sweep-comments-grip { cursor: ns-resize; touch-action: none; user-select: none;
+            width: 60px; height: 10px; margin: 3px auto -7px; }
+        .sweep-comments-grip::before { content: ""; display: block; position: relative; top: 4px;
+            width: 30px; height: 2px; border-radius: 2px; margin: auto; background: currentColor; opacity: .28; }
+        .sweep-comments-grip:hover::before, .sweep-comments-grip:active::before { opacity: .85; }
         .sweep-comment:has(.sweep-comment-time) { display: grid;
             grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: .75em; }
         .sweep-comment-time { color: #4c5c6f; font-size: .8em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -250,6 +255,30 @@
     });
     const post = message => window.chrome.webview.postMessage(message);
     document.addEventListener('pointerdown', () => post({ type: 'pointer' }), true);
+    const comments = document.querySelector('.sweep-comments > ul');
+    if (comments) {
+        const grip = document.createElement('div');
+        grip.className = 'sweep-comments-grip';
+        comments.after(grip);
+        let drag;
+        const refresh = () => {
+            if (!drag) grip.hidden = !comments.style.maxHeight && comments.scrollHeight <= comments.clientHeight;
+        };
+        new ResizeObserver(refresh).observe(comments);
+        refresh();
+        grip.onpointerdown = event => {
+            if (event.button !== 0) return;
+            grip.setPointerCapture(event.pointerId);
+            drag = { y: event.clientY, height: comments.clientHeight };
+        };
+        grip.onpointermove = event => {
+            if (!drag) return;
+            const height = Math.max(48, Math.min(comments.scrollHeight, drag.height + event.clientY - drag.y));
+            comments.style.maxHeight = height + 'px';
+        };
+        grip.onlostpointercapture = () => { drag = null; refresh(); };
+        grip.ondblclick = () => { comments.style.removeProperty('max-height'); refresh(); };
+    }
     const authors = () => document.getElementById('authors');
     let editOptions = null;
     const edits = new Map();

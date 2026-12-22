@@ -2131,7 +2131,8 @@ internal static class Program
                 Require(reviewPosition == review.Bounds.Location, "Editor details never move the actions");
                 int summaryGap = surface.PointToScreen(Point.Empty).Y - toolbar.PointToScreen(new Point(0, toolbar.Height - 2)).Y +
                     surface.LogicalToDeviceUnits(2);
-                Require(summaryGap >= 3 && summaryGap <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
+                int gripHeight = toolbar.Parent.Parent.Controls["actionGrip"].Height;
+                Require(summaryGap - gripHeight >= 3 && summaryGap - gripHeight <= 7, $"The title card has a small gap below review actions ({summaryGap}px).");
                 await CheckThemeAsync(form, sidebar, viewer, evaluate);
                 await CheckDiffViewButtonsAsync(form, viewer, evaluate);
                 await CheckMainDraftNavigationAsync(form, surface, viewer, evaluate);
@@ -2881,6 +2882,19 @@ internal static class Program
             heart.Bounds.Left - reject.Bounds.Right >= toolbar.LogicalToDeviceUnits(12) &&
             Math.Abs(heart.Bounds.Top + heart.Bounds.Bottom - reject.Bounds.Top - reject.Bounds.Bottom) <= 2,
             $"Thanks is the size of a display button and spaced from reject on the same centerline: {heart.Bounds}, {reject.Bounds}.");
+        Control grip = toolbar.Parent.Parent.Controls["actionGrip"];
+        void Drag(string method, int y, int clicks = 1) =>
+            typeof(Control).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(grip, [new MouseEventArgs(MouseButtons.Left, clicks, 5, y, 0)]);
+        Size normal = reject.Size;
+        Drag("OnMouseDown", 2);
+        Drag("OnMouseMove", 16);
+        Drag("OnMouseUp", 2);
+        Require(reject.Height > normal.Height && heart.Height > toolbar.LogicalToDeviceUnits(30) &&
+            Math.Abs(reject.Width - reject.Height * 43.0 / 38) < 2, "Dragging scales the action buttons proportionally.");
+        RequireSeparateActionRows(form, toolbar);
+        Drag("OnMouseDown", 2, 2);
+        Require(reject.Size == normal, "Double-click restores the default action size.");
         Require(toolbar.Items.Count == 6 && heart.Owner == toolbar && heart.Margin.Left > toolbar.Items[4].Margin.Left &&
             comparison.Owner != toolbar &&
             comparison.Available && comparison.Visible, "Only the review group is centered, with the diff control separate");
@@ -3174,7 +3188,8 @@ internal static class Program
         if (SystemInformation.HighContrast)
             return;
         Require(form.BackColor == toolbar.BackColor && form.MainMenuStrip.BackColor == toolbar.BackColor &&
-            Field<Panel>(form, "main_panel").BackColor == toolbar.BackColor,
+            Field<Panel>(form, "main_panel").BackColor == toolbar.BackColor &&
+            Field<ToolStrip>(form, "diffViewButtons").Parent.Controls["actionGrip"].BackColor == toolbar.BackColor,
             "The window edges match the menu and toolbar in both themes.");
         Require(theme.Size == toolbar.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize) && sidebar.Size == theme.Size &&
             Math.Abs((theme.Bounds.Top + theme.Bounds.Bottom) - (sidebar.Bounds.Top + sidebar.Bounds.Bottom)) <= 2,
@@ -4009,6 +4024,7 @@ internal static class Program
                     <style>.mw-parser-output .ambox-delete { background: #f6f7f8; }</style>
                     <div class="ambox ambox-delete" id="notice"><a href="#toc">Deletion notice</a></div>
                     <div id="toc" class="toc"><div class="toctitle"><h2>Contents</h2></div></div>
+                    <details class="sweep-comments" open><summary>Notes</summary><ul><li style="height:500px">Long list</li></ul></details>
                     <h2 id="section">Section</h2>
                     <a id="internal" href="/wiki/Blue_Moon">Moon</a>
                     <a id="outside" href="https://example.org/">Outside</a>
@@ -4029,6 +4045,16 @@ internal static class Program
             Require(surface.FindInPreview(), "Ctrl+F is available on a preview.");
             const string check = """
                 (() => {
+                    const list = document.querySelector('.sweep-comments ul');
+                    const grip = document.querySelector('.sweep-comments-grip');
+                    const before = list.clientHeight;
+                    grip.setPointerCapture = () => {};
+                    grip.onpointerdown({ button: 0, clientY: 10 });
+                    grip.onpointermove({ clientY: 60 });
+                    grip.onlostpointercapture();
+                    if (list.clientHeight !== before + 50) return 'comment drag failed';
+                    grip.ondblclick();
+                    if (list.clientHeight !== before) return 'comment reset failed';
                     const input = document.querySelector('input[type=search]');
                     input.value = 'Contents';
                     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

@@ -392,6 +392,7 @@ namespace sweepnet
                 feedCard.BackColor = control_box.BackColor = DesktopTheme.FeedControls;
                 pages_tool_panel.Parent.BackColor = DesktopTheme.Surface;
                 diffViewButtons.Parent.BackColor = DesktopTheme.Surface;
+                diffViewButtons.Parent.Controls["actionGrip"].BackColor = DesktopTheme.Surface;
                 panel5.BackColor = DesktopTheme.Surface;
             }
             diff_browser.ApplyTheme();
@@ -655,12 +656,12 @@ namespace sweepnet
                 arranging = true;
                 try
                 {
-                    int height = host.LogicalToDeviceUnits(rowHeight);
+                    int height = fit == null ? host.LogicalToDeviceUnits(rowHeight) : host.Height;
                     fit?.Invoke(host.ClientSize.Width);
                     int preferredWidth = strip.Padding.Horizontal + 4 +
                         strip.Items.Cast<ToolStripItem>().Where(item => item.Available).Sum(CommandWidth);
                     int width = Math.Min(host.ClientSize.Width, preferredWidth);
-                    if (host.MinimumSize.Height != height)
+                    if (fit == null && host.MinimumSize.Height != height)
                         host.MinimumSize = new Size(0, height);
                     if (host.Height != height)
                         host.Height = height;
@@ -679,21 +680,26 @@ namespace sweepnet
             return host;
         }
 
+        private const int DefaultActionHeight = 38;
+        private int actionHeight = DefaultActionHeight;
+
         private void FitReviewActions(int width)
         {
             var buttons = pages_tool_panel.Items.OfType<ToolStripButton>().ToArray();
-            Size ideal = pages_tool_panel.LogicalToDeviceUnits(new Size(43, 38));
-            Size compact = pages_tool_panel.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
+            double scale = actionHeight / (double)DefaultActionHeight;
             thankButton.Margin = new Padding(pages_tool_panel.LogicalToDeviceUnits(15), thankButton.Margin.Top,
                 thankButton.Margin.Right, thankButton.Margin.Bottom);
             int overhead = pages_tool_panel.Padding.Horizontal + 4 + buttons.Sum(button => button.Margin.Horizontal);
             int space = width - overhead;
             if (space <= 0)
                 return;
-            int thankWidth = Math.Clamp(space / buttons.Length, 1, compact.Width);
-            int buttonWidth = Math.Clamp((space - thankWidth) / (buttons.Length - 1), 1, ideal.Width);
+            int baseHeight = pages_tool_panel.LogicalToDeviceUnits(DefaultActionHeight);
+            int height = Math.Max(1, Math.Min((int)Math.Round(baseHeight * scale),
+                (int)(space * (double)DefaultActionHeight / (43 * (buttons.Length - 1) + 30))));
+            int side = (int)Math.Round(height * 30.0 / DefaultActionHeight);
+            int buttonWidth = Math.Min((space - side) / (buttons.Length - 1), (int)Math.Round(height * 43.0 / DefaultActionHeight));
             foreach (var button in buttons)
-                button.Size = button == thankButton ? new Size(thankWidth, compact.Height) : new Size(buttonWidth, ideal.Height);
+                button.Size = button == thankButton ? new Size(side, side) : new Size(buttonWidth, height);
         }
 
         private void ConfigureActionRow()
@@ -702,6 +708,40 @@ namespace sweepnet
             var row = new Panel { Dock = DockStyle.Top, Height = rowHeight };
             Panel actions = CenteredStrip(pages_tool_panel, FitReviewActions, rowHeight);
             actions.Dock = DockStyle.None;
+            var grip = new Panel { Name = "actionGrip", Cursor = Cursors.SizeNS, AccessibleName = "Resize action buttons".T() };
+            grip.Paint += (_, e) =>
+            {
+                int y = grip.Height / 2;
+                using var pen = new Pen(grip.Capture || grip.ClientRectangle.Contains(grip.PointToClient(Cursor.Position))
+                    ? DesktopTheme.Accent : DesktopTheme.Border, grip.LogicalToDeviceUnits(2));
+                e.Graphics.DrawLine(pen, grip.Width / 4, y, grip.Width * 3 / 4, y);
+            };
+            grip.MouseEnter += (_, _) => grip.Invalidate();
+            grip.MouseLeave += (_, _) => grip.Invalidate();
+            bool arranging = false;
+            int origin = 0, initial = 0;
+            grip.MouseDown += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (e.Clicks == 2)
+                {
+                    actionHeight = DefaultActionHeight;
+                    Arrange();
+                    return;
+                }
+                origin = grip.PointToScreen(e.Location).Y;
+                initial = actionHeight;
+                grip.Capture = true;
+            };
+            grip.MouseMove += (_, e) =>
+            {
+                if (!grip.Capture || e.Button != MouseButtons.Left) return;
+                int delta = grip.PointToScreen(e.Location).Y - origin;
+                actionHeight = Math.Clamp(initial + (int)Math.Round(delta * 96.0 / grip.DeviceDpi), 30, 60);
+                Arrange();
+            };
+            grip.MouseUp += (_, _) => grip.Capture = false;
+            row.Controls.Add(grip);
             row.Controls.Add(actions);
             row.Controls.Add(diffViewButtons);
             // The centered actions host also spans the empty space beside its buttons.
@@ -710,7 +750,6 @@ namespace sweepnet
             row.SendToBack();
             viewTools.SendToBack();
 
-            bool arranging = false;
             void Arrange()
             {
                 if (arranging || row.ClientSize.Width == 0)
@@ -718,20 +757,23 @@ namespace sweepnet
                 arranging = true;
                 try
                 {
-                    int height = row.LogicalToDeviceUnits(rowHeight);
+                    int height = row.LogicalToDeviceUnits(actionHeight + 5);
+                    int gripHeight = row.LogicalToDeviceUnits(8);
                     int left = -row.Left;
                     for (Control pane = panel5; pane != main_panel; pane = pane.Parent)
                         left += pane.Left;
 
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
+                    int gripWidth = row.LogicalToDeviceUnits(60);
+                    grip.Bounds = new Rectangle(left + (actions.Width - gripWidth) / 2, height, gripWidth, gripHeight);
                     foreach (var button in diffViewButtons.Items.OfType<ToolStripButton>())
                         button.Size = row.LogicalToDeviceUnits(DesktopTheme.DisplayButtonSize);
                     int modeWidth = diffViewButtons.Padding.Horizontal + 3 +
                         diffViewButtons.Items.Cast<ToolStripItem>().Sum(CommandWidth);
                     int available = actions.Left + pages_tool_panel.Left - row.LogicalToDeviceUnits(8);
                     bool secondRow = diffViewButtons.Visible && available < modeWidth;
-                    diffViewButtons.Bounds = new Rectangle(0, secondRow ? height : 0, modeWidth, height);
-                    row.Height = secondRow ? height + row.LogicalToDeviceUnits(37) : height;
+                    diffViewButtons.Bounds = new Rectangle(0, secondRow ? height + gripHeight : 0, modeWidth, secondRow ? row.LogicalToDeviceUnits(37) : height);
+                    row.Height = height + gripHeight + (secondRow ? diffViewButtons.Height : 0);
                 }
                 finally { arranging = false; }
             }
