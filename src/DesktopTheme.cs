@@ -237,7 +237,9 @@ namespace sweepnet
             graphics.TranslateTransform(bounds.Left + (bounds.Width - size) / 2, bounds.Top + (bounds.Height - size) / 2);
             graphics.ScaleTransform(size / 16, size / 16);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(color, 1.25f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            float stroke = icon is FeedIcon.PendingCount or FeedIcon.PendingAge or FeedIcon.LatestAge or FeedIcon.Size
+                ? 1.05f : 1.25f;
+            using var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             using var brush = new SolidBrush(color);
             switch (icon)
             {

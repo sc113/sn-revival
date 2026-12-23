@@ -3060,6 +3060,13 @@ internal static class Program
         void Drag(string method, int y, int clicks = 1) =>
             typeof(Control).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(grip, [new MouseEventArgs(MouseButtons.Left, clicks, 5, y, 0)]);
+        void CheckActionSizes()
+        {
+            var items = toolbar.Items.OfType<ToolStripButton>().ToArray();
+            Require(items.Take(5).All(item => item.Size == reject.Size && item.Bounds.Top == reject.Bounds.Top) &&
+                items.Zip(items.Skip(1)).All(pair => pair.First.Bounds.Right < pair.Second.Bounds.Left),
+                "Actions stay aligned and separated: " + string.Join(", ", items.Select(item => item.Bounds)));
+        }
         Size normal = reject.Size;
         Drag("OnMouseDown", 2);
         Drag("OnMouseMove", 16);
@@ -3071,12 +3078,18 @@ internal static class Program
         Drag("OnMouseMove", 120);
         Drag("OnMouseUp", 2);
         Require(Field<int>(form, "actionHeight") == 96, "The action grip supports larger buttons.");
+        CheckActionSizes();
+        Drag("OnMouseDown", 2);
+        Drag("OnMouseMove", -120);
+        Drag("OnMouseUp", 2);
+        CheckActionSizes();
         Drag("OnMouseDown", 2);
         Drag("OnMouseUp", 2);
         grip.Capture = true;
         Drag("OnMouseDown", 2, 2);
         Drag("OnMouseMove", 3);
         Drag("OnMouseUp", 3);
+        CheckActionSizes();
         Require(reject.Size == normal, "Double-click restores the default action size.");
         Require(toolbar.Items.Count == 6 && heart.Owner == toolbar && heart.Margin.Left > toolbar.Items[4].Margin.Left &&
             comparison.Owner != toolbar &&

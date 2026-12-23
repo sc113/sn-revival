@@ -701,6 +701,7 @@ namespace sweepnet
                 try
                 {
                     int height = fit == null ? host.LogicalToDeviceUnits(rowHeight) : host.Height;
+                    strip.SuspendLayout();
                     fit?.Invoke(host.ClientSize.Width);
                     int preferredWidth = strip.Padding.Horizontal + 4 +
                         strip.Items.Cast<ToolStripItem>().Where(item => item.Available).Sum(CommandWidth);
@@ -713,13 +714,17 @@ namespace sweepnet
                 }
                 finally
                 {
-                    arranging = false;
+                    try { strip.ResumeLayout(true); }
+                    finally { arranging = false; }
                 }
             }
 
             host.SizeChanged += (_, _) => Arrange();
             host.DpiChangedAfterParent += (_, _) => Arrange();
-            strip.LayoutCompleted += (_, _) => Arrange();
+            if (fit == null)
+                strip.LayoutCompleted += (_, _) => Arrange();
+            else
+                host.Layout += (_, _) => Arrange();
             Arrange();
             return host;
         }
@@ -813,7 +818,7 @@ namespace sweepnet
                     height = Math.Max(height, headerHeight - gripHeight);
                     // A tall feed header can keep the host size fixed during a short drag.
                     if (actions.Height == height && actions.Width == panel5.ClientSize.Width)
-                        FitReviewActions(actions.Width);
+                        actions.PerformLayout();
                     actions.Bounds = new Rectangle(left, 0, panel5.ClientSize.Width, height);
                     int gripWidth = row.LogicalToDeviceUnits(60);
                     int center = left + diff_browser.Left + diff_browser.ClientSize.Width / 2;
