@@ -1014,6 +1014,17 @@ internal static class Program
 
     private static void CheckReportedTechnicalEdits(MediaWikiSite site)
     {
+        var onceCaldas = new XElement("p", new XAttribute("stable_revid", 155307551), new XAttribute("revid", 156809653));
+        var rules = new TechnicalEditOptions(TechnicalChange.All, 2, 1, 2, 5, 5);
+        Require(MarkupAddition.FindPendingChanges(site, [onceCaldas], CancellationToken.None, rules).Length == 0,
+            "Once Caldas contains multiple pending revisions and exceeds the one-edit limit.");
+        string original = site.GetText(155307551);
+        string intermediate = site.GetText(156809632);
+        string latest = site.GetText(156809653);
+        Require(!MarkupAddition.IsOnlyChange(site, original, intermediate, rules) &&
+            !MarkupAddition.IsOnlyChange(site, intermediate, latest, rules) &&
+            !MarkupAddition.IsOnlyChange(site, original, latest, rules),
+            "Once Caldas contains prose in both edits, even when the revision count is ignored.");
         var cases = new[] { (Page: 1169670, Stable: 64973321L, First: 65052955L, Current: 156306308L),
             (Page: 5129503, Stable: 65149515L, First: 65328969L, Current: 154212843L) };
         foreach (var item in cases)
@@ -1027,7 +1038,7 @@ internal static class Program
                     TechnicalEditOptions.Default with { MaxEdits = 50 }),
                 "The reported combined diff contains substantive changes and must be excluded.");
         }
-        Console.WriteLine("Technical filter passed on public revisions of Черкесогаи and Samsung Gear Live.");
+        Console.WriteLine("Technical filter passed on public revisions of Онсе Кальдас, Черкесогаи and Samsung Gear Live.");
     }
 
     private static void TestPendingRevisionRange(MediaWikiSite site)
@@ -1799,6 +1810,7 @@ internal static class Program
                     var sizeFilter = (TableLayoutPanel)Field<TextBox>(stream, "maxDiff").Parent;
                     var revisionsFilter = (TableLayoutPanel)Field<TextBox>(stream, "minPending").Parent.Parent.Parent;
                     CheckLimitHint(sizeFilter, "0 means no limit.");
+                    Require(sizeFilter.ColumnCount == 2, "Diff size and its label share a row.");
                     CheckLimitHint(revisionsFilter, "0 means no limit for that bound.");
                     var pendingChoices = Field<Dictionary<int, RadioButton>>(stream, "pendingChoices");
                     Require(pendingChoices.Count == 10 && pendingChoices.Values.Select(button => button.Parent).Distinct().Count() == 3,

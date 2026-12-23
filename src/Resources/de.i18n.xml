@@ -282,7 +282,7 @@
   <phrase><orig>Templates</orig><new>Vorlagen</new></phrase>
   <phrase><orig>Categories</orig><new>Kategorien</new></phrase>
   <phrase><orig>Regular pages</orig><new>Normale Seiten</new></phrase>
-  <phrase><orig>Maximum diff size (bytes)</orig><new>Maximale Größe der Änderung (Bytes)</new></phrase>
+  <phrase><orig>Maximum diff size (bytes)</orig><new>Diff-Größe (Bytes)</new></phrase>
   <phrase><orig>Pending revisions</orig><new>Ungesichtete Versionen</new></phrase>
   <phrase><orig>Minimum</orig><new>Minimum</new></phrase>
   <phrase><orig>Maximum</orig><new>Maximum</new></phrase>

@@ -179,7 +179,11 @@ namespace sweepnet
             {
                 using var settings = new TechnicalEditSettingsForm(technicalRules);
                 if (settings.ShowDialog(this) == DialogResult.OK)
+                {
                     technicalRules = settings.Options;
+                    SelectPendingSource(StreamConfig.PendingMarkupAddition);
+                    UpdateFields();
+                }
             };
             changeButtons.Controls.Add(technicalSettings, 1, 0);
             pendingBody.Controls.Add(change);
@@ -276,15 +280,7 @@ namespace sweepnet
             maxDiff.PlaceholderText = "0";
             var diffSize = Field("Maximum diff size (bytes)", maxDiff);
             AddInfoHint(diffSize, "0 means no limit.");
-            if (diffSize.GetControlFromPosition(0, 0).PreferredSize.Width <= 186)
-                AlignNumber(diffSize, maxDiff);
-            else
-            {
-                maxDiff.Dock = DockStyle.None;
-                maxDiff.Anchor = AnchorStyles.Right;
-                maxDiff.Width = 72;
-                maxDiff.TextAlign = HorizontalAlignment.Right;
-            }
+            AlignNumber(diffSize, maxDiff);
             filters.Controls.Add(diffSize);
             TableLayoutPanel Limits(string title, string first, TextBox low, string last, TextBox high)
             {
