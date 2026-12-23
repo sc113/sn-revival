@@ -1067,7 +1067,8 @@ namespace sweepnet
                 splitContainer2.SplitterDistance = distance;
         }
 
-        private bool NeedsFeedMetadata => feedCountVisibility.Checked || feedPendingVisibility.Checked ||
+        private bool NeedsFeedMetadata => StreamConfig.PendingRevisions != default || StreamConfig.EditAges != default ||
+            feedCountVisibility.Checked || feedPendingVisibility.Checked ||
             feedAgeVisibility.Checked || wl.Sort is not (FeedSort.Stream or FeedSort.Title);
 
         private CheckBox CreateFeedOption(FeedIcon icon, string option)
@@ -2027,13 +2028,29 @@ namespace sweepnet
 
         public void DoListTick()
         {
-            if (!list_visible)
+            if (running && !closing)
             {
-                return;
+                var range = StreamConfig.PendingRevisions;
+                var ages = StreamConfig.EditAges;
+                bool filtering = range != default || ages != default;
+                if (filtering)
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    foreach (var article in aw.GetFeedArticles())
+                    {
+                        if (article == current_revision)
+                            continue;
+                        article.ApplyFeedFilters(range, ages, now);
+                        if (article.delete_me)
+                            aw.dc.Skip(article);
+                    }
+                }
+                if (filtering || (list_visible && NeedsFeedMetadata))
+                    aw.UpdatePendingCounts();
             }
+            if (!list_visible)
+                return;
             wl.UpdateItems(aw, current_revision);
-            if (running && !closing && NeedsFeedMetadata)
-                aw.UpdatePendingCounts();
             UpdateFeedStatus();
         }
 

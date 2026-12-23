@@ -1047,6 +1047,23 @@ internal static class Program
         StreamConfig.PendingRevisions = new(2, 4);
         try
         {
+            var now = DateTimeOffset.UtcNow;
+            foreach (int count in new[] { 1, 2, 19, 167 })
+            {
+                var item = new Element { Pending = new PendingDetails(count, null) };
+                item.ApplyFeedFilters(new(1, 1), default, now);
+                Require(item.delete_me == (count != 1) && item.skip_me == item.delete_me,
+                    $"Filter {count} pending revisions before loading the diff.");
+            }
+            var candidate = new Element();
+            candidate.ApplyFeedFilters(new(1, 1), new(1, 1), now);
+            Require(!candidate.delete_me, "Wait for missing feed metadata.");
+            candidate.PendingTail = new PendingTail(1, 3);
+            candidate.ApplyFeedFilters(new(1, 1), default, now);
+            Require(candidate.delete_me, "Reject a long pending history without counting it in full.");
+            var old = new Element { PendingSince = now.AddDays(-3).ToString("O") };
+            old.ApplyFeedFilters(default, new(1, 0), now);
+            Require(old.delete_me, "Filter the known first pending date independently.");
             foreach (int pending in new[] { 1, 2, 4, 5 })
             {
                 var article = new Element

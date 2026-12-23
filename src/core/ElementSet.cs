@@ -141,6 +141,22 @@ namespace sweepnet
             rand = Tools.FullRandom();
         }
 
+        internal void ApplyFeedFilters(PendingRevisionRange range, EditAgeLimits ages, DateTimeOffset now)
+        {
+            if (OpenedManually || RetainAfterEditOrReview || reviewed || rejected || showed || loaded)
+                return;
+
+            // A cached tail means at least three revisions are pending.
+            var pending = Pending;
+            bool outsideRange = pending != null ? !range.Includes(pending.Count)
+                : PendingTail != null && range.Max is 1 or 2;
+            var first = pending?.FirstTimestamp ?? PendingSince;
+            var latest = QueryEditTimestamp ?? FeedEdit?.Timestamp;
+            var knownAges = new EditAgeLimits(first == null ? 0 : ages.FirstDays, latest == null ? 0 : ages.LatestDays);
+            if (outsideRange || !knownAges.Includes(first, latest, now))
+                delete_me = skip_me = true;
+        }
+
         public void Check() // Вызывается при необходимости после загрузки ревизий
         {
             if (!int.TryParse(page.ns, out ns))
